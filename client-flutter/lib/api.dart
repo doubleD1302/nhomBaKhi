@@ -1,0 +1,842 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'api_config.dart';
+
+class ApiException implements Exception {
+  ApiException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
+
+double _toDouble(dynamic value, {double fallback = 0}) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value) ?? fallback;
+  return fallback;
+}
+
+double? _toNullableDouble(dynamic value) {
+  if (value == null) return null;
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value);
+  return null;
+}
+
+int _toInt(dynamic value, {int fallback = 0}) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) {
+    return int.tryParse(value) ?? double.tryParse(value)?.toInt() ?? fallback;
+  }
+  return fallback;
+}
+
+String _toHm(dynamic value) {
+  final text = (value ?? '').toString().trim();
+  if (text.length >= 5) return text.substring(0, 5);
+  return text;
+}
+
+String formatVnd(num amount) {
+  final rounded = amount.round();
+  final sign = rounded < 0 ? '-' : '';
+  final digits = rounded.abs().toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    final posFromRight = digits.length - i;
+    buffer.write(digits[i]);
+    if (posFromRight > 1 && posFromRight % 3 == 1) {
+      buffer.write('.');
+    }
+  }
+  return '$sign${buffer.toString()} đ';
+}
+
+String formatDateLabel(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return '';
+  final datePart = trimmed.length >= 10 ? trimmed.substring(0, 10) : trimmed;
+  final parts = datePart.split('-');
+  if (parts.length == 3) {
+    return '${parts[2]}/${parts[1]}/${parts[0]}';
+  }
+  return trimmed;
+}
+
+String formatDateTimeLabel(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return '';
+  final parsed = DateTime.tryParse(raw.trim());
+  if (parsed == null) return raw;
+  final local = parsed.toLocal();
+  final hh = local.hour.toString().padLeft(2, '0');
+  final mm = local.minute.toString().padLeft(2, '0');
+  final dd = local.day.toString().padLeft(2, '0');
+  final mo = local.month.toString().padLeft(2, '0');
+  return '$hh:$mm $dd/$mo/${local.year}';
+}
+
+String dayOfWeekLabel(int day) {
+  switch (day) {
+    case 1:
+      return 'Thứ 2';
+    case 2:
+      return 'Thứ 3';
+    case 3:
+      return 'Thứ 4';
+    case 4:
+      return 'Thứ 5';
+    case 5:
+      return 'Thứ 6';
+    case 6:
+      return 'Thứ 7';
+    case 7:
+      return 'Chủ nhật';
+    default:
+      return 'Thứ $day';
+  }
+}
+
+class UserInfo {
+  const UserInfo({
+    required this.id,
+    required this.email,
+    required this.fullName,
+    required this.role,
+  });
+
+  final int id;
+  final String email;
+  final String fullName;
+  final String role;
+
+  factory UserInfo.fromJson(Map<String, dynamic> json) {
+    return UserInfo(
+      id: _toInt(json['id']),
+      email: (json['email'] ?? '').toString(),
+      fullName: (json['fullName'] ?? '').toString(),
+      role: (json['role'] ?? '').toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'email': email,
+        'fullName': fullName,
+        'role': role,
+      };
+}
+
+class JobCategory {
+  const JobCategory({required this.id, required this.name});
+
+  final int id;
+  final String name;
+
+  factory JobCategory.fromJson(Map<String, dynamic> json) {
+    return JobCategory(
+      id: _toInt(json['id']),
+      name: (json['name'] ?? '').toString(),
+    );
+  }
+}
+
+class JobItem {
+  const JobItem({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.location,
+    required this.latitude,
+    required this.longitude,
+    required this.hourlyWage,
+    required this.headcount,
+    required this.category,
+    required this.company,
+    required this.verified,
+  });
+
+  final int id;
+  final String title;
+  final String description;
+  final String location;
+  final double latitude;
+  final double longitude;
+  final int hourlyWage;
+  final int headcount;
+  final String category;
+  final String company;
+  final bool verified;
+
+  factory JobItem.fromJson(Map<String, dynamic> json) {
+    return JobItem(
+      id: _toInt(json['id']),
+      title: (json['title'] ?? '').toString(),
+      description: (json['description'] ?? '').toString(),
+      location: (json['location'] ?? '').toString(),
+      latitude: _toDouble(json['latitude']),
+      longitude: _toDouble(json['longitude']),
+      hourlyWage: _toInt(json['hourlyWage']),
+      headcount: _toInt(json['headcount'], fallback: 1),
+      category: (json['category'] ?? '').toString(),
+      company: (json['company'] ?? '').toString(),
+      verified: json['verified'] == true,
+    );
+  }
+}
+
+class StudentProfile {
+  const StudentProfile({
+    required this.fullName,
+    required this.phone,
+    required this.school,
+    required this.major,
+    required this.studyYear,
+    required this.skills,
+    required this.bio,
+  });
+
+  final String fullName;
+  final String phone;
+  final String school;
+  final String major;
+  final int? studyYear;
+  final String skills;
+  final String bio;
+
+  factory StudentProfile.fromJson(Map<String, dynamic> json) {
+    final yearRaw = json['studyYear'];
+    return StudentProfile(
+      fullName: (json['fullName'] ?? '').toString(),
+      phone: (json['phone'] ?? '').toString(),
+      school: (json['school'] ?? '').toString(),
+      major: (json['major'] ?? '').toString(),
+      studyYear: yearRaw == null ? null : _toInt(yearRaw),
+      skills: (json['skills'] ?? '').toString(),
+      bio: (json['bio'] ?? '').toString(),
+    );
+  }
+}
+
+class AvailabilitySlot {
+  const AvailabilitySlot({
+    required this.dayOfWeek,
+    required this.startTime,
+    required this.endTime,
+  });
+
+  final int dayOfWeek;
+  final String startTime;
+  final String endTime;
+
+  factory AvailabilitySlot.fromJson(Map<String, dynamic> json) {
+    return AvailabilitySlot(
+      dayOfWeek: _toInt(json['dayOfWeek'], fallback: 1),
+      startTime: _toHm(json['startTime']),
+      endTime: _toHm(json['endTime']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'dayOfWeek': dayOfWeek,
+        'startTime': _toHm(startTime),
+        'endTime': _toHm(endTime),
+      };
+}
+
+class ApplicationItem {
+  const ApplicationItem({
+    required this.id,
+    required this.jobId,
+    required this.title,
+    required this.status,
+    required this.appliedAt,
+  });
+
+  final int id;
+  final int jobId;
+  final String title;
+  final String status;
+  final String appliedAt;
+
+  factory ApplicationItem.fromJson(Map<String, dynamic> json) {
+    return ApplicationItem(
+      id: _toInt(json['id']),
+      jobId: _toInt(json['jobId']),
+      title: (json['title'] ?? '').toString(),
+      status: (json['status'] ?? 'CHO_DUYET').toString(),
+      appliedAt: (json['appliedAt'] ?? '').toString(),
+    );
+  }
+}
+
+class OpenShiftItem {
+  const OpenShiftItem({
+    required this.id,
+    required this.jobId,
+    required this.title,
+    required this.location,
+    required this.workDate,
+    required this.startTime,
+    required this.endTime,
+    required this.neededWorkers,
+    required this.claimedWorkers,
+  });
+
+  final int id;
+  final int jobId;
+  final String title;
+  final String location;
+  final String workDate;
+  final String startTime;
+  final String endTime;
+  final int neededWorkers;
+  final int claimedWorkers;
+
+  factory OpenShiftItem.fromJson(Map<String, dynamic> json) {
+    return OpenShiftItem(
+      id: _toInt(json['id']),
+      jobId: _toInt(json['jobId']),
+      title: (json['title'] ?? '').toString(),
+      location: (json['location'] ?? '').toString(),
+      workDate: (json['workDate'] ?? '').toString(),
+      startTime: _toHm(json['startTime']),
+      endTime: _toHm(json['endTime']),
+      neededWorkers: _toInt(json['neededWorkers'], fallback: 1),
+      claimedWorkers: _toInt(json['claimedWorkers']),
+    );
+  }
+}
+
+class MyShiftItem {
+  const MyShiftItem({
+    required this.id,
+    required this.title,
+    required this.workDate,
+    required this.startTime,
+    required this.endTime,
+    required this.location,
+    this.latitude,
+    this.longitude,
+    this.hourlyWage,
+    this.timeRecordStatus,
+    this.checkInAt,
+    this.checkOutAt,
+    this.totalHours,
+  });
+
+  final int id;
+  final String title;
+  final String workDate;
+  final String startTime;
+  final String endTime;
+  final String location;
+  final double? latitude;
+  final double? longitude;
+  final int? hourlyWage;
+  final String? timeRecordStatus;
+  final String? checkInAt;
+  final String? checkOutAt;
+  final double? totalHours;
+
+  factory MyShiftItem.fromJson(Map<String, dynamic> json) {
+    return MyShiftItem(
+      id: _toInt(json['id']),
+      title: (json['title'] ?? '').toString(),
+      workDate: (json['workDate'] ?? '').toString(),
+      startTime: _toHm(json['startTime']),
+      endTime: _toHm(json['endTime']),
+      location: (json['location'] ?? '').toString(),
+      latitude: _toNullableDouble(json['latitude']),
+      longitude: _toNullableDouble(json['longitude']),
+      hourlyWage: json['hourlyWage'] == null ? null : _toInt(json['hourlyWage']),
+      timeRecordStatus: json['timeRecordStatus']?.toString(),
+      checkInAt: json['checkInAt']?.toString(),
+      checkOutAt: json['checkOutAt']?.toString(),
+      totalHours: _toNullableDouble(json['totalHours']),
+    );
+  }
+}
+
+class CheckInResult {
+  const CheckInResult({
+    required this.id,
+    required this.distanceMeters,
+    required this.status,
+  });
+
+  final int id;
+  final int distanceMeters;
+  final String status;
+
+  factory CheckInResult.fromJson(Map<String, dynamic> json) {
+    return CheckInResult(
+      id: _toInt(json['id']),
+      distanceMeters: _toInt(json['distanceMeters']),
+      status: (json['status'] ?? '').toString(),
+    );
+  }
+}
+
+class CheckOutResult {
+  const CheckOutResult({
+    required this.id,
+    required this.totalHours,
+    required this.status,
+  });
+
+  final int id;
+  final double totalHours;
+  final String status;
+
+  factory CheckOutResult.fromJson(Map<String, dynamic> json) {
+    return CheckOutResult(
+      id: _toInt(json['id']),
+      totalHours: _toDouble(json['totalHours']),
+      status: (json['status'] ?? '').toString(),
+    );
+  }
+}
+
+class PayrollItem {
+  const PayrollItem({
+    required this.id,
+    required this.period,
+    required this.totalHours,
+    required this.totalAmount,
+    required this.status,
+    required this.company,
+  });
+
+  final int id;
+  final String period;
+  final double totalHours;
+  final int totalAmount;
+  final String status;
+  final String company;
+
+  factory PayrollItem.fromJson(Map<String, dynamic> json) {
+    return PayrollItem(
+      id: _toInt(json['id']),
+      period: (json['period'] ?? '').toString(),
+      totalHours: _toDouble(json['totalHours']),
+      totalAmount: _toInt(json['totalAmount']),
+      status: (json['status'] ?? 'CHO_DUYET').toString(),
+      company: (json['company'] ?? '').toString(),
+    );
+  }
+}
+
+class ApiClient {
+  ApiClient({http.Client? client}) : _httpClient = client ?? http.Client();
+
+  static final ApiClient instance = ApiClient();
+
+  static const String _tokenKey = 'auth_token';
+  static const String _userKey = 'auth_user';
+  static const String _customUrlKey = 'custom_api_url';
+  static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
+
+  final http.Client _httpClient;
+  String? _token;
+  UserInfo? _user;
+  String? _customBaseUrl;
+  void Function()? onUnauthorized;
+
+  UserInfo? get currentUser => _user;
+  String? get token => _token;
+
+  String get effectiveBaseUrl {
+    final raw = (_customBaseUrl != null && _customBaseUrl!.trim().isNotEmpty)
+        ? _customBaseUrl!.trim()
+        : (_envApiBaseUrl.trim().isNotEmpty
+            ? _envApiBaseUrl.trim()
+            : apiBaseUrl);
+    return raw.endsWith('/') ? raw.substring(0, raw.length - 1) : raw;
+  }
+
+  Future<bool> restoreSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    _customBaseUrl = prefs.getString(_customUrlKey);
+    final savedToken = prefs.getString(_tokenKey);
+    final savedUserJson = prefs.getString(_userKey);
+    if (savedToken == null || savedToken.isEmpty || savedUserJson == null) {
+      _token = null;
+      _user = null;
+      return false;
+    }
+    try {
+      final decoded = jsonDecode(savedUserJson);
+      if (decoded is Map<String, dynamic>) {
+        final user = UserInfo.fromJson(decoded);
+        if (user.role == 'SINH_VIEN') {
+          _token = savedToken;
+          _user = user;
+          return true;
+        }
+      }
+    } catch (_) {
+      await clearSession();
+    }
+    return false;
+  }
+
+  Future<void> setCustomBaseUrl(String? url) async {
+    final prefs = await SharedPreferences.getInstance();
+    final trimmed = url?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      _customBaseUrl = null;
+      await prefs.remove(_customUrlKey);
+    } else {
+      _customBaseUrl = trimmed;
+      await prefs.setString(_customUrlKey, trimmed);
+    }
+  }
+
+  Future<void> clearSession() async {
+    _token = null;
+    _user = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_tokenKey);
+    await prefs.remove(_userKey);
+  }
+
+  Future<void> _saveSession(String token, UserInfo user) async {
+    _token = token;
+    _user = user;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_tokenKey, token);
+    await prefs.setString(_userKey, jsonEncode(user.toJson()));
+  }
+
+  Uri _buildUri(String path, [Map<String, String>? queryParameters]) {
+    final normalizedPath = path.startsWith('/') ? path : '/$path';
+    final baseUri = Uri.parse('$effectiveBaseUrl$normalizedPath');
+    if (queryParameters == null || queryParameters.isEmpty) {
+      return baseUri;
+    }
+    return baseUri.replace(queryParameters: queryParameters);
+  }
+
+  Future<dynamic> _send(
+    String method,
+    String path, {
+    Map<String, String>? queryParameters,
+    Object? body,
+    bool auth = true,
+  }) async {
+    final uri = _buildUri(path, queryParameters);
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      if (body != null) 'Content-Type': 'application/json',
+      if (auth && _token != null && _token!.isNotEmpty)
+        'Authorization': 'Bearer $_token',
+    };
+
+    http.Response response;
+    try {
+      final request = http.Request(method, uri)..headers.addAll(headers);
+      if (body != null) {
+        request.body = jsonEncode(body);
+      }
+      final streamed =
+          await _httpClient.send(request).timeout(const Duration(seconds: 90));
+      response = await http.Response.fromStream(streamed);
+    } on TimeoutException {
+      throw ApiException(
+        'Máy chủ phản hồi quá lâu. Vui lòng kiểm tra kết nối mạng và thử lại.',
+      );
+    } on SocketException {
+      throw ApiException(
+        'Không thể kết nối máy chủ. Kiểm tra Wi-Fi/mạng và thử lại.',
+      );
+    } on http.ClientException {
+      throw ApiException(
+        'Không thể kết nối máy chủ. Kiểm tra Wi-Fi/mạng và thử lại.',
+      );
+    } catch (_) {
+      throw ApiException('Đã xảy ra lỗi kết nối mạng.');
+    }
+
+    dynamic decoded;
+    if (response.bodyBytes.isNotEmpty) {
+      try {
+        decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      } catch (_) {
+        decoded = null;
+      }
+    }
+
+    if (response.statusCode == 401) {
+      final serverMessage = decoded is Map && decoded['loi'] != null
+          ? decoded['loi'].toString()
+          : 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ.';
+      if (auth && _token != null) {
+        await clearSession();
+        onUnauthorized?.call();
+      }
+      throw ApiException(serverMessage, statusCode: 401);
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final serverMessage = decoded is Map && decoded['loi'] != null
+          ? decoded['loi'].toString()
+          : 'Yêu cầu thất bại (mã ${response.statusCode}).';
+      throw ApiException(serverMessage, statusCode: response.statusCode);
+    }
+
+    return decoded;
+  }
+
+  Future<UserInfo> login(String email, String password) async {
+    final data = await _send(
+      'POST',
+      '/auth/login',
+      body: {'email': email.trim(), 'password': password},
+      auth: false,
+    );
+    if (data is! Map<String, dynamic> ||
+        data['token'] == null ||
+        data['user'] is! Map<String, dynamic>) {
+      throw ApiException('Phản hồi đăng nhập không hợp lệ.');
+    }
+    final user = UserInfo.fromJson(data['user'] as Map<String, dynamic>);
+    if (user.role != 'SINH_VIEN') {
+      throw ApiException(
+        'Tài khoản này có vai trò ${user.role}. Vui lòng đăng nhập bằng ứng dụng Android Quản trị/Nhà tuyển dụng.',
+      );
+    }
+    await _saveSession(data['token'].toString(), user);
+    return user;
+  }
+
+  Future<UserInfo> register({
+    required String email,
+    required String password,
+    required String fullName,
+    String phone = '',
+  }) async {
+    final data = await _send(
+      'POST',
+      '/auth/register',
+      body: {
+        'email': email.trim(),
+        'password': password,
+        'fullName': fullName.trim(),
+        'phone': phone.trim(),
+        'role': 'SINH_VIEN',
+      },
+      auth: false,
+    );
+    if (data is! Map<String, dynamic> ||
+        data['user'] is! Map<String, dynamic>) {
+      throw ApiException('Phản hồi đăng ký không hợp lệ.');
+    }
+    return UserInfo.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<UserInfo> getMe() async {
+    final data = await _send('GET', '/auth/me');
+    final user = UserInfo.fromJson(
+      (data as Map<String, dynamic>)['user'] as Map<String, dynamic>,
+    );
+    _user = user;
+    return user;
+  }
+
+  Future<List<JobCategory>> getCategories() async {
+    final data = await _send('GET', '/jobs/categories', auth: false);
+    if (data is! List) return [];
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(JobCategory.fromJson)
+        .toList();
+  }
+
+  Future<List<JobItem>> getJobs({
+    String? area,
+    int? categoryId,
+    int? minWage,
+    bool scheduleOnly = false,
+  }) async {
+    final query = <String, String>{};
+    if (area != null && area.trim().isNotEmpty) query['area'] = area.trim();
+    if (categoryId != null) query['category'] = categoryId.toString();
+    if (minWage != null && minWage > 0) query['minWage'] = minWage.toString();
+    if (scheduleOnly) query['schedule'] = 'true';
+
+    final data = await _send(
+      'GET',
+      '/jobs',
+      queryParameters: query,
+      auth: scheduleOnly,
+    );
+    if (data is! List) return [];
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(JobItem.fromJson)
+        .toList();
+  }
+
+  Future<JobItem> getJobDetail(int jobId) async {
+    final data = await _send('GET', '/jobs/$jobId', auth: false);
+    return JobItem.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<StudentProfile> getProfile() async {
+    final data = await _send('GET', '/students/profile');
+    return StudentProfile.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> updateProfile({
+    required String fullName,
+    required String phone,
+    required String school,
+    required String major,
+    required int studyYear,
+    required String skills,
+    required String bio,
+  }) async {
+    await _send(
+      'PATCH',
+      '/students/profile',
+      body: {
+        'fullName': fullName.trim(),
+        'phone': phone.trim(),
+        'school': school.trim(),
+        'major': major.trim(),
+        'studyYear': studyYear,
+        'skills': skills.trim(),
+        'bio': bio.trim(),
+      },
+    );
+    if (_user != null) {
+      final updated = UserInfo(
+        id: _user!.id,
+        email: _user!.email,
+        fullName: fullName.trim(),
+        role: _user!.role,
+      );
+      _user = updated;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_userKey, jsonEncode(updated.toJson()));
+    }
+  }
+
+  Future<List<AvailabilitySlot>> getAvailability() async {
+    final data = await _send('GET', '/students/availability');
+    final list = (data as Map<String, dynamic>)['availability'];
+    if (list is! List) return [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(AvailabilitySlot.fromJson)
+        .toList();
+  }
+
+  Future<void> saveAvailability(List<AvailabilitySlot> slots) async {
+    await _send(
+      'PUT',
+      '/students/availability',
+      body: {'availability': slots.map((s) => s.toJson()).toList()},
+    );
+  }
+
+  Future<List<ApplicationItem>> getApplications() async {
+    final data = await _send('GET', '/students/applications');
+    if (data is! List) return [];
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(ApplicationItem.fromJson)
+        .toList();
+  }
+
+  Future<ApplicationItem> applyJob(int jobId) async {
+    final data = await _send(
+      'POST',
+      '/students/applications',
+      body: {'jobId': jobId},
+    );
+    return ApplicationItem.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<List<OpenShiftItem>> getOpenShifts() async {
+    final data = await _send('GET', '/shifts');
+    if (data is! List) return [];
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(OpenShiftItem.fromJson)
+        .toList();
+  }
+
+  Future<List<MyShiftItem>> getMyShifts() async {
+    final data = await _send('GET', '/students/my-shifts');
+    if (data is! List) return [];
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(MyShiftItem.fromJson)
+        .toList();
+  }
+
+  Future<void> claimShift(int shiftId) async {
+    await _send('POST', '/shifts/$shiftId/claim', body: {});
+  }
+
+  Future<CheckInResult> checkIn(
+    int shiftClaimId,
+    double latitude,
+    double longitude,
+  ) async {
+    final data = await _send(
+      'POST',
+      '/shifts/$shiftClaimId/check-in',
+      body: {'latitude': latitude, 'longitude': longitude},
+    );
+    return CheckInResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<CheckOutResult> checkOut(
+    int shiftClaimId,
+    double latitude,
+    double longitude,
+  ) async {
+    final data = await _send(
+      'POST',
+      '/shifts/$shiftClaimId/check-out',
+      body: {'latitude': latitude, 'longitude': longitude},
+    );
+    return CheckOutResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<List<PayrollItem>> getPayroll() async {
+    final data = await _send('GET', '/students/payroll');
+    if (data is! List) return [];
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(PayrollItem.fromJson)
+        .toList();
+  }
+
+  Future<void> reportJob(
+    int jobId,
+    String description, {
+    String? evidenceUrl,
+  }) async {
+    final cleanedUrl = evidenceUrl?.trim() ?? '';
+    await _send(
+      'POST',
+      '/students/reports',
+      body: {
+        'jobId': jobId,
+        'description': description.trim(),
+        if (cleanedUrl.isNotEmpty) 'evidenceUrl': cleanedUrl,
+      },
+    );
+  }
+}
