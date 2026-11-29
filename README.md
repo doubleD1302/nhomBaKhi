@@ -1,104 +1,100 @@
-# Nhóm Bá Khí · Quản lý việc làm sinh viên
+# Nhóm Bá Khí — Quản lý việc làm sinh viên
 
-**Nền tảng kết nối sinh viên với nhà tuyển dụng**
+Đồ án môn **INT4211 – Lập trình trên các thiết bị di động**, học kỳ **261**, đề tài **25**.
 
-Đồ án môn **INT4211 – Lập trình trên các thiết bị di động · HK261 · Đề tài 25**
+Dự án xây dựng ứng dụng tìm việc bán thời gian cho sinh viên. Sinh viên có thể tìm việc theo lịch rảnh, gửi hồ sơ ứng tuyển và theo dõi ca làm. Nhà tuyển dụng đăng tin, chọn ứng viên và quản lý công việc. Quản trị viên kiểm tra thông tin tuyển dụng, xử lý báo cáo vi phạm và duyệt các trường hợp cần xem xét.
 
-## 📌 Liên kết dành cho giảng viên
+**[Theo dõi tiến độ và phân công công việc dành cho giảng viên](https://doubled1302.github.io/nhomBaKhi/lecturer.html)**
 
-> ### [📊 XEM TIẾN ĐỘ & PHÂN CÔNG NHIỆM VỤ — CHẾ ĐỘ GIẢNG VIÊN][tien-do-giang-vien]
->
-> Xem tiến độ toàn dự án, tiến độ từng thành viên và chi tiết nhiệm vụ. Không cần đăng nhập; dữ liệu chung tự cập nhật từ Cloud mỗi 15 giây khi trang đang mở.
+Trang tiến độ cho phép xem công việc của cả nhóm và từng thành viên, không cần đăng nhập.
 
-| Nội dung cần kiểm tra | Đường dẫn |
+## 1. Vì sao nhóm chọn đề tài này?
+
+Khi tìm việc làm thêm, sinh viên thường phải xem tin ở nhiều nơi, tự hỏi lại giờ làm, mức lương và địa điểm. Có việc phù hợp nhưng lại trùng lịch học. Một số tin thiếu thông tin về nơi tuyển dụng hoặc yêu cầu đóng phí trước, khiến người tìm việc khó đánh giá mức độ tin cậy.
+
+Về phía nhà tuyển dụng, việc nhận hồ sơ, chọn người và sắp xếp ca làm cũng dễ bị rời rạc nếu chỉ trao đổi qua tin nhắn. Khi cần đối chiếu giờ làm và tiền công, cả hai bên có thể thiếu thông tin để kiểm tra.
+
+Từ những vấn đề đó, nhóm xây dựng một nơi để tìm việc, ứng tuyển và theo dõi quá trình làm việc. Thông tin nhà tuyển dụng và tin đăng được kiểm duyệt trước khi hiển thị cho sinh viên.
+
+## 2. Mục tiêu của dự án
+
+- Giúp sinh viên tìm việc theo khu vực, loại công việc, mức lương và thời gian có thể đi làm.
+- Giúp nhà tuyển dụng quản lý tin đăng, hồ sơ ứng tuyển và ca làm trong cùng một ứng dụng.
+- Ghi nhận giờ làm để sinh viên có thể xem lại và đối chiếu tiền công theo kỳ.
+- Có nơi tiếp nhận, kiểm tra và xử lý các tin tuyển dụng bị báo cáo.
+
+## 3. Ai sử dụng hệ thống?
+
+| Người dùng | Nhu cầu chính | Công việc trên ứng dụng |
+| --- | --- | --- |
+| Sinh viên | Tìm việc phù hợp với lịch học và theo dõi việc đã nhận | Cập nhật hồ sơ, khai báo lịch rảnh, tìm việc, ứng tuyển, nhận ca, chấm công và xem bảng lương |
+| Nhà tuyển dụng | Tìm người làm và quản lý hoạt động tuyển dụng | Gửi hồ sơ xác minh, đăng tin, xem ứng viên, tạo ca làm và theo dõi thông tin làm việc |
+| Quản trị viên | Kiểm tra thông tin và xử lý các vấn đề phát sinh | Duyệt nhà tuyển dụng, duyệt tin, xử lý báo cáo, xem xét chấm công, tính và duyệt bảng lương, xem thống kê |
+
+Mỗi bên có phần việc riêng. Nhà tuyển dụng quản lý thông tin của mình; sinh viên theo dõi hồ sơ và công việc cá nhân; quản trị viên phụ trách kiểm duyệt và xử lý vi phạm.
+
+## 4. Các nhóm chức năng chính
+
+| Nhóm chức năng | Nội dung |
 | --- | --- |
-| **Tiến độ và phân công nhiệm vụ** | **[Mở chế độ Giảng viên — không cần đăng nhập][tien-do-giang-vien]** |
-| **Sơ đồ ERD** | **[Xem toàn bộ ERD](./docs/ERD/README.md)** · [Ảnh tổng quan](./docs/ERD/00_ERD_tong_quan.png) |
-| **Sơ đồ Use Case** | **[Xem toàn bộ Use Case](./docs/UseCase/README.md)** · [Ảnh tổng quan](./docs/UseCase/00_Tong_quan.png) |
-| Kế hoạch và bảng phân công dạng Word | [Tải tài liệu phân công](./docs/Phan_Cong_Cong_Viec_Nhom_De25.docx) |
-| Lịch sử đóng góp mã nguồn | [Xem các commit của nhóm](https://github.com/doubleD1302/nhomBaKhi/commits/main/) |
-| Hướng dẫn cài đặt và chạy | [HUONG_DAN_CHAY_PROJECT.txt](./HUONG_DAN_CHAY_PROJECT.txt) |
-| Tài liệu API | [backend/api.md](./backend/api.md) |
-| Checklist đối chiếu yêu cầu môn học | [PHU_LUC_4_CHECKLIST.txt](./PHU_LUC_4_CHECKLIST.txt) |
+| Hồ sơ và lịch rảnh | Lưu thông tin sinh viên, kỹ năng và thời gian có thể đi làm; lưu hồ sơ doanh nghiệp để kiểm tra trước khi tuyển dụng |
+| Tin tuyển dụng | Thể hiện công việc, địa điểm, mức lương và thời gian làm; hỗ trợ tìm kiếm, lọc và kiểm duyệt tin |
+| Ứng tuyển | Sinh viên gửi hồ sơ; nhà tuyển dụng xem xét; sinh viên theo dõi kết quả trên ứng dụng |
+| Ca làm và chấm công | Nhà tuyển dụng tạo ca; sinh viên nhận ca và ghi nhận giờ vào, giờ ra kèm vị trí |
+| Bảng lương | Tổng hợp giờ làm đã được duyệt và tiền công theo kỳ để đối chiếu |
+| Báo cáo và kiểm duyệt | Tiếp nhận tin bị phản ánh, lưu lý do xử lý, gỡ tin hoặc khóa nhà tuyển dụng vi phạm |
 
-## Giới thiệu và phạm vi thiết kế
+## 5. Hệ thống hoạt động như thế nào?
 
-Dự án xây dựng nền tảng việc làm cho sinh viên với ba nhóm người dùng:
+### Từ đăng tuyển đến ứng tuyển
 
-- **Sinh viên:** tạo hồ sơ, thiết lập lịch rảnh, tìm việc, ứng tuyển và báo cáo tin vi phạm.
-- **Nhà tuyển dụng:** quản lý hồ sơ doanh nghiệp, địa điểm làm việc, tin tuyển dụng và hồ sơ ứng viên.
-- **Quản trị viên:** duyệt hồ sơ và tin đăng, xử lý báo cáo vi phạm, quản lý tài khoản và xem thống kê.
+1. Nhà tuyển dụng tạo tài khoản và bổ sung hồ sơ doanh nghiệp để gửi xét duyệt.
+2. Quản trị viên kiểm tra hồ sơ. Nếu hồ sơ bị từ chối, nhà tuyển dụng được biết lý do để bổ sung hoặc chỉnh sửa.
+3. Sau khi được duyệt, nhà tuyển dụng đăng tin với mô tả công việc, mức lương, địa điểm và thời gian làm.
+4. Tin được kiểm duyệt trước khi xuất hiện trong danh sách tìm việc của sinh viên.
+5. Sinh viên xem tin, chọn công việc phù hợp và gửi hồ sơ ứng tuyển.
+6. Nhà tuyển dụng xem xét hồ sơ. Sinh viên theo dõi kết quả ứng tuyển ngay trên ứng dụng.
 
-Bộ ERD và Use Case trong `docs/` mô tả phạm vi kết nối ứng viên với nhà tuyển dụng. Thông tin lương trong tin đăng hỗ trợ sinh viên lựa chọn việc; bộ thiết kế này không bao gồm nhận ca, chấm công, tính lương hoặc chi trả.
+### Từ lịch rảnh đến ca làm
 
-## Thành viên và phân công
+Sinh viên khai báo các khung giờ có thể đi làm trong tuần. Khi chọn lọc theo lịch rảnh, hệ thống đối chiếu lịch này với các ca còn chỗ để hiển thị công việc phù hợp.
 
-| Mã | Thành viên | MSSV | Phần việc phụ trách |
-| --- | --- | --- | --- |
-| TV01 | Nguyễn Đức Đạt | 231A290126 | Backend REST API và hạ tầng Cloud |
-| TV02 | Nguyễn Đỗ Hoàng Anh | 231A0290111 | Ứng dụng Android cho nhà tuyển dụng và quản trị |
-| TV03 | Hà Gia Bảo | 231A010014 | Ứng dụng Flutter cho sinh viên |
-| TV04 | Võ Trần Kim Tuyến | 241A310165 | Cơ sở dữ liệu, thiết kế ERD và kiểm thử QA |
+Sau khi hồ sơ ứng tuyển được chấp nhận, sinh viên chọn ca làm. Hệ thống kiểm tra số chỗ còn lại và lịch đã nhận để tránh đăng ký ca đã đủ người hoặc trùng giờ với ca khác.
 
-Xem từng nhiệm vụ, thời hạn và trạng thái tại **[chế độ Giảng viên — tiến độ và phân công nhiệm vụ][tien-do-giang-vien]**. Danh sách thành viên được đối chiếu với [dữ liệu kế hoạch trong repository](./web-dashboard/tasks-data.js).
+Ví dụ, một sinh viên chỉ rảnh chiều thứ Ba có thể dùng bộ lọc để tìm các ca nằm trong khoảng thời gian đó, rồi xem thêm địa điểm và mức lương trước khi ứng tuyển.
 
-## Sơ đồ ERD
+### Từ chấm công đến bảng lương
 
-Bộ thiết kế gồm **5 sơ đồ**, trong đó sơ đồ tổng quan mô tả **14 bảng**.
+Khi đến và kết thúc ca làm, sinh viên chấm công trên ứng dụng. Hệ thống ghi nhận thời gian và kiểm tra vị trí so với nơi làm việc.
 
-| Sơ đồ | Xem trực tiếp |
-| --- | --- |
-| Tổng quan các bảng và quan hệ | [PNG](./docs/ERD/00_ERD_tong_quan.png) · [SVG](./docs/ERD/00_ERD_tong_quan.svg) |
-| Tài khoản, hồ sơ và địa điểm | [PNG](./docs/ERD/01_ERD_tai_khoan.png) · [SVG](./docs/ERD/01_ERD_tai_khoan.svg) |
-| Tin tuyển dụng và ứng tuyển | [PNG](./docs/ERD/02_ERD_tuyen_dung.png) · [SVG](./docs/ERD/02_ERD_tuyen_dung.svg) |
-| Kiểm duyệt | [PNG](./docs/ERD/03_ERD_kiem_duyet.png) · [SVG](./docs/ERD/03_ERD_kiem_duyet.svg) |
-| Báo cáo tin vi phạm | [PNG](./docs/ERD/04_ERD_bao_cao_lua_dao.png) · [SVG](./docs/ERD/04_ERD_bao_cao_lua_dao.svg) |
+Nếu vị trí nằm ngoài phạm vi cho phép, bản ghi được chuyển sang trạng thái cần duyệt thủ công để quản trị viên xem xét. Các giờ làm đã được duyệt là căn cứ tổng hợp bảng lương theo kỳ. Sinh viên có thể xem tổng giờ và tiền công để đối chiếu.
 
-![ERD tổng quan nền tảng việc làm sinh viên](./docs/ERD/00_ERD_tong_quan.png)
+Bảng lương phục vụ ghi nhận và đối soát; việc chuyển tiền qua ngân hàng hoặc ví điện tử nằm ngoài phạm vi đồ án.
 
-[Xem thuyết minh và mã nguồn PlantUML của ERD](./docs/ERD/README.md).
+### Khi có tin tuyển dụng đáng ngờ
 
-## Sơ đồ Use Case
+Sinh viên có thể báo cáo tin kèm lý do và bằng chứng. Quản trị viên kiểm tra nội dung, ghi nhận kết quả và xử lý tùy trường hợp. Tin vi phạm có thể bị gỡ; nhà tuyển dụng vi phạm có thể bị khóa.
 
-Bộ thiết kế gồm **8 sơ đồ**, mô tả **21 Use Case** với ba tác nhân: Sinh viên, Nhà tuyển dụng và Quản trị viên.
+Việc kiểm duyệt giúp giảm rủi ro từ tin thiếu minh bạch. Sinh viên vẫn cần đọc kỹ điều kiện làm việc trước khi nhận việc.
 
-| Sơ đồ | Xem trực tiếp |
-| --- | --- |
-| Tổng quan hệ thống | [PNG](./docs/UseCase/00_Tong_quan.png) · [SVG](./docs/UseCase/00_Tong_quan.svg) |
-| Chức năng sinh viên | [PNG](./docs/UseCase/01_SV.png) · [SVG](./docs/UseCase/01_SV.svg) |
-| Chức năng nhà tuyển dụng | [PNG](./docs/UseCase/01_NTD.png) · [SVG](./docs/UseCase/01_NTD.svg) |
-| Chức năng quản trị viên | [PNG](./docs/UseCase/01_QT.png) · [SVG](./docs/UseCase/01_QT.svg) |
-| Tìm việc và ứng tuyển | [PNG](./docs/UseCase/02_Chi_tiet_tim_viec_ung_tuyen.png) · [SVG](./docs/UseCase/02_Chi_tiet_tim_viec_ung_tuyen.svg) |
-| Đăng và quản lý tin | [PNG](./docs/UseCase/03_Chi_tiet_quan_ly_tin.png) · [SVG](./docs/UseCase/03_Chi_tiet_quan_ly_tin.svg) |
-| Kiểm duyệt | [PNG](./docs/UseCase/04_Chi_tiet_kiem_duyet.png) · [SVG](./docs/UseCase/04_Chi_tiet_kiem_duyet.svg) |
-| Báo cáo tin vi phạm | [PNG](./docs/UseCase/05_Chi_tiet_bao_cao_lua_dao.png) · [SVG](./docs/UseCase/05_Chi_tiet_bao_cao_lua_dao.svg) |
+## 6. Cách tổ chức hệ thống
 
-![Use Case tổng quan nền tảng việc làm sinh viên](./docs/UseCase/00_Tong_quan.png)
+Dự án gồm hai ứng dụng di động dùng chung dữ liệu:
 
-[Xem thuyết minh và mã nguồn PlantUML của Use Case](./docs/UseCase/README.md).
+- **Ứng dụng sinh viên:** tập trung vào tìm việc, ứng tuyển và theo dõi quá trình làm việc.
+- **Ứng dụng nhà tuyển dụng và quản trị:** phục vụ đăng tuyển, quản lý ứng viên và kiểm duyệt theo từng vai trò.
 
-## Cấu trúc repository
+Phần xử lý chung tiếp nhận các thao tác từ hai ứng dụng, kiểm tra điều kiện và lưu thông tin. Nhờ vậy, kết quả xét duyệt hồ sơ, trạng thái ứng tuyển hay ca làm được cập nhật để bên liên quan có thể theo dõi.
 
-| Thư mục | Nội dung |
-| --- | --- |
-| [`backend/`](./backend/) | Backend Node.js 20, Express, JWT/bcrypt và PostgreSQL |
-| [`client-flutter/`](./client-flutter/) | Dự án ứng dụng Flutter/Dart cho sinh viên |
-| [`admin-android/`](./admin-android/) | Dự án ứng dụng Android Java/XML cho nhà tuyển dụng và quản trị |
-| [`web-dashboard/`](./web-dashboard/) | Website theo dõi tiến độ, phân công và báo cáo công việc |
-| [`docs/ERD/`](./docs/ERD/README.md) | Ảnh PNG, SVG và mã nguồn PlantUML của sơ đồ dữ liệu |
-| [`docs/UseCase/`](./docs/UseCase/README.md) | Ảnh PNG, SVG và mã nguồn PlantUML của sơ đồ chức năng |
-| [`docs/`](./docs/) | Hồ sơ phân công và tài liệu thiết kế |
+Website tiến độ được dùng riêng cho việc theo dõi đồ án: phân công nhiệm vụ, thời hạn và tình hình thực hiện của nhóm.
 
-## Hướng dẫn kiểm tra và chạy dự án
+## 7. Thành viên và phân công
 
-1. **Kiểm tra tiến độ:** mở [chế độ Giảng viên][tien-do-giang-vien] để xem toàn dự án, tiến độ bốn thành viên và lọc nhiệm vụ theo người, tuần, trạng thái. Trang chỉ xem, không cần đăng nhập và tự tải cập nhật Cloud mỗi 15 giây khi đang mở.
-2. **Kiểm tra thiết kế:** mở [ERD](./docs/ERD/README.md) và [Use Case](./docs/UseCase/README.md); dùng PNG để xem nhanh, SVG để phóng to hoặc `.puml` để chỉnh sửa.
-3. **Kiểm tra mã nguồn:** mở thư mục thành phần tương ứng, đối chiếu với [tài liệu API](./backend/api.md) và [checklist môn học](./PHU_LUC_4_CHECKLIST.txt).
-4. **Cài đặt và chạy:** làm theo [hướng dẫn chạy dự án](./HUONG_DAN_CHAY_PROJECT.txt). Website tiến độ có thể mở riêng bằng [Mo_Web_Theo_Doi.bat](./Mo_Web_Theo_Doi.bat).
+| Thành viên | MSSV | Phần việc phụ trách |
+| --- | --- | --- |
+| Nguyễn Đức Đạt | 231A290126 | Xử lý nghiệp vụ chung, kết nối dữ liệu và triển khai hệ thống |
+| Nguyễn Đỗ Hoàng Anh | 231A0290111 | Ứng dụng Android dành cho nhà tuyển dụng và quản trị viên |
+| Hà Gia Bảo | 231A010014 | Ứng dụng dành cho sinh viên |
+| Võ Trần Kim Tuyến | 241A310165 | Thiết kế dữ liệu, nghiệp vụ ca làm, chấm công, bảng lương và kiểm thử |
 
-### Lưu ý về tính đồng bộ
-
-Phạm vi dashboard và tài liệu thiết kế là **tìm kiếm việc làm cho sinh viên**. Trang Giảng viên đọc tiến độ đã được nhóm đồng bộ lên Cloud; nếu kết nối lỗi, trang ghi rõ dữ liệu đang hiển thị là kế hoạch hay lần cập nhật trước. Mã nguồn và hướng dẫn API cần được đối chiếu với bộ ERD, Use Case và kết quả kiểm thử thực tế khi nghiệm thu.
-
-<!-- Dùng chung một địa chỉ cho mọi liên kết tiến độ trong README. -->
-[tien-do-giang-vien]: https://doubled1302.github.io/nhomBaKhi/lecturer.html
+README trình bày mục tiêu, chức năng và cách hoạt động của dự án. Tình hình thực hiện từng công việc được cập nhật tại trang tiến độ ở đầu tài liệu.
