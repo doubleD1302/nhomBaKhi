@@ -12,6 +12,7 @@ const { notFound, errorHandler } = require('./middleware/errors');
 const { truyVan } = require('./db');
 
 const app = express();
+app.set('json spaces', 2);
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 const allowedOrigins = process.env.CORS_ORIGIN === '*'
   ? true
@@ -20,6 +21,20 @@ const allowedOrigins = process.env.CORS_ORIGIN === '*'
 app.use(helmet());
 app.use(cors({ origin: allowedOrigins === true ? true : (allowedOrigins.length ? allowedOrigins : false) }));
 app.use(express.json({ limit: '1mb' }));
+app.get('/', (req, res) => res.status(200).json({
+  service: 'Nhóm Bá Khí · Backend REST API (Đề 25 - INT4211)',
+  status: 'online',
+  endpoints: {
+    health: '/health',
+    ready: '/ready',
+    categories: '/api/jobs/categories',
+    jobs: '/api/jobs',
+    jobDetail: '/api/jobs/:id',
+    login: 'POST /api/auth/login',
+    adminDashboard: '/api/admin/dashboard',
+    adminAnalytics: '/api/admin/analytics',
+  },
+}));
 app.get('/health', (req, res) => res.status(200).json({ status: 'ok' }));
 app.get('/ready', async (req, res) => {
   try {
