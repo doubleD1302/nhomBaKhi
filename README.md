@@ -73,7 +73,7 @@ Mỗi bên có phần việc riêng. Nhà tuyển dụng quản lý thông tin c
 Các sơ đồ dưới đây chia chức năng theo ba nhóm người dùng. Mỗi đường nối thể hiện chức năng mà người đó có thể sử dụng. Các thao tác liên quan đến hồ sơ cá nhân, ứng tuyển và quản lý đều cần đăng nhập đúng vai trò.
 
 <details>
-<summary><strong>Sinh viên</strong></summary>
+<summary><strong>5.1. Sinh viên</strong></summary>
 
 
 ```mermaid
@@ -103,7 +103,7 @@ flowchart LR
 </details>
 
 <details>
-<summary><strong>Nhà tuyển dụng</strong></summary>
+<summary><strong>5.2. Nhà tuyển dụng</strong></summary>
 
 
 ```mermaid
@@ -127,7 +127,7 @@ flowchart LR
 </details>
 
 <details>
-<summary><strong>Quản trị viên</strong></summary>
+<summary><strong>5.3. Quản trị viên</strong></summary>
 
 
 ```mermaid
@@ -168,7 +168,7 @@ Sơ đồ được chia thành ba phần để dễ theo dõi, dùng tên tiến
 Cách đọc: phía có một vạch đôi là **một**; phía có nhánh là **nhiều**; vòng tròn cho biết **có thể chưa có dữ liệu**. Chẳng hạn, một nhà tuyển dụng có thể chưa đăng tin hoặc có nhiều tin tuyển dụng.
 
 <details>
-<summary><strong>Hồ sơ và lịch rảnh</strong></summary>
+<summary><strong>6.1. Hồ sơ và lịch rảnh</strong></summary>
 
 
 ```mermaid
@@ -184,7 +184,7 @@ Tài khoản lưu thông tin đăng nhập và vai trò sử dụng. Tài khoả
 </details>
 
 <details>
-<summary><strong>Tuyển dụng, ứng tuyển và báo cáo</strong></summary>
+<summary><strong>6.2. Tuyển dụng, ứng tuyển và báo cáo</strong></summary>
 
 
 ```mermaid
@@ -205,7 +205,7 @@ Báo cáo vi phạm ghi nhận tin bị phản ánh, người gửi, nội dung,
 </details>
 
 <details>
-<summary><strong>Ca làm, chấm công và bảng lương</strong></summary>
+<summary><strong>6.3. Ca làm, chấm công và bảng lương</strong></summary>
 
 
 ```mermaid
@@ -226,7 +226,7 @@ Bảng lương tổng hợp các giờ chấm công đã duyệt, theo từng si
 </details>
 
 <details>
-<summary><strong>Các thông tin cần lưu</strong></summary>
+<summary><strong>6.4. Các thông tin cần lưu</strong></summary>
 
 
 | Nhóm thông tin | Những nội dung cần lưu |
@@ -251,7 +251,7 @@ Bảng lương tổng hợp các giờ chấm công đã duyệt, theo từng si
 
 
 <details>
-<summary><strong>Luồng tổng quát</strong></summary>
+<summary><strong>7.1. Luồng tổng quát</strong></summary>
 
 
 Luồng chính của một công việc đi từ xác minh nhà tuyển dụng đến đối chiếu tiền công:
@@ -271,7 +271,7 @@ flowchart TD
 </details>
 
 <details>
-<summary><strong>7.1. Đăng ký, đăng nhập và cập nhật hồ sơ</strong></summary>
+<summary><strong>7.2. Đăng ký, đăng nhập và cập nhật hồ sơ</strong></summary>
 
 
 **Người thực hiện:** Sinh viên, nhà tuyển dụng; quản trị viên đăng nhập bằng tài khoản được cấp.
@@ -287,7 +287,7 @@ flowchart TD
 </details>
 
 <details>
-<summary><strong>7.2. Xác minh nhà tuyển dụng</strong></summary>
+<summary><strong>7.3. Xác minh nhà tuyển dụng</strong></summary>
 
 
 **Người thực hiện:** Nhà tuyển dụng và quản trị viên.
@@ -303,7 +303,7 @@ flowchart TD
 </details>
 
 <details>
-<summary><strong>7.3. Đăng tin và kiểm duyệt tin tuyển dụng</strong></summary>
+<summary><strong>7.4. Đăng tin và kiểm duyệt tin tuyển dụng</strong></summary>
 
 
 **Người thực hiện:** Nhà tuyển dụng đã được xác minh và quản trị viên.
@@ -319,7 +319,7 @@ flowchart TD
 </details>
 
 <details>
-<summary><strong>7.4. Khai báo lịch rảnh và tìm việc</strong></summary>
+<summary><strong>7.5. Khai báo lịch rảnh và tìm việc</strong></summary>
 
 
 **Người thực hiện:** Sinh viên.
@@ -337,7 +337,7 @@ Ví dụ, sinh viên rảnh từ 14 giờ đến 17 giờ thứ Ba sẽ tìm đ�
 </details>
 
 <details>
-<summary><strong>7.5. Ứng tuyển và xét hồ sơ</strong></summary>
+<summary><strong>7.6. Ứng tuyển và xét hồ sơ</strong></summary>
 
 
 **Người thực hiện:** Sinh viên và nhà tuyển dụng sở hữu tin đăng.
@@ -353,7 +353,7 @@ Ví dụ, sinh viên rảnh từ 14 giờ đến 17 giờ thứ Ba sẽ tìm đ�
 </details>
 
 <details>
-<summary><strong>7.6. Tạo ca và nhận ca làm việc</strong></summary>
+<summary><strong>7.7. Tạo ca và nhận ca làm việc</strong></summary>
 
 
 **Người thực hiện:** Nhà tuyển dụng và sinh viên đã được chấp nhận ứng tuyển.
@@ -369,7 +369,7 @@ Ví dụ, sinh viên rảnh từ 14 giờ đến 17 giờ thứ Ba sẽ tìm đ�
 </details>
 
 <details>
-<summary><strong>7.7. Chấm công và duyệt giờ làm</strong></summary>
+<summary><strong>7.8. Chấm công và duyệt giờ làm</strong></summary>
 
 
 **Người thực hiện:** Sinh viên đã nhận ca và quản trị viên.
@@ -385,7 +385,7 @@ Ví dụ, sinh viên rảnh từ 14 giờ đến 17 giờ thứ Ba sẽ tìm đ�
 </details>
 
 <details>
-<summary><strong>7.8. Tính, duyệt và xem bảng lương</strong></summary>
+<summary><strong>7.9. Tính, duyệt và xem bảng lương</strong></summary>
 
 
 **Người thực hiện:** Quản trị viên và sinh viên.
@@ -403,7 +403,7 @@ Ví dụ, sinh viên có hai ca đã duyệt, mỗi ca 4 giờ, mức lương 25
 </details>
 
 <details>
-<summary><strong>7.9. Báo cáo tin vi phạm và xử lý</strong></summary>
+<summary><strong>7.10. Báo cáo tin vi phạm và xử lý</strong></summary>
 
 
 **Người thực hiện:** Sinh viên và quản trị viên.
@@ -419,7 +419,7 @@ Ví dụ, sinh viên có hai ca đã duyệt, mỗi ca 4 giờ, mức lương 25
 </details>
 
 <details>
-<summary><strong>7.10. Xem thống kê và theo dõi hoạt động</strong></summary>
+<summary><strong>7.11. Xem thống kê và theo dõi hoạt động</strong></summary>
 
 
 **Người thực hiện:** Quản trị viên.
