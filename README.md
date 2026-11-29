@@ -44,40 +44,268 @@ Mỗi bên có phần việc riêng. Nhà tuyển dụng quản lý thông tin c
 | Bảng lương | Tổng hợp giờ làm đã được duyệt và tiền công theo kỳ để đối chiếu |
 | Báo cáo và kiểm duyệt | Tiếp nhận tin bị phản ánh, lưu lý do xử lý, gỡ tin hoặc khóa nhà tuyển dụng vi phạm |
 
-## 5. Hệ thống hoạt động như thế nào?
+## 5. Use Case — Mỗi người dùng được làm gì?
 
-### Từ đăng tuyển đến ứng tuyển
+Các sơ đồ dưới đây chia chức năng theo ba nhóm người dùng. Mỗi đường nối thể hiện chức năng mà người đó có thể sử dụng. Các thao tác liên quan đến hồ sơ cá nhân, ứng tuyển và quản lý đều cần đăng nhập đúng vai trò.
 
-1. Nhà tuyển dụng tạo tài khoản và bổ sung hồ sơ doanh nghiệp để gửi xét duyệt.
-2. Quản trị viên kiểm tra hồ sơ. Nếu hồ sơ bị từ chối, nhà tuyển dụng được biết lý do để bổ sung hoặc chỉnh sửa.
-3. Sau khi được duyệt, nhà tuyển dụng đăng tin với mô tả công việc, mức lương, địa điểm và thời gian làm.
-4. Tin được kiểm duyệt trước khi xuất hiện trong danh sách tìm việc của sinh viên.
-5. Sinh viên xem tin, chọn công việc phù hợp và gửi hồ sơ ứng tuyển.
-6. Nhà tuyển dụng xem xét hồ sơ. Sinh viên theo dõi kết quả ứng tuyển ngay trên ứng dụng.
+### Sinh viên
 
-### Từ lịch rảnh đến ca làm
+```mermaid
+flowchart LR
+    SV["Sinh viên"]
+    subgraph APP_SV["Ứng dụng dành cho sinh viên"]
+        SV1([Đăng ký và đăng nhập])
+        SV2([Cập nhật hồ sơ và lịch rảnh])
+        SV3([Tìm kiếm và xem tin tuyển dụng])
+        SV4([Ứng tuyển và theo dõi kết quả])
+        SV5([Nhận ca và xem ca đã nhận])
+        SV6([Chấm công vào và ra ca])
+        SV7([Xem bảng lương])
+        SV8([Báo cáo tin vi phạm])
+    end
+    SV --- SV1
+    SV --- SV2
+    SV --- SV3
+    SV --- SV4
+    SV --- SV5
+    SV --- SV6
+    SV --- SV7
+    SV --- SV8
+```
 
-Sinh viên khai báo các khung giờ có thể đi làm trong tuần. Khi chọn lọc theo lịch rảnh, hệ thống đối chiếu lịch này với các ca còn chỗ để hiển thị công việc phù hợp.
+### Nhà tuyển dụng
 
-Sau khi hồ sơ ứng tuyển được chấp nhận, sinh viên chọn ca làm. Hệ thống kiểm tra số chỗ còn lại và lịch đã nhận để tránh đăng ký ca đã đủ người hoặc trùng giờ với ca khác.
+```mermaid
+flowchart LR
+    NTD["Nhà tuyển dụng"]
+    subgraph APP_NTD["Chức năng dành cho nhà tuyển dụng"]
+        NTD1([Đăng ký và đăng nhập])
+        NTD2([Cập nhật hồ sơ và gửi xác minh])
+        NTD3([Đăng tin và xem kết quả kiểm duyệt])
+        NTD4([Xem và xét duyệt ứng viên])
+        NTD5([Tạo ca và theo dõi số người nhận])
+    end
+    NTD --- NTD1
+    NTD --- NTD2
+    NTD --- NTD3
+    NTD --- NTD4
+    NTD --- NTD5
+```
 
-Ví dụ, một sinh viên chỉ rảnh chiều thứ Ba có thể dùng bộ lọc để tìm các ca nằm trong khoảng thời gian đó, rồi xem thêm địa điểm và mức lương trước khi ứng tuyển.
+### Quản trị viên
 
-### Từ chấm công đến bảng lương
+```mermaid
+flowchart LR
+    QT["Quản trị viên"]
+    subgraph APP_QT["Chức năng dành cho quản trị viên"]
+        QT1([Đăng nhập])
+        QT2([Duyệt hồ sơ nhà tuyển dụng])
+        QT3([Duyệt hoặc gỡ tin tuyển dụng])
+        QT4([Xử lý báo cáo và khóa nhà tuyển dụng])
+        QT5([Xem xét và duyệt chấm công])
+        QT6([Tính và duyệt bảng lương])
+        QT7([Quản lý nhóm việc và xem thống kê])
+    end
+    QT --- QT1
+    QT --- QT2
+    QT --- QT3
+    QT --- QT4
+    QT --- QT5
+    QT --- QT6
+    QT --- QT7
+```
 
-Khi đến và kết thúc ca làm, sinh viên chấm công trên ứng dụng. Hệ thống ghi nhận thời gian và kiểm tra vị trí so với nơi làm việc.
+Sinh viên tự đăng ký tài khoản để tìm việc. Nhà tuyển dụng cần được xác minh trước khi đăng tin. Tài khoản quản trị được cấp riêng, phụ trách kiểm duyệt và xử lý các trường hợp phát sinh.
 
-Nếu vị trí nằm ngoài phạm vi cho phép, bản ghi được chuyển sang trạng thái cần duyệt thủ công để quản trị viên xem xét. Các giờ làm đã được duyệt là căn cứ tổng hợp bảng lương theo kỳ. Sinh viên có thể xem tổng giờ và tiền công để đối chiếu.
+## 6. ERD — Thông tin trong hệ thống liên quan với nhau ra sao?
 
-Bảng lương phục vụ ghi nhận và đối soát; việc chuyển tiền qua ngân hàng hoặc ví điện tử nằm ngoài phạm vi đồ án.
+Sơ đồ được chia thành ba phần để dễ theo dõi, dùng tên tiếng Việt gần với nghiệp vụ và lược bớt các cột dữ liệu. Một số nhóm dữ liệu xuất hiện ở nhiều hình để thấy chúng nối với nhau như thế nào.
 
-### Khi có tin tuyển dụng đáng ngờ
+Cách đọc: phía có một vạch đôi là **một**; phía có nhánh là **nhiều**; vòng tròn cho biết **có thể chưa có dữ liệu**. Chẳng hạn, một nhà tuyển dụng có thể chưa đăng tin hoặc có nhiều tin tuyển dụng.
 
-Sinh viên có thể báo cáo tin kèm lý do và bằng chứng. Quản trị viên kiểm tra nội dung, ghi nhận kết quả và xử lý tùy trường hợp. Tin vi phạm có thể bị gỡ; nhà tuyển dụng vi phạm có thể bị khóa.
+### Hồ sơ và lịch rảnh
 
-Việc kiểm duyệt giúp giảm rủi ro từ tin thiếu minh bạch. Sinh viên vẫn cần đọc kỹ điều kiện làm việc trước khi nhận việc.
+```mermaid
+erDiagram
+    "Tài khoản" ||--o| "Hồ sơ sinh viên" : "có theo vai trò"
+    "Tài khoản" ||--o| "Nhà tuyển dụng" : "có theo vai trò"
+    "Hồ sơ sinh viên" ||--o{ "Lịch rảnh" : "khai báo"
+```
 
-## 6. Cách tổ chức hệ thống
+Tài khoản lưu thông tin đăng nhập và vai trò sử dụng. Tài khoản sinh viên gắn với một hồ sơ học tập, kỹ năng và các khung giờ rảnh. Tài khoản nhà tuyển dụng gắn với hồ sơ doanh nghiệp cùng tình trạng xét duyệt. Quản trị viên sử dụng tài khoản có quyền quản trị.
+
+### Tuyển dụng, ứng tuyển và báo cáo
+
+```mermaid
+erDiagram
+    "Nhà tuyển dụng" ||--o{ "Tin tuyển dụng" : "đăng"
+    "Nhóm việc" ||--o{ "Tin tuyển dụng" : "phân loại"
+    "Tin tuyển dụng" ||--o{ "Ứng tuyển" : "nhận"
+    "Hồ sơ sinh viên" ||--o{ "Ứng tuyển" : "gửi"
+    "Tin tuyển dụng" ||--o{ "Báo cáo vi phạm" : "được phản ánh qua"
+    "Tài khoản" ||--o{ "Báo cáo vi phạm" : "gửi"
+```
+
+Một tin thuộc một nhà tuyển dụng và một nhóm việc. Một sinh viên có thể ứng tuyển nhiều tin; một tin cũng có thể nhận nhiều hồ sơ. Mỗi lần ứng tuyển lưu riêng sinh viên, tin đã chọn và kết quả xét duyệt.
+
+Báo cáo vi phạm ghi nhận tin bị phản ánh, người gửi, nội dung, bằng chứng nếu có và kết luận xử lý. Người gửi báo cáo trong luồng sử dụng là sinh viên.
+
+### Ca làm, chấm công và bảng lương
+
+```mermaid
+erDiagram
+    "Tin tuyển dụng" ||--o{ "Ca làm" : "có"
+    "Ca làm" ||--o{ "Nhận ca" : "có người đăng ký qua"
+    "Hồ sơ sinh viên" ||--o{ "Nhận ca" : "nhận"
+    "Nhận ca" ||--o| "Chấm công" : "ghi nhận"
+    "Hồ sơ sinh viên" ||--o{ "Bảng lương" : "có"
+    "Nhà tuyển dụng" ||--o{ "Bảng lương" : "được tổng hợp theo"
+```
+
+Một tin có thể mở nhiều ca vào các ngày hoặc khung giờ khác nhau. Bản ghi nhận ca cho biết sinh viên nào đã chọn ca nào. Khi sinh viên chấm công, thời gian vào và ra được lưu theo lần nhận ca đó.
+
+Bảng lương tổng hợp các giờ chấm công đã duyệt, theo từng sinh viên, nhà tuyển dụng và kỳ lương. Mối liên hệ từ bảng lương đến giờ làm được đối chiếu qua ca đã nhận và tin tuyển dụng.
+
+| Nhóm thông tin | Những nội dung cần lưu |
+| --- | --- |
+| Tài khoản, hồ sơ sinh viên, nhà tuyển dụng | Thông tin liên hệ, vai trò, trường và ngành học, kỹ năng, thông tin doanh nghiệp, tình trạng xác minh |
+| Lịch rảnh | Sinh viên, ngày trong tuần, giờ bắt đầu và kết thúc |
+| Nhóm việc, tin tuyển dụng | Loại công việc, người đăng, mô tả, địa điểm, mức lương, số người cần và kết quả kiểm duyệt |
+| Ứng tuyển | Sinh viên, tin đã ứng tuyển, thời điểm gửi và kết quả xét duyệt |
+| Ca làm, nhận ca | Tin tuyển dụng, ngày và giờ làm, số chỗ, sinh viên đã nhận và trạng thái nhận ca |
+| Chấm công | Ca đã nhận, thời gian vào và ra, vị trí, số giờ và kết quả duyệt |
+| Bảng lương | Sinh viên, nhà tuyển dụng, kỳ lương, tổng giờ, tổng tiền và trạng thái duyệt |
+| Báo cáo vi phạm | Tin bị báo cáo, người gửi, lý do, bằng chứng và kết luận |
+
+## 7. Phân tích các luồng hoạt động
+
+Luồng chính của một công việc đi từ xác minh nhà tuyển dụng đến đối chiếu tiền công:
+
+```mermaid
+flowchart TD
+    A["Xác minh nhà tuyển dụng"] --> B["Đăng tin và kiểm duyệt"]
+    B --> C["Sinh viên tìm việc và ứng tuyển"]
+    C --> D["Nhà tuyển dụng xét hồ sơ"]
+    D --> E["Sinh viên nhận ca còn chỗ"]
+    E --> F["Chấm công vào và ra ca"]
+    F --> G["Quản trị viên duyệt giờ làm"]
+    G --> H["Tổng hợp và duyệt bảng lương"]
+```
+
+### 7.1. Đăng ký, đăng nhập và cập nhật hồ sơ
+
+**Người thực hiện:** Sinh viên, nhà tuyển dụng; quản trị viên đăng nhập bằng tài khoản được cấp.
+
+1. Người dùng chọn loại tài khoản, nhập họ tên, email và mật khẩu để đăng ký.
+2. Hệ thống kiểm tra thông tin và tạo hồ sơ tương ứng với vai trò đã chọn.
+3. Người dùng đăng nhập. Ứng dụng hiển thị các chức năng dành cho vai trò đó.
+4. Sinh viên bổ sung trường, ngành học, kỹ năng và lịch rảnh. Nhà tuyển dụng bổ sung hồ sơ doanh nghiệp để gửi xác minh.
+
+**Kết quả:** Mỗi người có tài khoản và hồ sơ riêng. Email đã được dùng hoặc thông tin không hợp lệ cần được chỉnh lại; tài khoản bị khóa không thể tiếp tục đăng nhập để sử dụng.
+
+### 7.2. Xác minh nhà tuyển dụng
+
+**Người thực hiện:** Nhà tuyển dụng và quản trị viên.
+
+1. Nhà tuyển dụng nhập tên doanh nghiệp, mã số thuế, địa chỉ, người liên hệ và giấy phép kinh doanh.
+2. Hồ sơ được gửi vào danh sách chờ duyệt.
+3. Quản trị viên kiểm tra thông tin và quyết định chấp nhận hoặc từ chối.
+4. Nhà tuyển dụng xem kết quả; nếu bị từ chối thì xem lý do, bổ sung hồ sơ và gửi lại.
+
+**Kết quả:** Hồ sơ được chấp nhận sẽ có trạng thái đã xác minh và được phép đăng tin. Khi nhà tuyển dụng sửa và gửi lại hồ sơ, hồ sơ quay về trạng thái chờ duyệt. Trường hợp vi phạm có thể bị khóa kèm lý do.
+
+### 7.3. Đăng tin và kiểm duyệt tin tuyển dụng
+
+**Người thực hiện:** Nhà tuyển dụng đã được xác minh và quản trị viên.
+
+1. Nhà tuyển dụng nhập công việc, mô tả, nhóm việc, địa điểm, mức lương theo giờ và số người cần.
+2. Hệ thống lưu tin ở trạng thái chờ duyệt.
+3. Quản trị viên xem nội dung và quyết định duyệt hoặc từ chối.
+4. Tin đã duyệt của nhà tuyển dụng đủ điều kiện được đưa vào danh sách tìm việc.
+
+**Kết quả:** Sinh viên xem được tin hợp lệ; nhà tuyển dụng theo dõi được trạng thái và lý do từ chối. Tin phát hiện vi phạm sau khi duyệt có thể bị gỡ và lưu lý do xử lý.
+
+### 7.4. Khai báo lịch rảnh và tìm việc
+
+**Người thực hiện:** Sinh viên.
+
+1. Sinh viên nhập các ngày và khung giờ có thể đi làm trong tuần.
+2. Khi tìm việc, sinh viên chọn khu vực, nhóm việc hoặc mức lương tối thiểu.
+3. Nếu bật lọc theo lịch rảnh, hệ thống tìm các tin có ca sắp tới còn chỗ và có thời gian giao với lịch đã khai báo.
+4. Sinh viên mở chi tiết để xem đầy đủ giờ làm, địa điểm và yêu cầu trước khi ứng tuyển.
+
+**Kết quả:** Danh sách việc được thu hẹp theo lựa chọn. Nếu chưa có lịch rảnh hoặc chưa tìm thấy ca phù hợp, sinh viên có thể cập nhật lịch hoặc thay đổi bộ lọc.
+
+Ví dụ, sinh viên rảnh từ 14 giờ đến 17 giờ thứ Ba sẽ tìm được ca 14 giờ đến 16 giờ. Bộ lọc hiện cũng có thể hiển thị ca 16 giờ đến 19 giờ vì có phần thời gian giao nhau; sinh viên cần xem hết giờ ca trước khi chọn.
+
+### 7.5. Ứng tuyển và xét hồ sơ
+
+**Người thực hiện:** Sinh viên và nhà tuyển dụng sở hữu tin đăng.
+
+1. Sinh viên chọn tin đã được duyệt và gửi hồ sơ ứng tuyển.
+2. Hồ sơ xuất hiện trong danh sách ứng viên của nhà tuyển dụng đó.
+3. Nhà tuyển dụng xem thông tin sinh viên và chọn chấp nhận hoặc từ chối.
+4. Sinh viên xem kết quả trong danh sách đã ứng tuyển.
+
+**Kết quả:** Hồ sơ có trạng thái chờ duyệt, được chấp nhận hoặc bị từ chối. Mỗi sinh viên có một hồ sơ ứng tuyển cho mỗi tin. Được chấp nhận ứng tuyển là điều kiện để nhận ca thuộc tin đó; sinh viên vẫn cần chọn ca cụ thể ở bước sau.
+
+### 7.6. Tạo ca và nhận ca làm việc
+
+**Người thực hiện:** Nhà tuyển dụng và sinh viên đã được chấp nhận ứng tuyển.
+
+1. Nhà tuyển dụng chọn tin đã duyệt của mình, tạo ca với ngày làm, giờ bắt đầu, giờ kết thúc và số người cần.
+2. Sinh viên xem các ca còn chỗ và chọn ca muốn nhận.
+3. Hệ thống kiểm tra hồ sơ ứng tuyển đã được chấp nhận, ca chưa qua ngày làm, còn chỗ và không trùng giờ với ca sinh viên đã nhận.
+4. Nếu đủ điều kiện, hệ thống ghi nhận sinh viên vào ca và cập nhật số người đã nhận.
+
+**Kết quả:** Ca xuất hiện trong danh sách công việc đã nhận của sinh viên. Ca đủ người, trùng lịch hoặc hồ sơ chưa được chấp nhận sẽ không được đăng ký. Việc kiểm tra chỗ và ghi nhận ca được xử lý cùng nhau để tránh vượt số người cần.
+
+### 7.7. Chấm công và duyệt giờ làm
+
+**Người thực hiện:** Sinh viên đã nhận ca và quản trị viên.
+
+1. Khi đến nơi làm việc, sinh viên chấm công vào ca; ứng dụng gửi vị trí cùng thao tác chấm công.
+2. Hệ thống lưu giờ vào và đối chiếu vị trí với địa điểm làm việc. Trong phạm vi cho phép, bản ghi ở trạng thái chờ duyệt; ngoài phạm vi thì được đánh dấu cần duyệt thủ công.
+3. Khi kết thúc công việc, sinh viên chấm công ra ca. Hệ thống lưu giờ ra, vị trí và tính số giờ giữa hai lần chấm công.
+4. Quản trị viên xem bản ghi và quyết định duyệt hoặc từ chối.
+
+**Kết quả:** Giờ làm đã được duyệt và có đủ giờ ra được dùng để tính lương. Sinh viên cần có vị trí hợp lệ để gửi chấm công; chưa chấm công vào thì chưa thể chấm công ra. Việc ở đúng vị trí vẫn cần qua bước duyệt giờ làm.
+
+### 7.8. Tính, duyệt và xem bảng lương
+
+**Người thực hiện:** Quản trị viên và sinh viên.
+
+1. Quản trị viên chọn kỳ lương theo tháng.
+2. Hệ thống lấy các bản chấm công đã duyệt và đã có giờ ra trong tháng đó.
+3. Giờ làm được cộng theo từng sinh viên và nhà tuyển dụng. Tiền công được tính bằng số giờ của từng ca nhân với mức lương theo giờ của tin tương ứng, sau đó cộng lại.
+4. Quản trị viên kiểm tra và duyệt bảng lương. Sinh viên xem kỳ lương, tổng giờ, tổng tiền và trạng thái duyệt.
+
+**Kết quả:** Có bảng lương để đối chiếu. Bản ghi chấm công chưa duyệt hoặc chưa có giờ ra chưa được đưa vào phép tính. Bảng lương còn chờ duyệt có thể được tính lại khi dữ liệu giờ làm thay đổi; bảng đã duyệt được giữ lại.
+
+Ví dụ, sinh viên có hai ca đã duyệt, mỗi ca 4 giờ, mức lương 25.000 đồng/giờ thì tổng là 8 giờ và 200.000 đồng. Hệ thống ghi nhận bảng lương; việc chuyển tiền qua ngân hàng hoặc ví điện tử nằm ngoài phạm vi đồ án.
+
+### 7.9. Báo cáo tin vi phạm và xử lý
+
+**Người thực hiện:** Sinh viên và quản trị viên.
+
+1. Sinh viên chọn tin có dấu hiệu đáng ngờ, nêu lý do và gửi kèm bằng chứng nếu có.
+2. Hệ thống lưu báo cáo ở trạng thái chờ xử lý.
+3. Quản trị viên đọc nội dung, kiểm tra thông tin liên quan và ghi kết luận xác nhận hoặc bác bỏ báo cáo.
+4. Nếu cần xử lý tin hoặc nhà tuyển dụng, quản trị viên thực hiện thêm thao tác gỡ tin hoặc khóa tài khoản nhà tuyển dụng, kèm lý do.
+
+**Kết quả:** Báo cáo có kết luận để theo dõi. Việc kết luận báo cáo và việc gỡ tin, khóa tài khoản là các bước xử lý riêng; báo cáo được xác nhận chưa tự động gỡ tin. Cách tổ chức này giúp quản trị viên lựa chọn cách xử lý theo từng trường hợp.
+
+### 7.10. Xem thống kê và theo dõi hoạt động
+
+**Người thực hiện:** Quản trị viên.
+
+1. Quản trị viên mở trang tổng quan để xem số hồ sơ nhà tuyển dụng chờ duyệt, tin chờ duyệt, báo cáo chưa xử lý và tin đã duyệt.
+2. Tại phần thống kê, quản trị viên xem số tin, mức lương trung bình và số tin bị từ chối hoặc gỡ theo nhóm việc.
+3. Từ đó, quản trị viên xác định phần cần kiểm tra và chuyển sang danh sách tương ứng để xử lý.
+
+**Kết quả:** Có cái nhìn chung về tình hình tuyển dụng và các công việc kiểm duyệt còn tồn đọng. Số liệu thay đổi theo dữ liệu đã được ghi nhận trong hệ thống.
+
+## 8. Cách tổ chức hệ thống
 
 Dự án gồm hai ứng dụng di động dùng chung dữ liệu:
 
@@ -88,7 +316,7 @@ Phần xử lý chung tiếp nhận các thao tác từ hai ứng dụng, kiểm
 
 Website tiến độ được dùng riêng cho việc theo dõi đồ án: phân công nhiệm vụ, thời hạn và tình hình thực hiện của nhóm.
 
-## 7. Thành viên và phân công
+## 9. Thành viên và phân công
 
 | Thành viên | MSSV | Phần việc phụ trách |
 | --- | --- | --- |
