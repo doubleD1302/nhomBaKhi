@@ -1,0 +1,153 @@
+package com.nhomxx.parttime;
+
+import android.os.Bundle;
+import android.util.Log;
+
+import androidx.annotation.NonNull;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
+
+public class JobsActivity extends ReviewActivity {
+    private static final String TAG = "NHOMXX_Jobs";
+
+    private String currentStatus = "CHO_DUYET";
+    private final Map<String, MaterialButton> filterButtons = new LinkedHashMap<>();
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        titleView.setText("Duyệt tin tuyển dụng");
+
+        String[][] statuses = {
+                {"CHO_DUYET", "Chờ duyệt"},
+                {"DA_DUYET", "Đã duyệt"},
+                {"TU_CHOI", "Từ chối"},
+                {"DA_GO", "Đã gỡ"}
+        };
+        for (String[] pair : statuses) {
+            String code = pair[0];
+            MaterialButton btn = addFilterChip(pair[1], code.equals(currentStatus), v -> {
+                currentStatus = code;
+                updateFilterStyles();
+                loadItems();
+            });
+            filterButtons.put(code, btn);
+        }
+
+        loadItems();
+    }
+
+    private void updateFilterStyles() {
+        for (Map.Entry<String, MaterialButton> entry : filterButtons.entrySet()) {
+            styleFilterButton(entry.getValue(), entry.getKey().equals(currentStatus));
+        }
+    }
+
+    @Override
+    protected void loadItems() {
+        showLoading();
+        Call<JsonObject> call = ApiClient.getService(this).getAdminJobs(currentStatus);
+        trackCall(call);
+        call.enqueue(new Callback<>() {
+            @Override
+            public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
+                if (response.code() == 401) {
+                    ApiClient.handleUnauthorized(JobsActivity.this);
+                    return;
+                }
+                if (!response.isSuccessful() || response.body() == null) {
+                    showError(ApiClient.extractError(response));
+                    return;
+                }
+                JsonArray arr = response.body().has("jobs") && response.body().get("jobs").isJsonArray()
+                        ? response.body().getAsJsonArray("jobs")
+                        : new JsonArray();
+
+                List<ReviewAdapter.ReviewRow> rows = new ArrayList<>();
+                for (JsonElement elem : arr) {
+                    if (!elem.isJsonObject()) continue;
+                    JsonObject obj = elem.getAsJsonObject();
+                    int id = numInt(obj, "id");
+                    String title = str(obj, "title");
+
+                    StringBuilder sub = new StringBuilder();
+                    sub.append("Doanh nghiệp: ").append(str(obj, "company"));
+                    sub.append("\nĐịa điểm: ").append(str(obj, "location"));
+                    sub.append(" · Lương: ").append(formatVnd(numInt(obj, "hourlyWage"))).append("/giờ");
+                    String desc = str(obj, "description");
+                    if (!desc.isEmpty()) sub.append("\nMô tả: ").append(desc);
+                    String reason = str(obj, "rejectionReason");
+                    if (!reason.isEmpty()) sub.append("\nLý do từ chối/gỡ: ").append(reason);
+
+                    List<ReviewAdapter.ActionSpec> actions = new ArrayList<>();
+                    if (!"DA_DUYET".equals(currentStatus)) {
+                        actions.add(new ReviewAdapter.ActionSpec("Duyệt", 0xFF0F766E, () ->
+                                showConfirmDialog("Duyệt tin tuyển dụng",
+                                        "Công khai tin \"" + title + "\"?",
+                                        "Duyệt", () -> submitReview(id, "APPROVE", ""))));
+                    }
+                    if ("CHO_DUYET".equals(currentStatus)) {
+                        actions.add(new ReviewAdapter.ActionSpec("Từ chối", 0xFFD97706, () ->
+                                showReasonDialog("Từ chối tin tuyển dụng", "Nhập lý do từ chối...",
+                                        "Từ chối", reasonText -> submitReview(id, "REJECT", reasonText))));
+                    }
+                    if (!"DA_GO".equals(currentStatus)) {
+                        actions.add(new ReviewAdapter.ActionSpec("Gỡ tin", 0xFFB42318, () ->
+                                showReasonDialog("Gỡ tin vi phạm", "Nhập lý do gỡ tin...",
+                                        "Gỡ tin", reasonText -> submitReview(id, "REMOVE", reasonText))));
+                    }
+
+                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), actions));
+                }
+                showRows(rows);
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
+                if (call.isCanceled()) return;
+                Log.w(TAG, "Load jobs failed", t);
+                showError("Không thể tải danh sách tin tuyển dụng. Kiểm tra mạng.");
+            }
+        });
+    }
+
+    private void submitReview(int id, String decision, String reason) {
+        JsonObject body = new JsonObject();
+        body.addProperty("decision", decision);
+        if (!reason.isEmpty()) {
+            body.addProperty("reason", reason);
+        }
+        ApiClient.getService(this).reviewJob(id, body).enqueue(new Callback<>() {
+            @Override
+            public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
+                if (response.code() == 401) {
+                    ApiClient.handleUnauthorized(JobsActivity.this);
+                    return;
+                }
+                if (!response.isSuccessful()) {
+                    showToast(ApiClient.extractError(response));
+                    return;
+                }
+                showToast("Đã cập nhật trạng thái tin tuyển dụng.");
+                loadItems();
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
+                showToast("Không thể kết nối máy chủ.");
+            }
+        });
+    }
+}
