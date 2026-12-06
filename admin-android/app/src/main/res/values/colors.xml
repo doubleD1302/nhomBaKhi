@@ -1,0 +1,8 @@
+<resources>
+    <color name="teal_primary">#0F766E</color>
+    <color name="teal_dark">#115E59</color>
+    <color name="amber_accent">#F59E0B</color>
+    <color name="screen_background">#F4F8F7</color>
+    <color name="card_border">#DCE7E4</color>
+    <color name="text_primary">#17332F</color>
+</resources>
