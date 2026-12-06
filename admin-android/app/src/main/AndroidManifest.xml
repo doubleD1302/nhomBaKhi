@@ -1,17 +1,22 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <application
+        android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
-        android:label="NHOMXX - Viec lam Admin"
+        android:label="NHOMXX - Viec lam Quan tri &amp; NTD"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
-        <activity android:name=".AnalyticsActivity" android:exported="false" />
+        <activity android:name=".EmployerApplicationsActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:name=".EmployerShiftsActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:name=".EmployerJobsActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:name=".EmployerProfileActivity" android:exported="false" />
+        <activity android:name=".AnalyticsActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
         <activity android:name=".PayrollActivity" android:exported="false" />
-        <activity android:name=".TimeRecordsActivity" android:exported="false" />
-        <activity android:name=".ReportsActivity" android:exported="false" />
-        <activity android:name=".JobsActivity" android:exported="false" />
-        <activity android:name=".EmployersActivity" android:exported="false" />
-        <activity android:name=".DashboardActivity" android:exported="false" />
+        <activity android:name=".TimeRecordsActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:name=".ReportsActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:name=".JobsActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:name=".EmployersActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:name=".DashboardActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
