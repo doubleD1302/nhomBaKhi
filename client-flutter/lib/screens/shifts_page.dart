@@ -2,12 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../api.dart';
+import '../state/student_store.dart';
 import '../widgets/app_ui.dart';
 
 class ShiftsPage extends StatefulWidget {
-  const ShiftsPage({super.key, required this.apiClient});
+  const ShiftsPage({
+    super.key,
+    required this.apiClient,
+    this.store,
+  });
 
   final ApiClient apiClient;
+  final StudentStore? store;
 
   @override
   State<ShiftsPage> createState() => _ShiftsPageState();
@@ -78,20 +84,17 @@ class _ShiftsPageState extends State<ShiftsPage> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     setState(() => _submitting = true);
     try {
       await widget.apiClient.claimShift(shift.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nhận ca thành công!')),
-      );
+      showAppSnackBar(context, 'Nhận ca thành công!');
+      widget.store?.notifyShiftUpdated();
       await _loadAll();
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      showAppSnackBar(context, e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -151,6 +154,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
         title: const Text('Nhập tọa độ kiểm thử GPS'),
         content: Form(
           key: formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -228,13 +232,11 @@ class _ShiftsPageState extends State<ShiftsPage> {
       final note = result.status == 'CAN_DUYET_THU_CONG'
           ? 'Cách điểm làm ${result.distanceMeters}m (>200m), đã chuyển quản trị duyệt thủ công.'
           : 'Check-in thành công (cách điểm làm ${result.distanceMeters}m).';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
+      showAppSnackBar(context, note);
       await _loadAll();
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      showAppSnackBar(context, e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -248,19 +250,14 @@ class _ShiftsPageState extends State<ShiftsPage> {
       final result =
           await widget.apiClient.checkOut(shift.id, coords.$1, coords.$2);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Check-out thành công · Tổng giờ: ${result.totalHours.toStringAsFixed(2)}h',
-          ),
-        ),
+      showAppSnackBar(
+        context,
+        'Check-out thành công · Tổng giờ: ${result.totalHours.toStringAsFixed(2)}h',
       );
       await _loadAll();
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      showAppSnackBar(context, e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -309,13 +306,14 @@ class _ShiftsPageState extends State<ShiftsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return DefaultTabController(
       length: 2,
       child: Column(
         children: [
-          const Material(
-            color: Colors.white,
-            child: TabBar(
+          Material(
+            color: scheme.surface,
+            child: const TabBar(
               tabs: [
                 Tab(text: 'Ca đang mở'),
                 Tab(text: 'Lịch ca của tôi'),
@@ -335,8 +333,8 @@ class _ShiftsPageState extends State<ShiftsPage> {
                       )
                     : TabBarView(
                         children: [
-                          _buildOpenShiftsTab(),
-                          _buildMyShiftsTab(),
+                          _buildOpenShiftsTab(scheme),
+                          _buildMyShiftsTab(scheme),
                         ],
                       ),
           ),
@@ -345,7 +343,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
     );
   }
 
-  Widget _buildOpenShiftsTab() {
+  Widget _buildOpenShiftsTab(ColorScheme scheme) {
     if (_openShifts.isEmpty) {
       return RefreshIndicator(
         onRefresh: _loadAll,
@@ -381,6 +379,8 @@ class _ShiftsPageState extends State<ShiftsPage> {
                 children: [
                   Text(
                     shift.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 16,
@@ -396,8 +396,10 @@ class _ShiftsPageState extends State<ShiftsPage> {
                           '${_weekdayFromWorkDate(shift.workDate)}, '
                           '${formatDateLabel(shift.workDate)} · '
                           '${shift.startTime} - ${shift.endTime}',
-                          style: const TextStyle(
-                            color: Color(0xFF0F766E),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: scheme.primary,
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
                           ),
@@ -413,8 +415,10 @@ class _ShiftsPageState extends State<ShiftsPage> {
                       Expanded(
                         child: Text(
                           shift.location,
-                          style: const TextStyle(
-                            color: Color(0xFF52615F),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
                             fontSize: 13,
                           ),
                         ),
@@ -463,7 +467,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
     );
   }
 
-  Widget _buildMyShiftsTab() {
+  Widget _buildMyShiftsTab(ColorScheme scheme) {
     if (_myShifts.isEmpty) {
       return RefreshIndicator(
         onRefresh: _loadAll,
@@ -505,6 +509,8 @@ class _ShiftsPageState extends State<ShiftsPage> {
                       Expanded(
                         child: Text(
                           shift.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 16,
@@ -529,6 +535,8 @@ class _ShiftsPageState extends State<ShiftsPage> {
                           '${_weekdayFromWorkDate(shift.workDate)}, '
                           '${formatDateLabel(shift.workDate)} · '
                           '${shift.startTime} - ${shift.endTime}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -539,7 +547,13 @@ class _ShiftsPageState extends State<ShiftsPage> {
                     children: [
                       const AppIcon('ic_location', size: 15),
                       const SizedBox(width: 6),
-                      Expanded(child: Text(shift.location)),
+                      Expanded(
+                        child: Text(
+                          shift.location,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ),
                   if (shift.hourlyWage != null) ...[
@@ -558,7 +572,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
                       margin: const EdgeInsets.only(top: 10),
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF4F8F7),
+                        color: scheme.surfaceContainerLowest,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Column(
@@ -577,10 +591,10 @@ class _ShiftsPageState extends State<ShiftsPage> {
                           if (shift.totalHours != null)
                             Text(
                               'Tổng giờ ghi nhận: ${shift.totalHours!.toStringAsFixed(2)} giờ',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F766E),
+                                color: scheme.primary,
                               ),
                             ),
                         ],

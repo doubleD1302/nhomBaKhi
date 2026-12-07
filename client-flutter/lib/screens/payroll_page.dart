@@ -179,10 +179,14 @@ class _PayrollPageState extends State<PayrollPage> {
                           ),
                           title: Text(
                             item.company,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w800),
                           ),
                           subtitle: Text(
                             'Kỳ ${item.period} · ${item.totalHours.toStringAsFixed(2)} giờ',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                           trailing: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -190,9 +194,9 @@ class _PayrollPageState extends State<PayrollPage> {
                             children: [
                               Text(
                                 formatVnd(item.totalAmount),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w800,
-                                  color: Color(0xFF0F766E),
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                               const SizedBox(height: 4),
