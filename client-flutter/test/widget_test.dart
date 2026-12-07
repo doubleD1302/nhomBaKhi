@@ -8,9 +8,30 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nhomxx_student_jobs/api.dart';
+import 'package:nhomxx_student_jobs/main.dart';
+import 'package:nhomxx_student_jobs/screens/about_page.dart';
 import 'package:nhomxx_student_jobs/screens/auth_page.dart';
+import 'package:nhomxx_student_jobs/screens/home_page.dart';
 import 'package:nhomxx_student_jobs/screens/jobs_page.dart';
 import 'package:nhomxx_student_jobs/screens/profile_page.dart';
+import 'package:nhomxx_student_jobs/state/student_store.dart';
+
+class InMemoryTokenStorage implements TokenStorage {
+  String? value;
+
+  @override
+  Future<String?> readToken() async => value;
+
+  @override
+  Future<void> writeToken(String token) async {
+    value = token;
+  }
+
+  @override
+  Future<void> deleteToken() async {
+    value = null;
+  }
+}
 
 http.Response jsonResponse(Object data, [int statusCode = 200]) {
   return http.Response.bytes(
@@ -25,10 +46,42 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  test('ApiClient stores JWT in TokenStorage instead of SharedPreferences',
+      () async {
+    final tokenStorage = InMemoryTokenStorage();
+    final mockHttp = MockClient((request) async {
+      if (request.url.path.endsWith('/auth/login')) {
+        return jsonResponse({
+          'token': 'jwt-secret-token',
+          'user': {
+            'id': 1,
+            'email': 'sv@nhombakhi.edu.vn',
+            'fullName': 'Hà Gia Bảo',
+            'role': 'SINH_VIEN',
+          },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    final client = ApiClient(client: mockHttp, tokenStorage: tokenStorage);
+    await client.login('sv@nhombakhi.edu.vn', 'MatKhau123');
+
+    expect(tokenStorage.value, 'jwt-secret-token');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('auth_token'), isNull);
+
+    final restoredClient =
+        ApiClient(client: mockHttp, tokenStorage: tokenStorage);
+    expect(await restoredClient.restoreSession(), isTrue);
+    expect(restoredClient.token, 'jwt-secret-token');
+  });
+
   testWidgets('AuthPage validates empty email and short password',
       (tester) async {
     final client = ApiClient(
       client: MockClient((_) async => http.Response('{}', 200)),
+      tokenStorage: InMemoryTokenStorage(),
     );
 
     await tester.pumpWidget(
@@ -90,7 +143,10 @@ void main() {
       return jsonResponse({}, 404);
     });
 
-    final client = ApiClient(client: mockHttp);
+    final client = ApiClient(
+      client: mockHttp,
+      tokenStorage: InMemoryTokenStorage(),
+    );
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(body: JobsPage(apiClient: client)),
@@ -142,7 +198,10 @@ void main() {
       return jsonResponse({}, 404);
     });
 
-    final client = ApiClient(client: mockHttp);
+    final client = ApiClient(
+      client: mockHttp,
+      tokenStorage: InMemoryTokenStorage(),
+    );
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(body: ProfilePage(apiClient: client)),
@@ -182,7 +241,10 @@ void main() {
       throw const SocketException('No internet');
     });
 
-    final client = ApiClient(client: mockHttp);
+    final client = ApiClient(
+      client: mockHttp,
+      tokenStorage: InMemoryTokenStorage(),
+    );
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(body: JobsPage(apiClient: client)),
@@ -195,5 +257,89 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Thử lại'), findsOneWidget);
+  });
+
+  testWidgets(
+      'HomePage syncs NavigationDrawer, dark mode toggle, and About named route',
+      (tester) async {
+    final mockHttp = MockClient((request) async {
+      if (request.url.path.endsWith('/jobs/categories')) return jsonResponse([]);
+      if (request.url.path.endsWith('/jobs')) return jsonResponse([]);
+      if (request.url.path.endsWith('/students/applications')) {
+        return jsonResponse([]);
+      }
+      if (request.url.path.endsWith('/shifts')) return jsonResponse([]);
+      if (request.url.path.endsWith('/students/my-shifts')) {
+        return jsonResponse([]);
+      }
+      if (request.url.path.endsWith('/students/payroll')) {
+        return jsonResponse([]);
+      }
+      if (request.url.path.endsWith('/students/profile')) {
+        return jsonResponse({
+          'fullName': 'Hà Gia Bảo',
+          'phone': '0981000001',
+          'school': 'ĐH KHTN',
+          'major': 'CNTT',
+          'studyYear': 3,
+          'skills': 'Flutter',
+          'bio': '',
+        });
+      }
+      if (request.url.path.endsWith('/students/availability')) {
+        return jsonResponse({'availability': []});
+      }
+      return jsonResponse({}, 404);
+    });
+
+    final client = ApiClient(
+      client: mockHttp,
+      tokenStorage: InMemoryTokenStorage(),
+    );
+    final store = StudentStore();
+
+    await tester.pumpWidget(
+      ListenableBuilder(
+        listenable: store,
+        builder: (_, __) => MaterialApp(
+          themeMode: store.themeMode,
+          routes: {
+            AboutPage.routeName: (_) => AboutPage(apiClient: client),
+          },
+          home: HomePage(
+            apiClient: client,
+            store: store,
+            onLogout: () async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Tùy chọn'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chế độ tối'));
+    await tester.pumpAndSettle();
+    expect(store.isDarkMode, isTrue);
+
+    await tester.tap(find.byTooltip('Tùy chọn'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Giới thiệu ứng dụng'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nhóm Bá Khí · Đề tài 25'), findsOneWidget);
+  });
+
+  testWidgets('StudentJobsApp builds cleanly with Store', (tester) async {
+    final tokenStorage = InMemoryTokenStorage();
+    final client = ApiClient(
+      client: MockClient((_) async => jsonResponse({})),
+      tokenStorage: tokenStorage,
+    );
+    final store = StudentStore();
+
+    await tester.pumpWidget(StudentJobsApp(apiClient: client, store: store));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nhóm Bá Khí · Sinh viên'), findsOneWidget);
   });
 }

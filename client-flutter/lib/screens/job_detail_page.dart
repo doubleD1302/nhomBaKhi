@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../widgets/app_ui.dart';
 
+enum JobDetailAction { applied, reported }
+
 class JobDetailPage extends StatefulWidget {
   const JobDetailPage({
     super.key,
@@ -79,21 +81,15 @@ class _JobDetailPageState extends State<JobDetailPage> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     setState(() => _submitting = true);
     try {
       await widget.apiClient.applyJob(widget.jobId);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Đã gửi hồ sơ ứng tuyển thành công!'),
-        ),
-      );
+      Navigator.of(context).pop(JobDetailAction.applied);
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      showAppSnackBar(context, e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -110,6 +106,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
         title: const Text('Báo cáo tin nghi lừa đảo'),
         content: Form(
           key: formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -132,6 +129,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: evidenceController,
+                  keyboardType: TextInputType.url,
                   decoration: const InputDecoration(
                     labelText: 'Link bằng chứng (tùy chọn)',
                     hintText: 'https://...',
@@ -172,16 +170,13 @@ class _JobDetailPageState extends State<JobDetailPage> {
         evidenceUrl: payload['evidenceUrl'],
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Đã gửi báo cáo tới Quản trị viên xem xét.'),
-        ),
+      showAppSnackBar(
+        context,
+        'Đã gửi báo cáo tới Quản trị viên xem xét.',
       );
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      showAppSnackBar(context, e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -251,6 +246,10 @@ class _JobDetailPageState extends State<JobDetailPage> {
       );
     }
     final job = _job!;
+    final scheme = Theme.of(context).colorScheme;
+    final logoUrl =
+        'https://ui-avatars.com/api/?name=${Uri.encodeComponent(job.company)}&background=E6F4F1&color=0F766E&size=128';
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -265,14 +264,12 @@ class _JobDetailPageState extends State<JobDetailPage> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Image.asset(
-                          'assets/images/company_placeholder.png',
-                          width: 56,
-                          height: 56,
-                          fit: BoxFit.cover,
-                        ),
+                      AppNetworkImage(
+                        url: logoUrl,
+                        fallbackAsset: 'assets/images/company_placeholder.png',
+                        width: 56,
+                        height: 56,
+                        borderRadius: 14,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -292,10 +289,12 @@ class _JobDetailPageState extends State<JobDetailPage> {
                                 Flexible(
                                   child: Text(
                                     job.company,
-                                    style: const TextStyle(
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF0F766E),
+                                      color: scheme.primary,
                                     ),
                                   ),
                                 ),
@@ -408,12 +407,13 @@ class _DetailTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F8F7),
+        color: scheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFDCE7E4)),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -426,9 +426,9 @@ class _DetailTile extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: Color(0xFF52615F),
+                    color: scheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

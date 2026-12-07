@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../state/student_store.dart';
 import '../widgets/app_ui.dart';
+import 'about_page.dart';
 import 'applications_page.dart';
 import 'jobs_page.dart';
 import 'payroll_page.dart';
@@ -13,10 +15,12 @@ class HomePage extends StatefulWidget {
     super.key,
     required this.apiClient,
     required this.onLogout,
-  });
+    StudentStore? store,
+  }) : _externalStore = store;
 
   final ApiClient apiClient;
   final Future<void> Function() onLogout;
+  final StudentStore? _externalStore;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -24,6 +28,8 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
+  late final StudentStore _store;
+  late final bool _ownsStore;
 
   static const List<String> _titles = [
     'Tìm việc làm',
@@ -32,6 +38,21 @@ class _HomePageState extends State<HomePage> {
     'Bảng lương của tôi',
     'Hồ sơ & Lịch rảnh',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsStore = widget._externalStore == null;
+    _store = widget._externalStore ?? StudentStore();
+  }
+
+  @override
+  void dispose() {
+    if (_ownsStore) {
+      _store.dispose();
+    }
+    super.dispose();
+  }
 
   Future<void> _confirmLogout() async {
     final confirmed = await showDialog<bool>(
@@ -57,43 +78,27 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _openApiConfigDialog() async {
-    final controller =
-        TextEditingController(text: widget.apiClient.effectiveBaseUrl);
-    final saved = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Địa chỉ máy chủ API'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'API Base URL',
-            hintText: 'http://10.0.2.2:3000/api',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: const Text('Lưu'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (!mounted || saved == null) return;
-    await widget.apiClient.setCustomBaseUrl(saved);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('API: ${widget.apiClient.effectiveBaseUrl}')),
-    );
+    final updated = await showApiConfigDialog(context, widget.apiClient);
+    if (updated && mounted) {
+      setState(() {});
+    }
   }
 
   void _selectTab(int index) {
     setState(() => _selectedIndex = index);
+  }
+
+  Future<void> _handleMenuAction(String value) async {
+    switch (value) {
+      case 'toggle_theme':
+        await _store.toggleThemeMode();
+      case 'api_config':
+        await _openApiConfigDialog();
+      case 'about':
+        await Navigator.of(context).pushNamed(AboutPage.routeName);
+      case 'logout':
+        await _confirmLogout();
+    }
   }
 
   @override
@@ -104,11 +109,11 @@ class _HomePageState extends State<HomePage> {
         'https://ui-avatars.com/api/?name=$avatarSeed&background=0F766E&color=FFFFFF&size=128';
 
     final pages = [
-      JobsPage(apiClient: widget.apiClient),
-      ApplicationsPage(apiClient: widget.apiClient),
-      ShiftsPage(apiClient: widget.apiClient),
+      JobsPage(apiClient: widget.apiClient, store: _store),
+      ApplicationsPage(apiClient: widget.apiClient, store: _store),
+      ShiftsPage(apiClient: widget.apiClient, store: _store),
       PayrollPage(apiClient: widget.apiClient),
-      ProfilePage(apiClient: widget.apiClient),
+      ProfilePage(apiClient: widget.apiClient, store: _store),
     ];
 
     return Scaffold(
@@ -121,106 +126,131 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         title: Text(_titles[_selectedIndex]),
-      ),
-      drawer: Drawer(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            UserAccountsDrawerHeader(
-              decoration: const BoxDecoration(color: Color(0xFF0F766E)),
-              accountName: Text(user?.fullName ?? 'Sinh viên'),
-              accountEmail: Text(user?.email ?? ''),
-              currentAccountPicture: ClipOval(
-                child: Image.network(
-                  avatarUrl,
-                  width: 64,
-                  height: 64,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Image.asset(
-                    'assets/images/student_avatar.png',
-                    width: 64,
-                    height: 64,
-                    fit: BoxFit.cover,
-                  ),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Tùy chọn',
+            onSelected: _handleMenuAction,
+            itemBuilder: (context) => [
+              PopupMenuItem<String>(
+                value: 'toggle_theme',
+                child: Text(
+                  _store.isDarkMode ? 'Chế độ sáng' : 'Chế độ tối',
                 ),
               ),
-            ),
-            ListTile(
-              leading: const AppIcon('ic_jobs', size: 22),
-              title: const Text('Tìm việc làm'),
-              selected: _selectedIndex == 0,
-              onTap: () {
-                Navigator.of(context).pop();
-                _selectTab(0);
-              },
-            ),
-            ListTile(
-              leading: const AppIcon('ic_applications', size: 22),
-              title: const Text('Đơn ứng tuyển'),
-              selected: _selectedIndex == 1,
-              onTap: () {
-                Navigator.of(context).pop();
-                _selectTab(1);
-              },
-            ),
-            ListTile(
-              leading: const AppIcon('ic_shifts', size: 22),
-              title: const Text('Ca làm & Chấm công GPS'),
-              selected: _selectedIndex == 2,
-              onTap: () {
-                Navigator.of(context).pop();
-                _selectTab(2);
-              },
-            ),
-            ListTile(
-              leading: const AppIcon('ic_payroll', size: 22),
-              title: const Text('Bảng lương'),
-              selected: _selectedIndex == 3,
-              onTap: () {
-                Navigator.of(context).pop();
-                _selectTab(3);
-              },
-            ),
-            ListTile(
-              leading: const AppIcon('ic_profile', size: 22),
-              title: const Text('Hồ sơ & Lịch rảnh'),
-              selected: _selectedIndex == 4,
-              onTap: () {
-                Navigator.of(context).pop();
-                _selectTab(4);
-              },
-            ),
-            const Divider(),
-            ListTile(
-              leading: const AppIcon('ic_settings', size: 22),
-              title: const Text('Cấu hình API'),
-              subtitle: Text(
-                widget.apiClient.effectiveBaseUrl,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              const PopupMenuItem<String>(
+                value: 'api_config',
+                child: Text('Cấu hình máy chủ API'),
               ),
-              onTap: () {
-                Navigator.of(context).pop();
-                _openApiConfigDialog();
-              },
-            ),
-            ListTile(
-              leading: const AppIcon(
-                'ic_logout',
-                size: 22,
-                color: Color(0xFFB42318),
+              const PopupMenuItem<String>(
+                value: 'about',
+                child: Text('Giới thiệu ứng dụng'),
               ),
-              title: const Text(
-                'Đăng xuất',
-                style: TextStyle(color: Color(0xFFB42318)),
+              const PopupMenuDivider(),
+              const PopupMenuItem<String>(
+                value: 'logout',
+                child: Text(
+                  'Đăng xuất',
+                  style: TextStyle(color: Color(0xFFB42318)),
+                ),
               ),
-              onTap: () {
-                Navigator.of(context).pop();
-                _confirmLogout();
-              },
+            ],
+          ),
+        ],
+      ),
+      drawer: NavigationDrawer(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (index) {
+          Navigator.of(context).pop();
+          _selectTab(index);
+        },
+        children: [
+          UserAccountsDrawerHeader(
+            margin: EdgeInsets.zero,
+            decoration: const BoxDecoration(color: Color(0xFF0F766E)),
+            accountName: Text(user?.fullName ?? 'Sinh viên'),
+            accountEmail: Text(user?.email ?? ''),
+            currentAccountPicture: AppNetworkImage(
+              url: avatarUrl,
+              fallbackAsset: 'assets/images/student_avatar.png',
+              width: 64,
+              height: 64,
+              borderRadius: 999,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          const NavigationDrawerDestination(
+            icon: AppIcon('ic_jobs', size: 22),
+            label: Text('Tìm việc làm'),
+          ),
+          const NavigationDrawerDestination(
+            icon: AppIcon('ic_applications', size: 22),
+            label: Text('Đơn ứng tuyển'),
+          ),
+          const NavigationDrawerDestination(
+            icon: AppIcon('ic_shifts', size: 22),
+            label: Text('Ca làm & Chấm công GPS'),
+          ),
+          const NavigationDrawerDestination(
+            icon: AppIcon('ic_payroll', size: 22),
+            label: Text('Bảng lương'),
+          ),
+          const NavigationDrawerDestination(
+            icon: AppIcon('ic_profile', size: 22),
+            label: Text('Hồ sơ & Lịch rảnh'),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Divider(),
+          ),
+          ListTile(
+            leading: Icon(
+              _store.isDarkMode ? Icons.light_mode : Icons.dark_mode,
+            ),
+            title: Text(
+              _store.isDarkMode ? 'Giao diện sáng' : 'Giao diện tối',
+            ),
+            onTap: () {
+              Navigator.of(context).pop();
+              _store.toggleThemeMode();
+            },
+          ),
+          ListTile(
+            leading: const AppIcon('ic_settings', size: 22),
+            title: const Text('Cấu hình API'),
+            subtitle: Text(
+              widget.apiClient.effectiveBaseUrl,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: () {
+              Navigator.of(context).pop();
+              _openApiConfigDialog();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text('Giới thiệu ứng dụng'),
+            onTap: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).pushNamed(AboutPage.routeName);
+            },
+          ),
+          ListTile(
+            leading: const AppIcon(
+              'ic_logout',
+              size: 22,
+              color: Color(0xFFB42318),
+            ),
+            title: const Text(
+              'Đăng xuất',
+              style: TextStyle(color: Color(0xFFB42318)),
+            ),
+            onTap: () {
+              Navigator.of(context).pop();
+              _confirmLogout();
+            },
+          ),
+        ],
       ),
       body: IndexedStack(
         index: _selectedIndex,
