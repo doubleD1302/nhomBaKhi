@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../state/student_store.dart';
 import '../widgets/app_ui.dart';
 import 'job_detail_page.dart';
 
 class ApplicationsPage extends StatefulWidget {
-  const ApplicationsPage({super.key, required this.apiClient});
+  const ApplicationsPage({
+    super.key,
+    required this.apiClient,
+    this.store,
+  });
 
   final ApiClient apiClient;
+  final StudentStore? store;
 
   @override
   State<ApplicationsPage> createState() => _ApplicationsPageState();
@@ -17,11 +23,29 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
   List<ApplicationItem> _items = [];
   bool _loading = true;
   String? _error;
+  int _lastRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _lastRevision = widget.store?.applicationsRevision ?? 0;
+    widget.store?.addListener(_onStoreChanged);
     _loadApplications();
+  }
+
+  @override
+  void dispose() {
+    widget.store?.removeListener(_onStoreChanged);
+    super.dispose();
+  }
+
+  void _onStoreChanged() {
+    final store = widget.store;
+    if (store == null || !mounted) return;
+    if (store.applicationsRevision != _lastRevision) {
+      _lastRevision = store.applicationsRevision;
+      _loadApplications();
+    }
   }
 
   Future<void> _loadApplications() async {
@@ -49,6 +73,19 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
         _loading = false;
       });
     }
+  }
+
+  Future<void> _openJobDetail(ApplicationItem item) async {
+    final result = await Navigator.of(context).push<JobDetailAction>(
+      MaterialPageRoute(
+        builder: (_) => JobDetailPage(
+          apiClient: widget.apiClient,
+          jobId: item.jobId,
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    await _loadApplications();
   }
 
   (String, Color, Color) _statusBadge(String status) {
@@ -105,6 +142,7 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
       );
     }
 
+    final scheme = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: _loadApplications,
       child: ListView.builder(
@@ -122,7 +160,7 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE6F4F1),
+                  color: scheme.primaryContainer.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 alignment: Alignment.center,
@@ -130,12 +168,16 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
               ),
               title: Text(
                 item.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               subtitle: Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   'Ứng tuyển lúc: ${formatDateTimeLabel(item.appliedAt)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12),
                 ),
               ),
@@ -144,16 +186,7 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
                 backgroundColor: bgColor,
                 textColor: fgColor,
               ),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => JobDetailPage(
-                      apiClient: widget.apiClient,
-                      jobId: item.jobId,
-                    ),
-                  ),
-                );
-              },
+              onTap: () => _openJobDetail(item),
             ),
           );
         },

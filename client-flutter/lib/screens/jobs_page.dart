@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../api.dart';
+import '../state/student_store.dart';
 import '../widgets/app_ui.dart';
 import 'job_detail_page.dart';
 
 class JobsPage extends StatefulWidget {
-  const JobsPage({super.key, required this.apiClient});
+  const JobsPage({
+    super.key,
+    required this.apiClient,
+    this.store,
+  });
 
   final ApiClient apiClient;
+  final StudentStore? store;
 
   @override
   State<JobsPage> createState() => _JobsPageState();
@@ -23,18 +30,33 @@ class _JobsPageState extends State<JobsPage> {
   bool _scheduleOnly = false;
   bool _loading = true;
   String? _error;
+  int _lastJobsRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _lastJobsRevision = widget.store?.jobsRevision ?? 0;
+    widget.store?.addListener(_onStoreChanged);
     _loadInitial();
   }
 
   @override
   void dispose() {
+    widget.store?.removeListener(_onStoreChanged);
     _areaController.dispose();
     _minWageController.dispose();
     super.dispose();
+  }
+
+  void _onStoreChanged() {
+    final store = widget.store;
+    if (store == null || !mounted) return;
+    if (store.jobsRevision != _lastJobsRevision) {
+      _lastJobsRevision = store.jobsRevision;
+      if (_scheduleOnly) {
+        _reloadJobs();
+      }
+    }
   }
 
   Future<void> _loadInitial() async {
@@ -116,6 +138,85 @@ class _JobsPageState extends State<JobsPage> {
     _reloadJobs();
   }
 
+  Future<void> _openJobDetail(JobItem job) async {
+    final result = await Navigator.of(context).push<JobDetailAction>(
+      MaterialPageRoute(
+        builder: (_) => JobDetailPage(
+          apiClient: widget.apiClient,
+          jobId: job.id,
+          initialJob: job,
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    if (result == JobDetailAction.applied) {
+      widget.store?.notifyApplicationSubmitted();
+      showAppSnackBar(
+        context,
+        'Đã gửi hồ sơ ứng tuyển "${job.title}" thành công!',
+      );
+    }
+  }
+
+  Future<void> _quickApply(JobItem job) async {
+    try {
+      await widget.apiClient.applyJob(job.id);
+      if (!mounted) return;
+      widget.store?.notifyApplicationSubmitted();
+      showAppSnackBar(
+        context,
+        'Đã gửi hồ sơ ứng tuyển "${job.title}" thành công!',
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      showAppSnackBar(context, e.message);
+    }
+  }
+
+  void _showJobActionSheet(JobItem job) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                job.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              subtitle: Text(
+                '${job.company} · ${formatVnd(job.hourlyWage)}/giờ',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const AppIcon('ic_jobs', size: 20),
+              title: const Text('Xem chi tiết việc làm'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _openJobDetail(job);
+              },
+            ),
+            ListTile(
+              leading: const AppIcon('ic_send', size: 20),
+              title: const Text('Ứng tuyển nhanh'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _quickApply(job);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -151,6 +252,10 @@ class _JobsPageState extends State<JobsPage> {
                         child: TextField(
                           controller: _minWageController,
                           keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(9),
+                          ],
                           decoration: const InputDecoration(
                             labelText: 'Lương tối thiểu',
                             hintText: '30000',
@@ -265,6 +370,8 @@ class _JobsPageState extends State<JobsPage> {
         ),
       );
     }
+
+    final scheme = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: _reloadJobs,
       child: ListView.builder(
@@ -276,9 +383,9 @@ class _JobsPageState extends State<JobsPage> {
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFE6F4F1),
+                color: scheme.primaryContainer.withValues(alpha: 0.45),
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFB8D2CB)),
+                border: Border.all(color: scheme.outlineVariant),
               ),
               child: Row(
                 children: [
@@ -298,18 +405,18 @@ class _JobsPageState extends State<JobsPage> {
                       children: [
                         Text(
                           '${_jobs.length} việc làm đã xác minh',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 14,
-                            color: Color(0xFF115E59),
+                            color: scheme.primary,
                           ),
                         ),
                         const SizedBox(height: 3),
-                        const Text(
-                          'Chạm vào từng tin để xem chi tiết địa điểm và ứng tuyển nhanh.',
+                        Text(
+                          'Chạm để xem chi tiết, giữ lâu để mở nhanh thao tác ứng tuyển.',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Color(0xFF52615F),
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -327,17 +434,8 @@ class _JobsPageState extends State<JobsPage> {
             margin: const EdgeInsets.only(bottom: 12),
             child: InkWell(
               borderRadius: BorderRadius.circular(18),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => JobDetailPage(
-                      apiClient: widget.apiClient,
-                      jobId: job.id,
-                      initialJob: job,
-                    ),
-                  ),
-                );
-              },
+              onTap: () => _openJobDetail(job),
+              onLongPress: () => _showJobActionSheet(job),
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(
@@ -346,20 +444,11 @@ class _JobsPageState extends State<JobsPage> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.network(
-                            logoUrl,
-                            width: 48,
-                            height: 48,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Image.asset(
-                              'assets/images/company_placeholder.png',
-                              width: 48,
-                              height: 48,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
+                        AppNetworkImage(
+                          url: logoUrl,
+                          fallbackAsset: 'assets/images/company_placeholder.png',
+                          width: 48,
+                          height: 48,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -368,6 +457,8 @@ class _JobsPageState extends State<JobsPage> {
                             children: [
                               Text(
                                 job.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 15,
@@ -379,9 +470,10 @@ class _JobsPageState extends State<JobsPage> {
                                   Flexible(
                                     child: Text(
                                       job.company,
+                                      maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Color(0xFF52615F),
+                                      style: TextStyle(
+                                        color: scheme.onSurfaceVariant,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -445,13 +537,16 @@ class _InfoTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: highlight ? const Color(0xFFE6F4F1) : const Color(0xFFF4F8F7),
+        color: highlight
+            ? scheme.primaryContainer.withValues(alpha: 0.5)
+            : scheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: highlight ? const Color(0xFFB8D2CB) : const Color(0xFFDCE7E4),
+          color: highlight ? scheme.primary.withValues(alpha: 0.4) : scheme.outlineVariant,
         ),
       ),
       child: Row(
@@ -459,13 +554,16 @@ class _InfoTag extends StatelessWidget {
         children: [
           AppIcon(iconName, size: 14),
           const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
-              color:
-                  highlight ? const Color(0xFF0F766E) : const Color(0xFF334155),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
+                color: highlight ? scheme.primary : scheme.onSurface,
+              ),
             ),
           ),
         ],
