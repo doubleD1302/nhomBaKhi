@@ -2,10 +2,38 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_config.dart';
+
+/// Lưu trữ JWT an toàn trên thiết bị thay cho SharedPreferences.
+abstract class TokenStorage {
+  Future<String?> readToken();
+  Future<void> writeToken(String token);
+  Future<void> deleteToken();
+}
+
+/// Cài đặt mặc định dùng flutter_secure_storage.
+class SecureTokenStorage implements TokenStorage {
+  const SecureTokenStorage([
+    FlutterSecureStorage? storage,
+  ]) : _storage = storage ?? const FlutterSecureStorage();
+
+  static const String _tokenKey = 'auth_token';
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<String?> readToken() => _storage.read(key: _tokenKey);
+
+  @override
+  Future<void> writeToken(String token) =>
+      _storage.write(key: _tokenKey, value: token);
+
+  @override
+  Future<void> deleteToken() => _storage.delete(key: _tokenKey);
+}
 
 class ApiException implements Exception {
   ApiException(this.message, {this.statusCode});
@@ -210,6 +238,26 @@ class StudentProfile {
   final int? studyYear;
   final String skills;
   final String bio;
+
+  StudentProfile copyWith({
+    String? fullName,
+    String? phone,
+    String? school,
+    String? major,
+    int? studyYear,
+    String? skills,
+    String? bio,
+  }) {
+    return StudentProfile(
+      fullName: fullName ?? this.fullName,
+      phone: phone ?? this.phone,
+      school: school ?? this.school,
+      major: major ?? this.major,
+      studyYear: studyYear ?? this.studyYear,
+      skills: skills ?? this.skills,
+      bio: bio ?? this.bio,
+    );
+  }
 
   factory StudentProfile.fromJson(Map<String, dynamic> json) {
     final yearRaw = json['studyYear'];
@@ -435,16 +483,21 @@ class PayrollItem {
 }
 
 class ApiClient {
-  ApiClient({http.Client? client}) : _httpClient = client ?? http.Client();
+  ApiClient({
+    http.Client? client,
+    TokenStorage? tokenStorage,
+  })  : _httpClient = client ?? http.Client(),
+        _tokenStorage = tokenStorage ?? const SecureTokenStorage();
 
   static final ApiClient instance = ApiClient();
 
-  static const String _tokenKey = 'auth_token';
+  static const String _legacyTokenKey = 'auth_token';
   static const String _userKey = 'auth_user';
   static const String _customUrlKey = 'custom_api_url';
   static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
   final http.Client _httpClient;
+  final TokenStorage _tokenStorage;
   String? _token;
   UserInfo? _user;
   String? _customBaseUrl;
@@ -465,7 +518,19 @@ class ApiClient {
   Future<bool> restoreSession() async {
     final prefs = await SharedPreferences.getInstance();
     _customBaseUrl = prefs.getString(_customUrlKey);
-    final savedToken = prefs.getString(_tokenKey);
+
+    var savedToken = await _tokenStorage.readToken();
+    final legacyToken = prefs.getString(_legacyTokenKey);
+    if ((savedToken == null || savedToken.isEmpty) &&
+        legacyToken != null &&
+        legacyToken.isNotEmpty) {
+      savedToken = legacyToken;
+      await _tokenStorage.writeToken(legacyToken);
+    }
+    if (legacyToken != null) {
+      await prefs.remove(_legacyTokenKey);
+    }
+
     final savedUserJson = prefs.getString(_userKey);
     if (savedToken == null || savedToken.isEmpty || savedUserJson == null) {
       _token = null;
@@ -503,16 +568,18 @@ class ApiClient {
   Future<void> clearSession() async {
     _token = null;
     _user = null;
+    await _tokenStorage.deleteToken();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_tokenKey);
+    await prefs.remove(_legacyTokenKey);
     await prefs.remove(_userKey);
   }
 
   Future<void> _saveSession(String token, UserInfo user) async {
     _token = token;
     _user = user;
+    await _tokenStorage.writeToken(token);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_tokenKey, token);
+    await prefs.remove(_legacyTokenKey);
     await prefs.setString(_userKey, jsonEncode(user.toJson()));
   }
 
