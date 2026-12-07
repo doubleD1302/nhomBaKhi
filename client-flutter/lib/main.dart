@@ -2,142 +2,73 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'api.dart';
+import 'screens/about_page.dart';
 import 'screens/auth_page.dart';
 import 'screens/home_page.dart';
+import 'state/student_store.dart';
+import 'theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(StudentJobsApp(apiClient: ApiClient.instance));
+  final store = StudentStore();
+  await store.loadPreferences();
+  runApp(
+    StudentJobsApp(
+      apiClient: ApiClient.instance,
+      store: store,
+    ),
+  );
 }
 
 class StudentJobsApp extends StatelessWidget {
-  const StudentJobsApp({super.key, required this.apiClient});
+  StudentJobsApp({
+    super.key,
+    required this.apiClient,
+    StudentStore? store,
+  }) : store = store ?? StudentStore();
 
   final ApiClient apiClient;
+  final StudentStore store;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF0F766E),
-      brightness: Brightness.light,
-    );
-    return MaterialApp(
-      title: 'NHOMXX · Việc làm sinh viên',
-      debugShowCheckedModeBanner: false,
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [
-        Locale('vi', 'VN'),
-        Locale('en', 'US'),
-      ],
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: colorScheme.copyWith(
-          primary: const Color(0xFF0F766E),
-          secondary: const Color(0xFFF59E0B),
-          surface: Colors.white,
-        ),
-        scaffoldBackgroundColor: const Color(0xFFF4F8F7),
-        textTheme: ThemeData.light().textTheme.apply(
-              bodyColor: const Color(0xFF17332F),
-              displayColor: const Color(0xFF17332F),
-            ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF4F8F7),
-          foregroundColor: Color(0xFF17332F),
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          titleTextStyle: TextStyle(
-            color: Color(0xFF17332F),
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        cardTheme: CardThemeData(
-          color: Colors.white,
-          elevation: 0,
-          margin: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: const BorderSide(color: Color(0xFFDCE7E4)),
-          ),
-        ),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 46),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-            textStyle: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 46),
-            side: const BorderSide(color: Color(0xFFB8D2CB)),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-            textStyle: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFDCE7E4)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFDCE7E4)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFF0F766E), width: 1.8),
-          ),
-        ),
-        chipTheme: ChipThemeData(
-          backgroundColor: Colors.white,
-          selectedColor: const Color(0xFFD9F1EB),
-          side: const BorderSide(color: Color(0xFFDCE7E4)),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          labelStyle: const TextStyle(
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF17332F),
-          ),
-        ),
-        navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: Colors.white,
-          indicatorColor: const Color(0xFFD9F1EB),
-          labelTextStyle: WidgetStateProperty.all(
-            const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-        ),
-        snackBarTheme: SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFF17332F),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-        dividerTheme: const DividerThemeData(color: Color(0xFFDCE7E4)),
-      ),
-      home: AuthGate(apiClient: apiClient),
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'Nhóm Bá Khí · Việc làm sinh viên',
+          debugShowCheckedModeBanner: false,
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [
+            Locale('vi', 'VN'),
+            Locale('en', 'US'),
+          ],
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: store.themeMode,
+          routes: {
+            AboutPage.routeName: (_) => AboutPage(apiClient: apiClient),
+          },
+          home: AuthGate(apiClient: apiClient, store: store),
+        );
+      },
     );
   }
 }
 
 class AuthGate extends StatefulWidget {
-  const AuthGate({super.key, required this.apiClient});
+  const AuthGate({
+    super.key,
+    required this.apiClient,
+    required this.store,
+  });
 
   final ApiClient apiClient;
+  final StudentStore store;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -165,6 +96,7 @@ class _AuthGateState extends State<AuthGate> {
 
   void _handleUnauthorized() {
     if (!mounted) return;
+    widget.store.resetSessionRevisions();
     setState(() {
       _authenticated = false;
       _expiredNotice = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
@@ -181,6 +113,7 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   void _onLoginSuccess() {
+    widget.store.resetSessionRevisions();
     setState(() {
       _authenticated = true;
       _expiredNotice = null;
@@ -190,6 +123,7 @@ class _AuthGateState extends State<AuthGate> {
   Future<void> _onLogout() async {
     await widget.apiClient.clearSession();
     if (!mounted) return;
+    widget.store.resetSessionRevisions();
     setState(() {
       _authenticated = false;
       _expiredNotice = null;
@@ -219,11 +153,13 @@ class _AuthGateState extends State<AuthGate> {
     if (_authenticated) {
       return HomePage(
         apiClient: widget.apiClient,
+        store: widget.store,
         onLogout: _onLogout,
       );
     }
     return AuthPage(
       apiClient: widget.apiClient,
+      store: widget.store,
       initialNotice: _expiredNotice,
       onAuthenticated: _onLoginSuccess,
     );
