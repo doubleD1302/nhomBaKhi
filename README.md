@@ -1,6 +1,6 @@
 # HakiJob — Quản lý việc làm sinh viên
 
-[Triển khai HakiJob Online trên Render](https://render.com/deploy?repo=https://github.com/doubleD1302/nhomBaKhi/tree/hakijob-cloud) · [Cấu hình Resend và kiểm tra email](docs/RESEND_RENDER.md)
+[Triển khai HakiJob Online trên Render](https://render.com/deploy?repo=https://github.com/doubleD1302/nhomBaKhi/tree/hakijob-cloud) · [Gửi mã qua Gmail không cần tên miền](docs/GMAIL_OTP.md) · [Cấu hình Resend](docs/RESEND_RENDER.md)
 
 **Dữ liệu thật** · [Thiết lập Supabase, chạy Cloud USB và triển khai Render](docs/DU_LIEU_THAT.md). Dùng schema riêng `hakijob_live` và tài khoản máy chủ `hakijob_api`. Bản Demo tiếp tục dùng PGlite trên máy.
 

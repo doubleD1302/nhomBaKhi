@@ -2,6 +2,7 @@ const { randomInt, createHmac, randomUUID } = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const { truyVan, trongGiaoDich } = require('./db');
 const { environment } = require('./environment');
+const { sendGoogleCode } = require('./google-mail');
 
 const digest = (email, otp) => createHmac('sha256', process.env.JWT_SECRET)
   .update('reset:' + email + ':' + otp).digest('hex');
@@ -11,6 +12,7 @@ async function deliver(email, code) {
     console.log('HakiJob local · Mã thử nghiệm trong 10 phút:', code);
     return;
   }
+  if (process.env.APPS_SCRIPT_URL) return sendGoogleCode(email, code);
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
     headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },

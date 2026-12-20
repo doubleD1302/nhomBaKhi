@@ -30,7 +30,7 @@ router.get('/privacy', (req, res) => res.send(layout('Chính sách quyền riên
 <h2>Vị trí và lương</h2>
 <p>Khi bạn nhấn vào hoặc ra ca, ứng dụng xin quyền lấy vị trí và gửi tọa độ tới máy chủ để đối chiếu nơi làm việc. HakiJob không theo dõi liên tục. Nếu từ chối, bạn vẫn có thể tìm việc nhưng không thể chấm công GPS. Chỉ người có vai trò liên quan được xem dữ liệu công và lương.</p>
 <h2>Dịch vụ và thời hạn</h2>
-<p>Máy chủ API và PostgreSQL lưu dữ liệu để cung cấp dịch vụ trong thời gian bạn dùng tài khoản. ${recoveryEnabled() ? 'Nếu yêu cầu đặt lại mật khẩu trên hệ thống chính thức, Resend nhận email và mã để chuyển thư. Mã hết hiệu lực sau 10 phút.' : 'Phiên bản này chưa có chức năng khôi phục mật khẩu qua email.'} Chúng tôi không bán dữ liệu cá nhân. Dữ liệu mẫu chỉ dùng để thử nghiệm.</p>
+<p>Máy chủ API và PostgreSQL lưu dữ liệu để cung cấp dịch vụ trong thời gian bạn dùng tài khoản. ${recoveryEnabled() ? (process.env.APPS_SCRIPT_URL ? 'Google Apps Script' : 'Resend') + ' nhận email và mã để gửi thư khi bạn yêu cầu đặt lại mật khẩu trên hệ thống chính thức. Mã hết hiệu lực sau 10 phút.' : 'Phiên bản này chưa có chức năng khôi phục mật khẩu qua email.'} Chúng tôi không bán dữ liệu cá nhân. Dữ liệu mẫu chỉ dùng để thử nghiệm.</p>
 <h2>Quyền của bạn</h2><p>Bạn có thể sửa hồ sơ trong ứng dụng và <a href="/delete-account">xóa tài khoản tại đây</a>.</p>${deletion}`)));
 
 router.get('/terms', (req, res) => res.send(layout('Điều khoản sử dụng', `
