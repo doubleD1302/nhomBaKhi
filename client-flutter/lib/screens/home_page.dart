@@ -34,9 +34,9 @@ class _HomePageState extends State<HomePage> {
   static const List<String> _titles = [
     'Tìm việc làm',
     'Hồ sơ ứng tuyển',
-    'Ca làm & Chấm công',
-    'Bảng lương của tôi',
-    'Hồ sơ & Lịch rảnh',
+    'Ca làm việc',
+    'Bảng lương',
+    'Hồ sơ cá nhân',
   ];
 
   @override
@@ -104,9 +104,8 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final user = widget.apiClient.currentUser;
-    final avatarSeed = Uri.encodeComponent(user?.email ?? 'student');
-    final avatarUrl =
-        'https://ui-avatars.com/api/?name=$avatarSeed&background=0F766E&color=FFFFFF&size=128';
+    final scheme = Theme.of(context).colorScheme;
+    final name = user?.fullName.trim() ?? '';
 
     final pages = [
       JobsPage(apiClient: widget.apiClient, store: _store),
@@ -122,10 +121,11 @@ class _HomePageState extends State<HomePage> {
           builder: (ctx) => IconButton(
             tooltip: 'Menu',
             onPressed: () => Scaffold.of(ctx).openDrawer(),
-            icon: const AppIcon('ic_menu', size: 22),
+            icon: const Icon(Icons.menu_rounded),
           ),
         ),
-        title: Text(_titles[_selectedIndex]),
+        title: FittedBox(
+            fit: BoxFit.scaleDown, child: Text(_titles[_selectedIndex])),
         actions: [
           PopupMenuButton<String>(
             tooltip: 'Tùy chọn',
@@ -146,11 +146,11 @@ class _HomePageState extends State<HomePage> {
                 child: Text('Giới thiệu ứng dụng'),
               ),
               const PopupMenuDivider(),
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'logout',
                 child: Text(
                   'Đăng xuất',
-                  style: TextStyle(color: Color(0xFFB42318)),
+                  style: TextStyle(color: scheme.error),
                 ),
               ),
             ],
@@ -164,38 +164,45 @@ class _HomePageState extends State<HomePage> {
           _selectTab(index);
         },
         children: [
-          UserAccountsDrawerHeader(
-            margin: EdgeInsets.zero,
-            decoration: const BoxDecoration(color: Color(0xFF0F766E)),
-            accountName: Text(user?.fullName ?? 'Sinh viên'),
-            accountEmail: Text(user?.email ?? ''),
-            currentAccountPicture: AppNetworkImage(
-              url: avatarUrl,
-              fallbackAsset: 'assets/images/student_avatar.png',
-              width: 64,
-              height: 64,
-              borderRadius: 999,
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 28, 16, 20),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              CircleAvatar(
+                  radius: 28,
+                  backgroundColor: scheme.primary,
+                  foregroundColor: scheme.onPrimary,
+                  child: Text(
+                      name.isEmpty ? 'SV' : name.characters.first.toUpperCase(),
+                      style: const TextStyle(
+                          fontSize: 22, fontWeight: FontWeight.bold))),
+              const SizedBox(height: 14),
+              Text(name.isEmpty ? 'Sinh viên' : name,
+                  style: Theme.of(context).textTheme.titleLarge),
+              Text(user?.email ?? '',
+                  style: Theme.of(context).textTheme.bodySmall),
+            ]),
           ),
+          const Divider(indent: 20, endIndent: 20),
           const SizedBox(height: 8),
           const NavigationDrawerDestination(
-            icon: AppIcon('ic_jobs', size: 22),
+            icon: Icon(Icons.work_outline_rounded),
             label: Text('Tìm việc làm'),
           ),
           const NavigationDrawerDestination(
-            icon: AppIcon('ic_applications', size: 22),
+            icon: Icon(Icons.description_outlined),
             label: Text('Đơn ứng tuyển'),
           ),
           const NavigationDrawerDestination(
-            icon: AppIcon('ic_shifts', size: 22),
+            icon: Icon(Icons.calendar_month_outlined),
             label: Text('Ca làm & Chấm công GPS'),
           ),
           const NavigationDrawerDestination(
-            icon: AppIcon('ic_payroll', size: 22),
+            icon: Icon(Icons.account_balance_wallet_outlined),
             label: Text('Bảng lương'),
           ),
           const NavigationDrawerDestination(
-            icon: AppIcon('ic_profile', size: 22),
+            icon: Icon(Icons.person_outline_rounded),
             label: Text('Hồ sơ & Lịch rảnh'),
           ),
           const Padding(
@@ -215,7 +222,7 @@ class _HomePageState extends State<HomePage> {
             },
           ),
           ListTile(
-            leading: const AppIcon('ic_settings', size: 22),
+            leading: const Icon(Icons.settings_outlined),
             title: const Text('Cấu hình API'),
             subtitle: Text(
               widget.apiClient.effectiveBaseUrl,
@@ -236,14 +243,10 @@ class _HomePageState extends State<HomePage> {
             },
           ),
           ListTile(
-            leading: const AppIcon(
-              'ic_logout',
-              size: 22,
-              color: Color(0xFFB42318),
-            ),
-            title: const Text(
+            leading: Icon(Icons.logout_rounded, color: scheme.error),
+            title: Text(
               'Đăng xuất',
-              style: TextStyle(color: Color(0xFFB42318)),
+              style: TextStyle(color: scheme.error),
             ),
             onTap: () {
               Navigator.of(context).pop();
@@ -252,41 +255,53 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: pages,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: _selectTab,
-        destinations: const [
-          NavigationDestination(
-            icon: AppIcon('ic_jobs', size: 22),
-            selectedIcon: AppIcon('ic_jobs', size: 24),
-            label: 'Việc làm',
-          ),
-          NavigationDestination(
-            icon: AppIcon('ic_applications', size: 22),
-            selectedIcon: AppIcon('ic_applications', size: 24),
-            label: 'Ứng tuyển',
-          ),
-          NavigationDestination(
-            icon: AppIcon('ic_shifts', size: 22),
-            selectedIcon: AppIcon('ic_shifts', size: 24),
-            label: 'Ca làm',
-          ),
-          NavigationDestination(
-            icon: AppIcon('ic_payroll', size: 22),
-            selectedIcon: AppIcon('ic_payroll', size: 24),
-            label: 'Lương',
-          ),
-          NavigationDestination(
-            icon: AppIcon('ic_profile', size: 22),
-            selectedIcon: AppIcon('ic_profile', size: 24),
-            label: 'Hồ sơ',
-          ),
-        ],
-      ),
+      body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Center(
+              child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxWidth: _selectedIndex == 4 ? 1080 : 760),
+                  child: IndexedStack(
+                    index: _selectedIndex,
+                    children: pages,
+                  )))),
+      bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: scheme.outlineVariant))),
+          child: Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: NavigationBar(
+                selectedIndex: _selectedIndex,
+                onDestinationSelected: _selectTab,
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.work_outline_rounded),
+                    selectedIcon: Icon(Icons.work_rounded),
+                    label: 'Việc làm',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.description_outlined),
+                    selectedIcon: Icon(Icons.description_rounded),
+                    label: 'Ứng tuyển',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.calendar_month_outlined),
+                    selectedIcon: Icon(Icons.calendar_month_rounded),
+                    label: 'Ca làm',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.account_balance_wallet_outlined),
+                    selectedIcon: Icon(Icons.account_balance_wallet_rounded),
+                    label: 'Lương',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.person_outline_rounded),
+                    selectedIcon: Icon(Icons.person_rounded),
+                    label: 'Hồ sơ',
+                  ),
+                ],
+              ))),
     );
   }
 }

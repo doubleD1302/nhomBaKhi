@@ -65,6 +65,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Xác nhận ứng tuyển'),
         content: Text(
           'Gửi hồ sơ ứng tuyển vào vị trí "${_job?.title ?? ''}"?',
@@ -96,8 +97,8 @@ class _JobDetailPageState extends State<JobDetailPage> {
   }
 
   Future<void> _openReportDialog() async {
-    final descController = TextEditingController();
-    final evidenceController = TextEditingController();
+    var description = '';
+    var evidence = '';
     final formKey = GlobalKey<FormState>();
 
     final payload = await showDialog<Map<String, String>>(
@@ -112,7 +113,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextFormField(
-                  controller: descController,
+                  onChanged: (value) => description = value,
                   maxLines: 3,
                   decoration: const InputDecoration(
                     labelText: 'Nội dung vi phạm',
@@ -128,7 +129,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
-                  controller: evidenceController,
+                  onChanged: (value) => evidence = value,
                   keyboardType: TextInputType.url,
                   decoration: const InputDecoration(
                     labelText: 'Link bằng chứng (tùy chọn)',
@@ -148,8 +149,8 @@ class _JobDetailPageState extends State<JobDetailPage> {
             onPressed: () {
               if (formKey.currentState?.validate() ?? false) {
                 Navigator.of(dialogContext).pop({
-                  'description': descController.text.trim(),
-                  'evidenceUrl': evidenceController.text.trim(),
+                  'description': description.trim(),
+                  'evidenceUrl': evidence.trim(),
                 });
               }
             },
@@ -158,8 +159,6 @@ class _JobDetailPageState extends State<JobDetailPage> {
         ],
       ),
     );
-    descController.dispose();
-    evidenceController.dispose();
 
     if (!mounted || payload == null) return;
     setState(() => _submitting = true);
@@ -184,61 +183,53 @@ class _JobDetailPageState extends State<JobDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Chi tiết việc làm'),
-        actions: [
-          IconButton(
-            tooltip: 'Báo cáo lừa đảo',
-            onPressed: _submitting || _job == null ? null : _openReportDialog,
-            icon: const AppIcon('ic_report', size: 22),
-          ),
-        ],
-      ),
-      body: _buildBody(),
+      appBar: AppBar(title: const Text('Chi tiết việc làm')),
+      body: SafeArea(
+          child: Center(
+              child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 740),
+        child: _buildBody(theme),
+      ))),
       bottomNavigationBar: _job == null
           ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: Row(
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _submitting ? null : _openReportDialog,
-                      icon: const AppIcon('ic_report', size: 18),
-                      label: const Text('Báo cáo'),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
+          : Material(
+              color: theme.colorScheme.surface,
+              child: SafeArea(
+                minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Row(children: [
+                  IconButton.outlined(
+                      tooltip: 'Báo cáo lừa đảo',
+                      icon: const Icon(Icons.flag_outlined),
+                      style: IconButton.styleFrom(
+                          foregroundColor: theme.colorScheme.error,
+                          minimumSize: const Size.square(50),
+                          side: BorderSide(
+                              color: theme.colorScheme.outlineVariant)),
+                      onPressed: _submitting ? null : _openReportDialog),
+                  const SizedBox(width: 12),
+                  Expanded(
                       child: FilledButton.icon(
-                        onPressed: _submitting ? null : _applyJob,
-                        icon: _submitting
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const AppButtonBadgeIcon('ic_send'),
-                        label: const Text('Ứng tuyển ngay'),
-                      ),
-                    ),
-                  ],
-                ),
+                    onPressed: _submitting ? null : _applyJob,
+                    icon: _submitting
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.send_rounded, size: 19),
+                    label: const Text('Ứng tuyển ngay'),
+                  )),
+                ]),
               ),
             ),
     );
   }
 
-  Widget _buildBody() {
-    if (_loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (_error != null && _job == null) {
+  Widget _buildBody(ThemeData theme) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_job == null) {
       return AppStateView(
-        imageAsset: 'assets/images/offline_state.png',
+        icon: Icons.cloud_off_outlined,
         title: 'Không tải được chi tiết',
         subtitle: _error!,
         actionLabel: 'Thử lại',
@@ -246,205 +237,61 @@ class _JobDetailPageState extends State<JobDetailPage> {
       );
     }
     final job = _job!;
-    final scheme = Theme.of(context).colorScheme;
-    final logoUrl =
-        'https://ui-avatars.com/api/?name=${Uri.encodeComponent(job.company)}&background=E6F4F1&color=0F766E&size=128';
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+    final scheme = theme.colorScheme;
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      Card(
+          child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            JobAvatar(job, size: 56),
+            const SizedBox(width: 12),
+            Expanded(
+                child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      AppNetworkImage(
-                        url: logoUrl,
-                        fallbackAsset: 'assets/images/company_placeholder.png',
-                        width: 56,
-                        height: 56,
-                        borderRadius: 14,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              job.title,
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    job.company,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: scheme.primary,
-                                    ),
-                                  ),
-                                ),
-                                if (job.verified) ...[
-                                  const SizedBox(width: 6),
-                                  const AppIcon('ic_verified', size: 17),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Divider(height: 24),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final width = constraints.maxWidth < 300
-                          ? constraints.maxWidth
-                          : (constraints.maxWidth - 10) / 2;
-                      return Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: [
-                          SizedBox(
-                            width: width,
-                            child: _DetailTile(
-                              iconName: 'ic_wage',
-                              label: 'Mức lương',
-                              value: '${formatVnd(job.hourlyWage)} / giờ',
-                            ),
-                          ),
-                          SizedBox(
-                            width: width,
-                            child: _DetailTile(
-                              iconName: 'ic_category',
-                              label: 'Nhóm việc',
-                              value: job.category,
-                            ),
-                          ),
-                          SizedBox(
-                            width: width,
-                            child: _DetailTile(
-                              iconName: 'ic_group',
-                              label: 'Số lượng cần tuyển',
-                              value: '${job.headcount} sinh viên',
-                            ),
-                          ),
-                          SizedBox(
-                            width: width,
-                            child: _DetailTile(
-                              iconName: 'ic_location',
-                              label: 'Địa điểm',
-                              value: job.location,
-                            ),
-                          ),
-                          SizedBox(
-                            width: constraints.maxWidth,
-                            child: _DetailTile(
-                              iconName: 'ic_gps',
-                              label: 'Tọa độ chấm công GPS',
-                              value:
-                                  '${job.latitude.toStringAsFixed(5)}, ${job.longitude.toStringAsFixed(5)}',
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Mô tả công việc',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    job.description,
-                    style: const TextStyle(height: 1.5),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DetailTile extends StatelessWidget {
-  const _DetailTile({
-    required this.iconName,
-    required this.label,
-    required this.value,
-  });
-
-  final String iconName;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppIcon(iconName, size: 18),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+                  Text(job.company, style: theme.textTheme.titleMedium),
+                  if (job.verified)
+                    const Padding(
+                        padding: EdgeInsets.only(top: 4),
+                        child: InfoLine(Icons.verified_rounded, 'Đã xác minh')),
+                ])),
+          ]),
+          const SizedBox(height: 20),
+          Text(job.title, style: theme.textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text('${formatVnd(job.hourlyWage)}/giờ',
+              style:
+                  theme.textTheme.titleMedium?.copyWith(color: scheme.primary)),
+          const Divider(height: 32),
+          InfoLine(Icons.place_outlined, job.location),
+          const SizedBox(height: 12),
+          InfoLine(Icons.category_outlined, job.category),
+          const SizedBox(height: 12),
+          InfoLine(
+              Icons.people_alt_outlined, 'Tuyển ${job.headcount} sinh viên'),
+          const SizedBox(height: 12),
+          InfoLine(Icons.my_location_rounded,
+              'GPS chấm công  ·  ${job.latitude.toStringAsFixed(5)}, ${job.longitude.toStringAsFixed(5)}'),
+        ]),
+      )),
+      const SizedBox(height: 14),
+      Card(
+          child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Mô tả công việc', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 10),
+          Text(job.description,
+              style: const TextStyle(height: 1.55, fontSize: 15)),
+        ]),
+      )),
+      const SizedBox(height: 12),
+      TextButton.icon(
+          onPressed: _submitting ? null : _openReportDialog,
+          style: TextButton.styleFrom(foregroundColor: scheme.error),
+          icon: const Icon(Icons.flag_outlined),
+          label: const Text('Báo cáo tin nghi lừa đảo')),
+    ]);
   }
 }

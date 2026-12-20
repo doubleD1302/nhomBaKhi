@@ -118,7 +118,7 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
     }
     if (_error != null) {
       return AppStateView(
-        imageAsset: 'assets/images/offline_state.png',
+        icon: Icons.cloud_off_outlined,
         title: 'Không tải được hồ sơ ứng tuyển',
         subtitle: _error!,
         actionLabel: 'Thử lại',
@@ -132,7 +132,7 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
           children: const [
             SizedBox(height: 48),
             AppStateView(
-              imageAsset: 'assets/images/empty_state.png',
+              icon: Icons.inbox_outlined,
               title: 'Chưa có đơn ứng tuyển',
               subtitle:
                   'Hãy chọn việc làm phù hợp ở tab Việc làm và nhấn Ứng tuyển ngay.',
@@ -142,51 +142,58 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
       );
     }
 
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final approved = _items.where((item) => item.status == 'DA_DUYET').length;
     return RefreshIndicator(
       onRefresh: _loadApplications,
       child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
-        itemCount: _items.length,
+        itemCount: _items.length + 1,
         itemBuilder: (context, index) {
-          final item = _items[index];
-          final (label, bgColor, fgColor) = _statusBadge(item.status);
-          return Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              leading: Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                alignment: Alignment.center,
-                child: const AppIcon('ic_applications', size: 22),
-              ),
-              title: Text(
-                item.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4),
+          if (index == 0) {
+            return Padding(
+                padding: const EdgeInsets.only(bottom: 18),
                 child: Text(
-                  'Ứng tuyển lúc: ${formatDateTimeLabel(item.appliedAt)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ),
-              trailing: AppStatusPill(
-                label: label,
-                backgroundColor: bgColor,
-                textColor: fgColor,
-              ),
+                    '${_items.length} đơn đã gửi  ·  $approved đã duyệt',
+                    style: theme.textTheme.titleMedium));
+          }
+          final item = _items[index - 1];
+          final (label, bg, fg) = _statusBadge(item.status);
+          return Card(
+            clipBehavior: Clip.antiAlias,
+            margin: const EdgeInsets.only(bottom: 12),
+            child: InkWell(
               onTap: () => _openJobDetail(item),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        const ColoredBoxWithIcon(
+                            child: Icon(Icons.description_outlined)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            child: Text(item.title,
+                                style: theme.textTheme.titleMedium)),
+                        const Icon(Icons.chevron_right_rounded),
+                      ]),
+                      const Divider(height: 24),
+                      Wrap(
+                          spacing: 12,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            AppStatusPill(
+                                label: label,
+                                backgroundColor: bg,
+                                textColor: fg),
+                            InfoLine(Icons.schedule_rounded,
+                                formatDateTimeLabel(item.appliedAt)),
+                          ]),
+                    ]),
+              ),
             ),
           );
         },

@@ -139,6 +139,7 @@ class _ProfilePageState extends State<ProfilePage> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              scrollable: true,
               title: const Text('Thêm khung giờ rảnh'),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -206,7 +207,8 @@ class _ProfilePageState extends State<ProfilePage> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         dialogError!,
-                        style: const TextStyle(color: Color(0xFFB42318)),
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error),
                       ),
                     ),
                 ],
@@ -398,14 +400,7 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               Row(
                 children: [
-                  ClipOval(
-                    child: Image.asset(
-                      'assets/images/student_avatar.png',
-                      width: 44,
-                      height: 44,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
+                  const ColoredBoxWithIcon(child: Icon(Icons.school_outlined)),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -421,7 +416,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         Text(
                           _hasUnsavedChanges
                               ? 'Có thay đổi chưa lưu'
-                              : 'Cập nhật để nhà tuyển dụng xét hồ sơ nhanh hơn',
+                              : 'Nhà tuyển dụng sẽ xem thông tin này.',
                           style: TextStyle(
                             fontSize: 12,
                             color: _hasUnsavedChanges
@@ -443,10 +438,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
                   labelText: 'Họ và tên',
-                  prefixIcon: Padding(
-                    padding: EdgeInsets.all(12),
-                    child: AppIcon('ic_person', size: 18),
-                  ),
+                  prefixIcon: Icon(Icons.person_outline_rounded),
                 ),
                 validator: (v) =>
                     (v ?? '').trim().isEmpty ? 'Vui lòng nhập họ tên' : null,
@@ -461,16 +453,15 @@ class _ProfilePageState extends State<ProfilePage> {
                 ],
                 decoration: const InputDecoration(
                   labelText: 'Số điện thoại',
-                  prefixIcon: Padding(
-                    padding: EdgeInsets.all(12),
-                    child: AppIcon('ic_phone', size: 18),
-                  ),
+                  prefixIcon: Icon(Icons.phone_outlined),
                 ),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _schoolController,
-                decoration: const InputDecoration(labelText: 'Trường học'),
+                decoration: const InputDecoration(
+                    labelText: 'Trường học',
+                    prefixIcon: Icon(Icons.school_outlined)),
               ),
               const SizedBox(height: 12),
               Row(
@@ -479,8 +470,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     flex: 2,
                     child: TextFormField(
                       controller: _majorController,
-                      decoration:
-                          const InputDecoration(labelText: 'Ngành học'),
+                      decoration: const InputDecoration(labelText: 'Ngành học'),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -507,13 +497,17 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _skillsController,
-                decoration: const InputDecoration(labelText: 'Kỹ năng'),
+                decoration: const InputDecoration(
+                    labelText: 'Kỹ năng',
+                    prefixIcon: Icon(Icons.lightbulb_outline_rounded)),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _bioController,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Giới thiệu'),
+                decoration: const InputDecoration(
+                    labelText: 'Giới thiệu',
+                    prefixIcon: Icon(Icons.notes_rounded)),
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
@@ -527,7 +521,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           color: Colors.white,
                         ),
                       )
-                    : const AppButtonBadgeIcon('ic_save'),
+                    : const Icon(Icons.check_rounded),
                 label: const Text('Lưu hồ sơ'),
               ),
             ],
@@ -546,7 +540,7 @@ class _ProfilePageState extends State<ProfilePage> {
           children: [
             Row(
               children: [
-                const AppIcon('ic_schedule', size: 22),
+                Icon(Icons.event_available_outlined, color: scheme.primary),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
@@ -559,7 +553,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 FilledButton.tonalIcon(
                   onPressed: _savingAvailability ? null : _addAvailabilitySlot,
-                  icon: const AppIcon('ic_add', size: 18),
+                  icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Thêm'),
                 ),
               ],
@@ -593,7 +587,8 @@ class _ProfilePageState extends State<ProfilePage> {
                         color: const Color(0xFFDC2626),
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: const Icon(Icons.delete_outline, color: Colors.white),
+                      child:
+                          const Icon(Icons.delete_outline, color: Colors.white),
                     ),
                     confirmDismiss: (_) => _confirmDeleteSlot(slot),
                     onDismissed: (_) =>
@@ -604,13 +599,14 @@ class _ProfilePageState extends State<ProfilePage> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: scheme.surfaceContainerLowest,
+                        color: scheme.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: scheme.outlineVariant),
                       ),
                       child: Row(
                         children: [
-                          const AppIcon('ic_calendar', size: 20),
+                          Icon(Icons.calendar_today_outlined,
+                              size: 20, color: scheme.primary),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
@@ -637,11 +633,8 @@ class _ProfilePageState extends State<ProfilePage> {
                             onPressed: _savingAvailability
                                 ? null
                                 : () => _deleteAvailabilitySlot(index),
-                            icon: const AppIcon(
-                              'ic_delete',
-                              size: 20,
-                              color: Color(0xFFB42318),
-                            ),
+                            icon: Icon(Icons.delete_outline_rounded,
+                                color: scheme.error),
                           ),
                         ],
                       ),
@@ -662,7 +655,7 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     if (_error != null) {
       return AppStateView(
-        imageAsset: 'assets/images/offline_state.png',
+        icon: Icons.cloud_off_outlined,
         title: 'Không tải được hồ sơ',
         subtitle: _error!,
         actionLabel: 'Thử lại',

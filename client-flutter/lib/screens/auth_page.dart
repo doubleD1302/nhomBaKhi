@@ -104,98 +104,27 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
-  Widget _buildHeroBanner() {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0F766E), Color(0xFF115E59)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Image.asset(
-              'assets/images/brand_logo.png',
-              width: 60,
-              height: 60,
-            ),
-          ),
-          const SizedBox(width: 14),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'NHÓM BÁ KHÍ · ĐỀ 25',
-                  style: TextStyle(
-                    color: Color(0xFFCCFBF1),
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11,
-                    letterSpacing: 1.0,
-                  ),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'Việc làm bán thời gian',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'Tìm việc khớp lịch học, nhận ca và chấm công GPS.',
-                  style: TextStyle(
-                    color: Color(0xFFE2E8F0),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildHeroBanner() => const CareerBanner(
+        title: 'Việc làm\nsinh viên',
+        subtitle: 'Tìm ca làm phù hợp với lịch học của bạn.',
+      );
 
   Widget _buildAuthFormSection(ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SegmentedButton<bool>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment<bool>(
-              value: false,
-              label: Text('Đăng nhập'),
-              icon: AppIcon('ic_person', size: 18),
-            ),
-            ButtonSegment<bool>(
-              value: true,
-              label: Text('Đăng ký'),
-              icon: AppIcon('ic_add', size: 18),
-            ),
-          ],
-          selected: {_isRegister},
-          onSelectionChanged: _loading
-              ? null
-              : (selection) {
-                  setState(() {
-                    _isRegister = selection.first;
-                    _errorMessage = null;
-                  });
-                },
-        ),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(_isRegister ? 'Tạo tài khoản' : 'Chào bạn!',
+              style: theme.textTheme.titleLarge),
+          const SizedBox(height: 6),
+          Text(
+              _isRegister
+                  ? 'Điền thông tin để bắt đầu tìm việc.'
+                  : 'Đăng nhập để xem việc làm và lịch ca.',
+              style: theme.textTheme.bodySmall),
+          const SizedBox(height: 22),
+          AutofillGroup(
             child: Form(
               key: _formKey,
               autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -209,10 +138,7 @@ class _AuthPageState extends State<AuthPage> {
                       textCapitalization: TextCapitalization.words,
                       decoration: const InputDecoration(
                         labelText: 'Họ và tên sinh viên',
-                        prefixIcon: Padding(
-                          padding: EdgeInsets.all(12),
-                          child: AppIcon('ic_person', size: 20),
-                        ),
+                        prefixIcon: Icon(Icons.person_outline_rounded),
                       ),
                       validator: (value) {
                         if (!_isRegister) return null;
@@ -235,25 +161,20 @@ class _AuthPageState extends State<AuthPage> {
                       ],
                       decoration: const InputDecoration(
                         labelText: 'Số điện thoại',
-                        prefixIcon: Padding(
-                          padding: EdgeInsets.all(12),
-                          child: AppIcon('ic_phone', size: 20),
-                        ),
+                        prefixIcon: Icon(Icons.phone_outlined),
                       ),
                     ),
                     const SizedBox(height: 12),
                   ],
                   TextFormField(
                     controller: _emailController,
+                    autofillHints: const [AutofillHints.email],
                     textInputAction: TextInputAction.next,
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(
                       labelText: 'Email',
                       hintText: 'sinhvien@nhombakhi.edu.vn',
-                      prefixIcon: Padding(
-                        padding: EdgeInsets.all(12),
-                        child: AppIcon('ic_email', size: 20),
-                      ),
+                      prefixIcon: Icon(Icons.alternate_email_rounded),
                     ),
                     validator: (value) {
                       final text = (value ?? '').trim();
@@ -268,26 +189,26 @@ class _AuthPageState extends State<AuthPage> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _passwordController,
+                    autofillHints: [
+                      _isRegister
+                          ? AutofillHints.newPassword
+                          : AutofillHints.password
+                    ],
                     obscureText: _obscurePassword,
                     textInputAction: TextInputAction.done,
                     onFieldSubmitted: (_) => _loading ? null : _submit(),
                     decoration: InputDecoration(
                       labelText: 'Mật khẩu',
-                      prefixIcon: const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: AppIcon('ic_lock', size: 20),
-                      ),
+                      prefixIcon: const Icon(Icons.lock_outline_rounded),
                       suffixIcon: IconButton(
-                        tooltip: _obscurePassword
-                            ? 'Hiện mật khẩu'
-                            : 'Ẩn mật khẩu',
+                        tooltip:
+                            _obscurePassword ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
                         onPressed: () {
                           setState(() => _obscurePassword = !_obscurePassword);
                         },
-                        icon: AppIcon(
-                          _obscurePassword ? 'ic_eye' : 'ic_eye_off',
-                          size: 20,
-                        ),
+                        icon: Icon(_obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined),
                       ),
                     ),
                     validator: (value) {
@@ -308,14 +229,13 @@ class _AuthPageState extends State<AuthPage> {
                       padding: const EdgeInsets.all(12),
                       margin: const EdgeInsets.only(bottom: 14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFEF2F2),
+                        color: theme.colorScheme.errorContainer,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFFECACA)),
                       ),
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(
-                          color: Color(0xFFB42318),
+                        style: TextStyle(
+                          color: theme.colorScheme.onErrorContainer,
                           fontSize: 13,
                         ),
                       ),
@@ -340,16 +260,23 @@ class _AuthPageState extends State<AuthPage> {
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'API: ${widget.apiClient.effectiveBaseUrl}',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+          TextButton(
+            onPressed: _loading
+                ? null
+                : () {
+                    _formKey.currentState?.reset();
+                    setState(() {
+                      _isRegister = !_isRegister;
+                      _errorMessage = null;
+                      _obscurePassword = true;
+                    });
+                  },
+            child: Text(_isRegister
+                ? 'Đã có tài khoản? Đăng nhập'
+                : 'Chưa có tài khoản? Đăng ký'),
           ),
-        ),
-      ],
+        ]),
+      ),
     );
   }
 
@@ -359,27 +286,32 @@ class _AuthPageState extends State<AuthPage> {
     final store = widget.store;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Nhóm Bá Khí · Sinh viên'),
+        titleSpacing: 20,
+        title: const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('Nhóm Bá Khí · Sinh viên',
+                style: TextStyle(fontSize: 17))),
         actions: [
           if (store != null)
             IconButton(
-              tooltip:
-                  store.isDarkMode ? 'Chuyển giao diện sáng' : 'Chuyển giao diện tối',
+              tooltip: store.isDarkMode
+                  ? 'Chuyển giao diện sáng'
+                  : 'Chuyển giao diện tối',
               onPressed: _loading ? null : store.toggleThemeMode,
               icon: Icon(
-                store.isDarkMode ? Icons.light_mode : Icons.dark_mode,
+                store.isDarkMode ? Icons.light_mode : Icons.dark_mode_outlined,
               ),
             ),
           IconButton(
             tooltip: 'Cấu hình API',
             onPressed: _loading ? null : _openApiConfigDialog,
-            icon: const AppIcon('ic_settings', size: 22),
+            icon: const Icon(Icons.settings_outlined),
           ),
         ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           child: LayoutBuilder(
             builder: (context, constraints) {
               if (constraints.maxWidth >= 700) {

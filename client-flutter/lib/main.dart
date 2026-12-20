@@ -139,7 +139,7 @@ class _AuthGateState extends State<AuthGate> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Image.asset(
-                'assets/images/brand_logo.png',
+                'assets/images/career.png',
                 width: 72,
                 height: 72,
               ),
