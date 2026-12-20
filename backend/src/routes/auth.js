@@ -10,6 +10,9 @@ const router = express.Router();
 router.post('/register', asyncHandler(async (req, res) => {
   const { email, password, fullName, phone = '', role } = req.body;
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (process.env.APP_ENV === 'production' && /@(nhombakhi\.edu\.vn|example\.(test|com|org|net))$/.test(normalizedEmail)) {
+    return res.status(400).json({ loi: 'Vui lòng dùng email cá nhân, không dùng tài khoản mẫu.' });
+  }
   if (normalizedEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
       || typeof password !== 'string' || password.length < 8
       || Buffer.byteLength(password, 'utf8') > 72
@@ -44,7 +47,7 @@ router.post('/login', asyncHandler(async (req, res) => {
     return res.status(400).json({ loi: 'Email hoặc mật khẩu không hợp lệ' });
   }
   const result = await truyVan(
-    `SELECT id, email, mat_khau_hash, ho_ten, vai_tro, trang_thai
+    `SELECT id, email, mat_khau_hash, ho_ten, vai_tro, trang_thai, phien
      FROM nguoi_dung WHERE email = $1`,
     [email],
   );
@@ -55,7 +58,7 @@ router.post('/login', asyncHandler(async (req, res) => {
     return res.status(401).json({ loi: 'Email hoặc mật khẩu không đúng' });
   }
   const token = jwt.sign(
-    { id: user.id, vaiTro: user.vai_tro },
+    { id: user.id, vaiTro: user.vai_tro, phien: user.phien },
     process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN || '12h' },
   );
@@ -80,5 +83,33 @@ function publicUser(user) {
     role: user.vai_tro,
   };
 }
+
+const accounts = require('../accounts');
+const normalized = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
+const { recoveryEnabled } = require('../config');
+router.use(['/forgot-password', '/reset-password'], (req, res, next) => {
+  if (!recoveryEnabled()) {
+    return res.status(503).json({ loi: 'Khôi phục mật khẩu qua email đang tắt.' });
+  }
+  next();
+});
+router.post('/forgot-password', (req, res) => {
+  const email = normalized(req.body.email);
+  if (!email || email.length > 254 || !email.includes('@')) return res.status(400).json({ loi: 'Email không hợp lệ' });
+  res.status(202).json({ message: 'Nếu tài khoản hợp lệ, bạn sẽ nhận được mã đặt lại mật khẩu.' });
+  accounts.issueCode(email).catch(() => console.error('Cannot deliver password reset message.'));
+});
+
+router.post('/reset-password', asyncHandler(async (req, res) => {
+  const { email, code, password } = req.body;
+  if (typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72) {
+    return res.status(400).json({ loi: 'Mật khẩu cần ít nhất 8 ký tự, tối đa 72 byte.' });
+  }
+  if (typeof code !== 'string' || !/^\d{8}$/.test(code)
+      || !await accounts.reset(normalized(email), code, password)) {
+    return res.status(400).json({ loi: 'Mã không hợp lệ hoặc đã hết hạn.' });
+  }
+  res.json({ message: 'Đã đổi mật khẩu. Vui lòng đăng nhập lại.' });
+}));
 
 module.exports = router;

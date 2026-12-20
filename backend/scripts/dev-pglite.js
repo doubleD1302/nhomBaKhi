@@ -7,6 +7,9 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'local-dev-pglite-secret-over
 process.env.CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
 const port = Number(process.env.PORT || 3000);
 
+if (process.env.NODE_ENV === 'production' || process.env.APP_ENV === 'production') throw Error('Local demo only');
+process.env.APP_ENV = 'demo';
+process.env.HAKIJOB_LOCAL_DEMO = '1';
 const { pool } = require('../src/db');
 const app = require('../src/app');
 const { seedDatabase, seedLightDemo } = require('./seed-api-v1');
@@ -54,6 +57,8 @@ async function start() {
     console.log('Created API v1 schema in local PGlite.');
   }
 
+  await db.exec(await fs.readFile(path.join(__dirname, '../database/api-v1/upgrade-1.2.sql'), 'utf8'));
+  await require('../src/environment').bindDatabase({ query });
   const useFullSeed = process.env.SEED_MODE === 'full';
   const seedResult = useFullSeed
     ? await seedDatabase(query)
@@ -81,7 +86,7 @@ async function start() {
   devApp.get('/', (req, res) => res.redirect('/review/'));
   devApp.use(app);
 
-  const server = devApp.listen(port, '0.0.0.0', () => {
+  const server = devApp.listen(port, process.env.DEV_BIND || '127.0.0.1', () => {
     console.log(`Local dev server running at http://localhost:${port}`);
     console.log(`Local Web Review: http://localhost:${port}/review/`);
     console.log(`Android Emulator base URL: http://10.0.2.2:${port}/api`);

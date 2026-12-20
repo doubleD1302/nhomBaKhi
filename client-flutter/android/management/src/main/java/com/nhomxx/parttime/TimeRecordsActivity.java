@@ -52,8 +52,10 @@ public class TimeRecordsActivity extends ReviewActivity {
                     String title = str(obj, "studentName") + " · " + str(obj, "title");
 
                     StringBuilder sub = new StringBuilder();
+                    sub.append("Ca ").append(str(obj, "workDate")).append(" · ")
+                            .append(str(obj, "startTime")).append(" – ").append(str(obj, "endTime")).append("\n");
                     if ("CAN_DUYET_THU_CONG".equals(status)) {
-                        sub.append("Cảnh báo: Check-in ngoài bán kính 200m - Cần duyệt thủ công\n");
+                        sub.append("Cần duyệt tay · ").append(str(obj, "warning")).append("\n");
                     }
                     sub.append("Check-in: ").append(AppUi.localTimestamp(str(obj, "checkInAt")));
                     String checkOut = str(obj, "checkOutAt");
@@ -62,7 +64,8 @@ public class TimeRecordsActivity extends ReviewActivity {
                     sub.append("\nSố giờ: ").append(hours.isEmpty() ? "0" : hours).append(" giờ");
 
                     List<ReviewAdapter.ActionSpec> actions = new ArrayList<>();
-                    actions.add(new ReviewAdapter.ActionSpec("Duyệt công", false, () ->
+                    if (!checkOut.isEmpty() && !hours.isEmpty() && obj.get("hours").getAsDouble() > 0)
+                        actions.add(new ReviewAdapter.ActionSpec("Duyệt công", false, () ->
                             showConfirmDialog("Duyệt chấm công",
                                     "Xác nhận duyệt bản ghi chấm công của " + str(obj, "studentName") + "?",
                                     "Duyệt", () -> submitReview(id, "APPROVE"))));

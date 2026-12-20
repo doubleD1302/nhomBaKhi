@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../widgets/app_ui.dart';
 
-enum JobDetailAction { applied, reported }
+enum JobDetailAction { applied, reported, blocked }
 
 class JobDetailPage extends StatefulWidget {
   const JobDetailPage({
@@ -96,6 +96,33 @@ class _JobDetailPageState extends State<JobDetailPage> {
     }
   }
 
+  Future<void> _blockCompany() async {
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+                title: const Text('Chặn nhà tuyển dụng?'),
+                content: Text(
+                    'Ẩn tin và ca mới của ${_job?.company}. Các ca đã nhận vẫn giữ nguyên. Bạn có thể bỏ chặn trong Tùy chọn.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text('Hủy')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('Chặn'))
+                ]));
+    if (ok != true || !mounted) return;
+    setState(() => _submitting = true);
+    try {
+      await widget.apiClient.blockCompany(widget.jobId);
+      if (mounted) Navigator.pop(context, JobDetailAction.blocked);
+    } on ApiException catch (e) {
+      if (mounted) showAppSnackBar(context, e.message);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
   Future<void> _openReportDialog() async {
     var description = '';
     var evidence = '';
@@ -104,7 +131,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
     final payload = await showDialog<Map<String, String>>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Báo cáo tin nghi lừa đảo'),
+        title: const Text('Báo cáo tin hoặc người đăng'),
         content: Form(
           key: formKey,
           autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -291,7 +318,11 @@ class _JobDetailPageState extends State<JobDetailPage> {
           onPressed: _submitting ? null : _openReportDialog,
           style: TextButton.styleFrom(foregroundColor: scheme.error),
           icon: const Icon(Icons.flag_outlined),
-          label: const Text('Báo cáo tin nghi lừa đảo')),
+          label: const Text('Báo cáo tin hoặc người đăng')),
+      TextButton.icon(
+          onPressed: _submitting ? null : _blockCompany,
+          icon: const Icon(Icons.block),
+          label: const Text('Chặn nhà tuyển dụng')),
     ]);
   }
 }

@@ -155,6 +155,15 @@ public class EmployerJobsActivity extends ReviewActivity {
         headcountEt.setText("2");
         headcountEt.setInputType(InputType.TYPE_CLASS_NUMBER);
 
+        android.widget.TextView rules = new android.widget.TextView(this);
+        rules.setText("Đọc điều khoản đăng tin ↗");
+        rules.setPadding(0, pad, 0, pad);
+        rules.setOnClickListener(v -> session.openPage(this, "/terms"));
+        box.addView(rules);
+        android.widget.CheckBox terms = new android.widget.CheckBox(this);
+        terms.setText("Tôi đồng ý điều khoản, công khai lương, không thu phí, đặt cọc hoặc giữ giấy tờ.");
+        box.addView(terms);
+
         AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle("Đăng tin tuyển dụng mới")
                 .setView(scroll)
@@ -200,6 +209,12 @@ public class EmployerJobsActivity extends ReviewActivity {
 
                 btn.setEnabled(false);
                 JsonObject body = new JsonObject();
+                if (!terms.isChecked()) {
+                    btn.setEnabled(true);
+                    showToast("Hãy đọc và đồng ý điều khoản trước khi đăng.");
+                    return;
+                }
+                body.addProperty("acceptTerms", true);
                 body.addProperty("categoryId", catIds.get(catSpinner.getSelectedItemPosition()));
                 body.addProperty("title", title);
                 body.addProperty("description", desc);

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -504,7 +505,6 @@ class ApiClient {
   static const String _userKey = 'auth_user';
   static const String _sessionUrlKey = 'auth_server';
   static const String _customUrlKey = 'custom_api_url';
-  static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
   final http.Client _httpClient;
   final TokenStorage _tokenStorage;
@@ -517,17 +517,19 @@ class ApiClient {
   String? get token => _token;
 
   String get effectiveBaseUrl {
+    if (!kDebugMode || cloudUsb) {
+      return checkedServer(apiBaseUrl, demo: demoBuild, usb: cloudUsb);
+    }
     final raw = (_customBaseUrl != null && _customBaseUrl!.trim().isNotEmpty)
         ? _customBaseUrl!.trim()
-        : (_envApiBaseUrl.trim().isNotEmpty
-            ? _envApiBaseUrl.trim()
-            : apiBaseUrl);
+        : apiBaseUrl;
     return raw.endsWith('/') ? raw.substring(0, raw.length - 1) : raw;
   }
 
   Future<bool> restoreSession() async {
     final prefs = await SharedPreferences.getInstance();
-    _customBaseUrl = prefs.getString(_customUrlKey);
+    if (!kDebugMode) await prefs.remove(_customUrlKey);
+    _customBaseUrl = kDebugMode ? prefs.getString(_customUrlKey) : null;
 
     var savedToken = await _tokenStorage.readToken();
     final legacyToken = prefs.getString(_legacyTokenKey);
@@ -563,6 +565,7 @@ class ApiClient {
   }
 
   Future<void> setCustomBaseUrl(String? url) async {
+    if (!kDebugMode) throw ApiException("Không thể thay đổi máy chủ.");
     final prefs = await SharedPreferences.getInstance();
     final trimmed = url?.trim() ?? '';
     final previous = effectiveBaseUrl;
@@ -621,7 +624,9 @@ class ApiClient {
 
     http.Response response;
     try {
-      final request = http.Request(method, uri)..headers.addAll(headers);
+      final request = http.Request(method, uri)
+        ..followRedirects = false
+        ..headers.addAll(headers);
       if (body != null) {
         request.body = jsonEncode(body);
       }
@@ -674,6 +679,43 @@ class ApiClient {
     return decoded;
   }
 
+  Future<void> forgotPassword(String email) async {
+    await _send('POST', '/auth/forgot-password',
+        body: {'email': email.trim()}, auth: false);
+  }
+
+  Future<void> resetPassword(String email, String code, String password) async {
+    await _send('POST', '/auth/reset-password',
+        body: {
+          'email': email.trim(),
+          'code': code.trim(),
+          'password': password
+        },
+        auth: false);
+  }
+
+  Future<void> blockCompany(int jobId) async {
+    await _send('POST', '/students/blocked', body: {'jobId': jobId});
+  }
+
+  Future<List<Map<String, dynamic>>> blockedCompanies() async {
+    final result = await _send('GET', '/students/blocked');
+    return (result as List).whereType<Map<String, dynamic>>().toList();
+  }
+
+  Future<void> unblockCompany(int id) async {
+    await _send('DELETE', '/students/blocked/$id');
+  }
+
+  void _checkEdition(AccountRole role) {
+    if (edition == 'admin' && role == AccountRole.student) {
+      throw ApiException('Hãy đăng nhập bằng HakiJob Client.');
+    }
+    if (edition == 'client' && role != AccountRole.student) {
+      throw ApiException('Hãy đăng nhập bằng HakiJob Admin.');
+    }
+  }
+
   Future<UserInfo> login(String email, String password) async {
     final data = await _send(
       'POST',
@@ -688,6 +730,7 @@ class ApiClient {
       throw ApiException('Phản hồi đăng nhập không hợp lệ.');
     }
     final user = UserInfo.fromJson(data['user'] as Map<String, dynamic>);
+    _checkEdition(user.role);
     await _saveSession(data['token'] as String, user);
     return user;
   }
@@ -729,6 +772,7 @@ class ApiClient {
           'Không xác minh được tài khoản. Vui lòng đăng nhập lại.');
     }
     final user = UserInfo.fromJson(data['user'] as Map<String, dynamic>);
+    _checkEdition(user.role);
     _user = user;
     return user;
   }
@@ -758,7 +802,7 @@ class ApiClient {
       'GET',
       '/jobs',
       queryParameters: query,
-      auth: scheduleOnly,
+      auth: true,
     );
     if (data is! List) return [];
     return data
@@ -768,7 +812,7 @@ class ApiClient {
   }
 
   Future<JobItem> getJobDetail(int jobId) async {
-    final data = await _send('GET', '/jobs/$jobId', auth: false);
+    final data = await _send('GET', '/jobs/$jobId');
     return JobItem.fromJson(data as Map<String, dynamic>);
   }
 

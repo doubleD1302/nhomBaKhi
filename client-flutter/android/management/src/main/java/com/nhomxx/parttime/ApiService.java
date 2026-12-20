@@ -27,6 +27,15 @@ public interface ApiService {
     @PATCH("admin/employers/{id}/review")
     Call<JsonObject> reviewEmployer(@Path("id") int id, @Body JsonObject body);
 
+    @GET("admin/shifts")
+    Call<JsonObject> adminShifts();
+
+    @PATCH("admin/shifts/{id}")
+    Call<JsonObject> changeShift(@Path("id") int id, @Body JsonObject body);
+
+    @PATCH("admin/jobs/{id}/flag")
+    Call<JsonObject> flagJob(@Path("id") int id, @Body JsonObject body);
+
     @GET("admin/jobs")
     Call<JsonObject> getAdminJobs(@Query("status") String status);
 

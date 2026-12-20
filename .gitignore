@@ -14,3 +14,8 @@ local.properties
 *.jks
 *.keystore
 .pglite-data/
+
+*.p12
+*.pfx
+*.dpapi
+.kotlin/

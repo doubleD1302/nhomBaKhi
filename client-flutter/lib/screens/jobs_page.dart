@@ -126,6 +126,11 @@ class _JobsPageState extends State<JobsPage> {
       ),
     );
     if (result == null || !mounted) return;
+    if (result == JobDetailAction.blocked) {
+      widget.store?.notifyShiftUpdated();
+      _reloadJobs();
+      showAppSnackBar(context, 'Đã chặn nhà tuyển dụng.');
+    }
     if (result == JobDetailAction.applied) {
       widget.store?.notifyApplicationSubmitted();
       showAppSnackBar(

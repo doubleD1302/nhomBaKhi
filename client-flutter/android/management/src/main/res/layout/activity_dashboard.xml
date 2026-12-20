@@ -128,6 +128,12 @@
             style="@style/Panel"
             android:padding="0dp">
             <TextView
+                android:id="@+id/adminShiftsButton"
+                style="@style/ConsoleLink"
+                android:drawableStart="@drawable/ic_emp_shifts"
+                android:text="Quản lý ca làm" />
+            <View style="@style/ConsoleLine" />
+            <TextView
                 android:id="@+id/timeRecordsButton"
                 style="@style/ConsoleLink"
                 android:drawableStart="@drawable/ic_admin_time"

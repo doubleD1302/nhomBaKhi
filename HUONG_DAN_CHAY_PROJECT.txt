@@ -1,63 +1,20 @@
-HakiJob 1.1 • Chạy ứng dụng Android
-===================================
+DỮ LIỆU THẬT TRÊN SUPABASE
+Xem docs/DU_LIEU_THAT.md và tools/HakiJob-Cloud.ps1. Cloud USB kết nối cổng 3310.
+Các bước Demo bên dưới dùng kho dữ liệu khác.
 
-HakiJob có một APK và một màn hình đăng nhập cho ba vai trò. Đăng ký
-bằng vai trò Sinh viên hoặc Nhà tuyển dụng. Tài khoản Quản trị viên
-được cấp riêng. Để đổi tài khoản, đăng xuất rồi đăng nhập lại.
+HakiJob 1.2.0 · Đề 25 INT4211
 
-1. Chạy ứng dụng
+1. Dùng Node.js 24 LTS, Android Platform Tools và điện thoại bật gỡ lỗi USB.
+   Kết nối và xác nhận điện thoại trong adb devices. Máy ảo cũng dùng được.
+2. Mở PowerShell tại thư mục dự án, chạy .\tools\Start-Demo.ps1
+   Lần đầu cần mạng để npm tải thư viện. Giữ cửa sổ này mở khi trình diễn.
+   Cửa sổ hiển thị các tài khoản mẫu. Dữ liệu nằm riêng trên máy phát triển.
+3. Cài HakiJob Demo để dùng cả ba vai trò. Nếu cần hai ứng dụng cho bài nộp,
+   cài HakiJob Admin (quản trị và nhà tuyển dụng) và HakiJob Client (sinh viên).
+   Cả hai kết nối cùng máy chủ qua adb reverse tcp:3000 tcp:3000.
+4. Bản 1.1 cũ có mã gói khác. Có thể giữ nguyên khi thử.
+5. Khi thay điện thoại, chạy lại lệnh adb reverse trên đúng thiết bị.
+   Không sử dụng dữ liệu hoặc mật khẩu thật trong bản demo.
 
-Cài Flutter, Android SDK và JDK 17 trở lên tương thích với Gradle.
-Mở PowerShell từ thư mục gốc của dự án và chạy
-
-    Set-Location client-flutter
-    flutter pub get
-    flutter devices
-    flutter run
-
-Để tạo APK thử nghiệm, chạy trong thư mục client-flutter
-
-    flutter build apk --debug
-
-APK nằm ở client-flutter/build/app/outputs/flutter-apk/app-debug.apk.
-Phần Java/XML trong client-flutter/android/management được đóng gói tự
-động cùng Flutter. Cả ba vai trò dùng cùng API và cùng cài đặt giao diện.
-
-Mã ứng dụng vẫn là com.nhombakhi.studentjobs. Nếu đã cài bản sinh viên
-với cùng chữ ký, có thể cài đè. Ứng dụng HakiJob · Quản lý cũ có mã
-khác và không tự biến mất. Sau khi đăng nhập thành công ở bản mới,
-có thể gỡ bản quản lý cũ nếu không còn cần đến.
-
-2. Thử bằng dữ liệu mẫu cục bộ
-
-Dùng Node.js 20 theo backend/package.json. Mở PowerShell khác từ thư mục
-gốc của dự án và chạy
-
-    Set-Location backend
-    npm ci
-    npm run dev:local
-
-Máy chủ in tài khoản mẫu ra cửa sổ lệnh. Chỉ dùng máy chủ thử nghiệm
-trên mạng riêng. Trong màn hình đăng nhập, chọn biểu tượng cài đặt.
-Nhập http://10.0.2.2:3000/api nếu dùng Android Emulator. Với điện thoại
-thật, dùng địa chỉ mạng nội bộ của máy tính thay cho 10.0.2.2 và kết nối
-cùng mạng. Để trống để dùng cấu hình mặc định trong lib/api_config.dart.
-
-3. Kết nối PostgreSQL
-
-Đọc backend/database/api-v1/README.md trước khi tạo bảng. Cấu hình
-backend/.env theo .env.example với DATABASE_URL và JWT_SECRET riêng.
-Không đưa tệp .env hoặc thông tin đăng nhập thật lên Git.
-
-Trong thư mục backend, chỉ khởi tạo cơ sở dữ liệu mới, trống bằng
-
-    npm run db:setup
-
-Dùng công cụ npm run create-admin để cấp tài khoản quản trị. Khởi động
-máy chủ bằng npm start. Kiểm tra đường dẫn /health của máy chủ.
-
-4. Kiểm thử
-
-Trong client-flutter, chạy flutter analyze và flutter test. Trong backend,
-chạy npm test. Kiểm tra thêm trên Android với cả ba vai trò, thử đăng xuất,
-mở lại ứng dụng và đăng nhập bằng tài khoản khác trên cùng thiết bị.
+Chi tiết đóng gói và triển khai trong docs/PHAT_HANH_1.2.md.
+Tài liệu API trong backend/api.md. Báo cáo trong docs/Bao-cao-1.2.html.

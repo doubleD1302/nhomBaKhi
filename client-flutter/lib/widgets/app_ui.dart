@@ -274,25 +274,17 @@ class JobAvatar extends StatelessWidget {
       Color(0xFFD1F6E9),
       Color(0xFFF4E4FF)
     ][job.id % 4];
-    final hex = tint.toARGB32().toRadixString(16).substring(2);
     return ColoredBoxWithIcon(
       size: size,
       color: tint,
-      child: AppNetworkImage(
-        url:
-            'https://ui-avatars.com/api/?name=${Uri.encodeComponent(job.company)}&background=$hex&color=282653&size=128&bold=true',
-        width: size,
-        height: size,
-        borderRadius: 15,
-        fallback: Text(
-            job.company.trim().isEmpty
-                ? '–'
-                : job.company.trim().characters.first.toUpperCase(),
-            style: const TextStyle(
-                color: Color(0xFF282653),
-                fontSize: 22,
-                fontWeight: FontWeight.w800)),
-      ),
+      child: Text(
+          job.company.trim().isEmpty
+              ? '–'
+              : job.company.trim().characters.first.toUpperCase(),
+          style: const TextStyle(
+              color: Color(0xFF282653),
+              fontSize: 22,
+              fontWeight: FontWeight.w800)),
     );
   }
 }

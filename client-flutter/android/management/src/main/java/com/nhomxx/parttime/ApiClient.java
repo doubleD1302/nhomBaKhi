@@ -18,6 +18,8 @@ public final class ApiClient {
 
     static ApiService create(String baseUrl, String token, Runnable onUnauthorized) {
         OkHttpClient client = new OkHttpClient.Builder()
+                .followRedirects(false)
+                .followSslRedirects(false)
                 .connectTimeout(90, TimeUnit.SECONDS)
                 .readTimeout(90, TimeUnit.SECONDS)
                 .writeTimeout(90, TimeUnit.SECONDS)

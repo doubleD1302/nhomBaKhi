@@ -21,9 +21,18 @@ public final class Session {
     private final String email;
     final boolean dark;
     final ApiService api;
+    final String site;
+    void openPage(Activity owner, String path) {
+        try {
+            owner.startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(site + path)));
+        } catch (android.content.ActivityNotFoundException missing) {
+            android.widget.Toast.makeText(owner, site + path, android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
 
     private Session(String role, String fullName, String email, String token, String url, boolean dark) {
         this.role = role;
+        site = url.replaceFirst("/api/?$", "");
         this.fullName = fullName;
         this.email = email;
         this.dark = dark;

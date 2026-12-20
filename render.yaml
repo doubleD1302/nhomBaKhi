@@ -1,20 +1,28 @@
 services:
   - type: web
-    name: nhombakhi-backend
+    name: hakijob-online
+    branch: hakijob-cloud
     runtime: node
     rootDir: backend
     plan: free
+    region: singapore
+    autoDeployTrigger: "off"
     buildCommand: npm ci --omit=dev
     startCommand: npm start
-    healthCheckPath: /health
+    healthCheckPath: /ready
     envVars:
       - key: NODE_VERSION
-        value: 20
+        value: "24"
+      - key: DATABASE_SCHEMA
+        value: hakijob_live
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: NODE_ENV
         value: production
-      - key: CORS_ORIGIN
-        value: "*"
+      - key: APP_ENV
+        value: production
+      # Classroom backend. Do not issue codes until a sender is configured.
+      - key: PASSWORD_RECOVERY
+        value: auto

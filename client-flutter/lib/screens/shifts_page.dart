@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../api.dart';
+import '../api_config.dart';
 import '../state/student_store.dart';
 import '../widgets/app_ui.dart';
 
@@ -141,6 +143,10 @@ class _ShiftsPageState extends State<ShiftsPage> {
     String reason,
   ) async {
     if (!mounted) return null;
+    if (!kDebugMode && !demoBuild) {
+      showAppSnackBar(context, '$reason Hãy bật vị trí và thử lại để chấm công.');
+      return null;
+    }
     var latitude = (shift.latitude ?? 10.7769).toStringAsFixed(6);
     var longitude = (shift.longitude ?? 106.7009).toStringAsFixed(6);
     final formKey = GlobalKey<FormState>();

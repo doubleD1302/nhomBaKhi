@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api.dart';
+import '../api_config.dart';
+import 'account_tools.dart';
 import '../state/student_store.dart';
 import '../widgets/app_ui.dart';
 
@@ -32,7 +35,8 @@ class _AuthPageState extends State<AuthPage> {
   final _fullNameController = TextEditingController();
   final _phoneController = TextEditingController();
 
-  AccountRole _role = AccountRole.student;
+  AccountRole _role =
+      edition == "admin" ? AccountRole.employer : AccountRole.student;
   bool _isRegister = false;
   bool _loading = false;
   bool _obscurePassword = true;
@@ -194,23 +198,28 @@ class _AuthPageState extends State<AuthPage> {
               style: theme.textTheme.titleLarge),
           const SizedBox(height: 6),
           Text(
-              _isRegister
-                  ? 'Chọn vai trò của bạn khi dùng HakiJob.'
-                  : 'Dùng tài khoản sinh viên, nhà tuyển dụng hoặc quản trị viên.',
+              edition == 'admin'
+                  ? 'Dành cho nhà tuyển dụng và quản trị viên.'
+                  : edition == 'client'
+                      ? 'Dành cho sinh viên.'
+                      : _isRegister
+                          ? 'Chọn vai trò của bạn khi dùng HakiJob.'
+                          : 'Dùng tài khoản sinh viên, nhà tuyển dụng hoặc quản trị viên.',
               style: theme.textTheme.bodySmall),
           if (_isRegister) ...[
             const SizedBox(height: 14),
-            IntrinsicHeight(
-                child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _roleChoice(
-                    AccountRole.student, 'Sinh viên', Icons.school_outlined),
-                const SizedBox(width: 10),
-                _roleChoice(AccountRole.employer, 'Nhà tuyển dụng',
-                    Icons.storefront_rounded),
-              ],
-            )),
+            if (edition == 'all')
+              IntrinsicHeight(
+                  child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _roleChoice(
+                      AccountRole.student, 'Sinh viên', Icons.school_outlined),
+                  const SizedBox(width: 10),
+                  _roleChoice(AccountRole.employer, 'Nhà tuyển dụng',
+                      Icons.storefront_rounded),
+                ],
+              )),
             const SizedBox(height: 10),
             Text(
                 _role == AccountRole.student
@@ -357,6 +366,24 @@ class _AuthPageState extends State<AuthPage> {
               ),
             ),
           ),
+          if (!_isRegister && !cloudUsb && emailRecovery)
+            TextButton(
+                onPressed: _loading
+                    ? null
+                    : () async {
+                        final email = await Navigator.push<String>(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => RecoveryPage(
+                                    api: widget.apiClient,
+                                    email: _emailController.text)));
+                        if (!mounted || email == null) return;
+                        _emailController.text = email;
+                        _passwordController.clear();
+                        showAppSnackBar(context,
+                            'Đã đổi mật khẩu. Vui lòng đăng nhập lại.');
+                      },
+                child: const Text('Quên mật khẩu?')),
           TextButton(
             onPressed: _loading
                 ? null
@@ -364,7 +391,9 @@ class _AuthPageState extends State<AuthPage> {
                     _formKey.currentState?.reset();
                     setState(() {
                       _isRegister = !_isRegister;
-                      _role = AccountRole.student;
+                      _role = edition == "admin"
+                          ? AccountRole.employer
+                          : AccountRole.student;
                       _errorMessage = null;
                       _obscurePassword = true;
                     });
@@ -373,6 +402,16 @@ class _AuthPageState extends State<AuthPage> {
                 ? 'Đã có tài khoản? Đăng nhập'
                 : 'Chưa có tài khoản? Đăng ký'),
           ),
+          Wrap(alignment: WrapAlignment.center, children: [
+            TextButton(
+                onPressed: () =>
+                    openPolicy(context, widget.apiClient, '/privacy'),
+                child: const Text('Quyền riêng tư')),
+            TextButton(
+                onPressed: () =>
+                    openPolicy(context, widget.apiClient, '/terms'),
+                child: const Text('Điều khoản')),
+          ]),
         ]),
       ),
     );
@@ -397,13 +436,28 @@ class _AuthPageState extends State<AuthPage> {
                 store.isDarkMode ? Icons.light_mode : Icons.dark_mode_outlined,
               ),
             ),
-          IconButton(
-            tooltip: 'Cấu hình API',
-            onPressed: _loading ? null : _openApiConfigDialog,
-            icon: const Icon(Icons.settings_outlined),
-          ),
+          if (kDebugMode)
+            IconButton(
+              tooltip: 'Cấu hình API',
+              onPressed: _loading ? null : _openApiConfigDialog,
+              icon: const Icon(Icons.settings_outlined),
+            ),
         ],
       ),
+      bottomNavigationBar: demoBuild ||
+              cloudUsb ||
+              (onlineBuild && !emailRecovery)
+          ? const SafeArea(
+              child: Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Text(
+                      cloudUsb
+                          ? 'SUPABASE · Dữ liệu thật qua USB\nChưa hỗ trợ khôi phục mật khẩu qua email'
+                          : onlineBuild
+                              ? 'Dữ liệu được lưu trên Supabase.\nChưa hỗ trợ khôi phục mật khẩu qua email.'
+                              : 'BẢN THỬ NGHIỆM · Chỉ dùng dữ liệu giả',
+                      textAlign: TextAlign.center)))
+          : null,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),

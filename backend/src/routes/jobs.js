@@ -11,13 +11,18 @@ router.get('/categories', asyncHandler(async (req, res) => {
 }));
 
 router.get('/', (req, res, next) => {
-  if (req.query.schedule === 'true') return xacThuc(req, res, next);
+  if (req.query.schedule === 'true' || req.get('authorization')) return xacThuc(req, res, next);
   return next();
 }, asyncHandler(async (req, res) => {
   const { area = '', category, minWage, schedule } = req.query;
   const params = [];
   let where = `j.trang_thai_duyet = 'DA_DUYET' AND e.trang_thai_duyet = 'DA_DUYET'
     AND e.da_xac_minh = TRUE AND u.trang_thai = 'HOAT_DONG'`;
+  if (req.nguoiDung?.vaiTro === 'SINH_VIEN') {
+    params.push(req.nguoiDung.id);
+    where += ` AND NOT EXISTS (SELECT 1 FROM chan_ntd block
+      JOIN ho_so_sinh_vien p ON p.id=block.sinh_vien_id WHERE block.ntd_id=e.id AND p.nguoi_dung_id=$1)`;
+  }
   if (area) {
     params.push(`%${String(area).slice(0, 100)}%`);
     where += ` AND j.dia_diem ILIKE $${params.length}`;
@@ -46,7 +51,7 @@ router.get('/', (req, res, next) => {
       JOIN khung_gio_ranh a ON a.sinh_vien_id = $${params.length}
         AND a.thu_trong_tuan = EXTRACT(ISODOW FROM s.ngay)
         AND a.gio_bat_dau < s.gio_ket_thuc AND a.gio_ket_thuc > s.gio_bat_dau
-      WHERE s.tin_id = j.id AND s.ngay >= CURRENT_DATE
+      WHERE s.tin_id = j.id AND NOT s.dong_nhan AND (s.ngay + s.gio_ket_thuc) > CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh'
         AND s.so_nguoi_da_nhan < s.so_nguoi_can
     )`;
   }
@@ -76,7 +81,7 @@ router.get('/employer/mine', xacThuc, choPhep('NHA_TUYEN_DUNG'), asyncHandler(as
   res.json(result.rows);
 }));
 
-router.get('/:id', asyncHandler(async (req, res) => {
+router.get('/:id', (req,res,next) => req.get('authorization') ? xacThuc(req,res,next) : next(), asyncHandler(async (req, res) => {
   const result = await truyVan(
     `SELECT j.id, j.tieu_de AS title, j.mo_ta AS description, j.dia_diem AS location,
        j.vi_do AS latitude, j.kinh_do AS longitude,
@@ -86,8 +91,10 @@ router.get('/:id', asyncHandler(async (req, res) => {
      JOIN nha_tuyen_dung e ON e.id = j.ntd_id
      JOIN nhom_viec c ON c.id = j.nhom_id
      WHERE j.id = $1 AND j.trang_thai_duyet = 'DA_DUYET'
-       AND e.trang_thai_duyet = 'DA_DUYET' AND e.da_xac_minh = TRUE`,
-    [req.params.id],
+       AND e.trang_thai_duyet = 'DA_DUYET' AND e.da_xac_minh = TRUE
+       AND NOT EXISTS (SELECT 1 FROM chan_ntd bl JOIN ho_so_sinh_vien p ON p.id=bl.sinh_vien_id
+         WHERE bl.ntd_id=e.id AND p.nguoi_dung_id=$2)`,
+    [req.params.id, req.nguoiDung?.id ?? null],
   );
   if (!result.rows[0]) return res.status(404).json({ loi: 'Không tìm thấy tin tuyển dụng' });
   res.json(result.rows[0]);
@@ -95,6 +102,7 @@ router.get('/:id', asyncHandler(async (req, res) => {
 
 router.post('/', xacThuc, choPhep('NHA_TUYEN_DUNG'), asyncHandler(async (req, res) => {
   const { categoryId, title, description, location, latitude, longitude, hourlyWage, headcount } = req.body;
+  if (req.body.acceptTerms !== true) return res.status(400).json({loi:'Cần đồng ý điều khoản đăng tin'});
   const category = Number(categoryId);
   const lat = Number(latitude);
   const lon = Number(longitude);
@@ -110,8 +118,8 @@ router.post('/', xacThuc, choPhep('NHA_TUYEN_DUNG'), asyncHandler(async (req, re
   }
   const result = await truyVan(
     `INSERT INTO tin_tuyen_dung
-       (ntd_id, nhom_id, tieu_de, mo_ta, dia_diem, vi_do, kinh_do, luong_theo_gio, so_luong)
-     SELECT e.id, $2, $3, $4, $5, $6, $7, $8, $9
+       (ntd_id, nhom_id, tieu_de, mo_ta, dia_diem, vi_do, kinh_do, luong_theo_gio, so_luong, dong_y_luc)
+     SELECT e.id, $2, $3, $4, $5, $6, $7, $8, $9, CURRENT_TIMESTAMP
      FROM nha_tuyen_dung e
      WHERE e.nguoi_dung_id = $1 AND e.trang_thai_duyet = 'DA_DUYET'
        AND e.da_xac_minh = TRUE
@@ -129,6 +137,12 @@ router.post('/:jobId/shifts', xacThuc, choPhep('NHA_TUYEN_DUNG'), asyncHandler(a
       || !/^\d{2}:\d{2}$/.test(endTime || '')
       || startTime >= endTime || !Number.isInteger(neededWorkers) || neededWorkers < 1) {
     return res.status(400).json({ loi: 'Thông tin ca làm không hợp lệ' });
+  }
+  const date = new Date(workDate + 'T00:00:00Z');
+  if (!Number.isFinite(+date) || date.toISOString().slice(0,10) !== workDate ||
+      endTime > '23:59' || startTime.slice(3) > '59' || endTime.slice(3) > '59' ||
+      new Date(workDate + 'T' + endTime + ':00+07:00') <= new Date()) {
+    return res.status(400).json({ loi: 'Ngày giờ không hợp lệ hoặc ca đã kết thúc' });
   }
   const result = await truyVan(
     `INSERT INTO ca_lam_viec (tin_id, ngay, gio_bat_dau, gio_ket_thuc, so_nguoi_can)

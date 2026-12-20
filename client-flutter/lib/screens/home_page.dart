@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import 'account_tools.dart';
 import '../state/student_store.dart';
 import '../widgets/app_ui.dart';
 import 'about_page.dart';
@@ -95,6 +97,15 @@ class _HomePageState extends State<HomePage> {
         await _store.toggleThemeMode();
       case 'api_config':
         await _openApiConfigDialog();
+      case 'privacy':
+        await openPolicy(context, widget.apiClient, '/privacy');
+      case 'delete':
+        await openPolicy(context, widget.apiClient, '/delete-account');
+      case 'blocked':
+        await manageBlocked(context, widget.apiClient, () {
+          _store.notifyAvailabilityChanged();
+          _store.notifyShiftUpdated();
+        });
       case 'about':
         await Navigator.of(context).pushNamed(AboutPage.routeName);
       case 'logout':
@@ -142,14 +153,21 @@ class _HomePageState extends State<HomePage> {
                   _store.isDarkMode ? 'Chế độ sáng' : 'Chế độ tối',
                 ),
               ),
-              const PopupMenuItem<String>(
-                value: 'api_config',
-                child: Text('Cấu hình máy chủ API'),
-              ),
+              if (kDebugMode)
+                const PopupMenuItem<String>(
+                  value: 'api_config',
+                  child: Text('Cấu hình máy chủ API'),
+                ),
               const PopupMenuItem<String>(
                 value: 'about',
                 child: Text('Giới thiệu ứng dụng'),
               ),
+              const PopupMenuItem<String>(
+                  value: 'blocked', child: Text('Nhà tuyển dụng đã chặn')),
+              const PopupMenuItem<String>(
+                  value: 'privacy', child: Text('Quyền riêng tư')),
+              const PopupMenuItem<String>(
+                  value: 'delete', child: Text('Xóa tài khoản')),
               const PopupMenuDivider(),
               PopupMenuItem<String>(
                 value: 'logout',
@@ -226,19 +244,20 @@ class _HomePageState extends State<HomePage> {
               _store.toggleThemeMode();
             },
           ),
-          ListTile(
-            leading: const Icon(Icons.settings_outlined),
-            title: const Text('Cấu hình API'),
-            subtitle: Text(
-              widget.apiClient.effectiveBaseUrl,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+          if (kDebugMode)
+            ListTile(
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Cấu hình API'),
+              subtitle: Text(
+                widget.apiClient.effectiveBaseUrl,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              onTap: () {
+                Navigator.of(context).pop();
+                _openApiConfigDialog();
+              },
             ),
-            onTap: () {
-              Navigator.of(context).pop();
-              _openApiConfigDialog();
-            },
-          ),
           ListTile(
             leading: const Icon(Icons.info_outline),
             title: const Text('Giới thiệu ứng dụng'),

@@ -184,6 +184,11 @@
                     android:text="Hồ sơ công ty" />
             </LinearLayout>
         </LinearLayout>
+        <LinearLayout style="@style/Panel" android:padding="0dp" android:layout_marginTop="16dp">
+            <TextView android:id="@+id/privacyButton" style="@style/ConsoleLink" android:text="Quyền riêng tư" />
+            <View style="@style/ConsoleLine" />
+            <TextView android:id="@+id/deleteAccountButton" style="@style/ConsoleLink" android:text="Xóa tài khoản" />
+        </LinearLayout>
         <TextView
             android:id="@+id/dashboardStats"
             style="@style/Notice"

@@ -110,6 +110,8 @@ public class DashboardActivity extends ManagementActivity {
     }
 
     private void bindAdminButtons() {
+        findViewById(R.id.adminShiftsButton).setOnClickListener(
+                v -> startActivity(new Intent(this, AdminShiftsActivity.class)));
         findViewById(R.id.kpiEmployersCard).setOnClickListener(
                 v -> startActivity(new Intent(this, EmployersActivity.class)));
         findViewById(R.id.kpiJobsCard).setOnClickListener(
@@ -136,6 +138,8 @@ public class DashboardActivity extends ManagementActivity {
     }
 
     private void bindEmployerButtons() {
+        findViewById(R.id.privacyButton).setOnClickListener(v -> session.openPage(this, "/privacy"));
+        findViewById(R.id.deleteAccountButton).setOnClickListener(v -> session.openPage(this, "/delete-account"));
         findViewById(R.id.employerCompanyCard).setOnClickListener(
                 v -> startActivity(new Intent(this, EmployerProfileActivity.class)));
         findViewById(R.id.kpiEmpJobsCard).setOnClickListener(

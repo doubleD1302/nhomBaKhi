@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="UTF-8"><title>HakiJob 1.2.0 · Báo cáo đồ án INT4211</title>
+<style>
+@page{size:A4;margin:0}*{box-sizing:border-box}body{background:#e9ebf2;margin:0;color:#19253c;font:11pt/1.48 "Segoe UI",Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+section{width:210mm;height:296.8mm;position:relative;padding:16mm 18mm 19mm;background:white;margin:6mm auto;break-after:page}
+section:last-child{break-after:auto}header,footer{display:flex;justify-content:space-between;align-items:center;font-size:9pt;font-weight:600;letter-spacing:.8px;color:#51469e}
+header{border-top:2.1mm solid #5340be;padding-top:4mm}footer{position:absolute;bottom:11mm;left:18mm;right:18mm;border-top:.35mm solid #d9dfec;padding-top:3mm}
+h1{margin:11mm 0 4mm;line-height:1.16;font-weight:700;font-size:24pt;letter-spacing:-.6pt;color:#17203b}
+h3{color:#177562;font-size:13pt;margin:7mm 0 2mm}p{margin:3mm 0 5mm}.lead{font-size:12.5pt;line-height:1.48;color:#374765}
+table{border-collapse:collapse;width:100%;font-size:10.7pt;line-height:1.45;margin:6mm 0}
+td,th{text-align:left;vertical-align:top;padding:3.4mm 3mm;overflow-wrap:anywhere;border-bottom:.25mm solid #e4e8f1}
+th{background:#2e2c65;color:white;font-weight:600}td:first-child{font-weight:600;color:#4637a0;white-space:nowrap}tr:nth-child(odd) td{background:#f6f7fb}
+.compact td,.compact th{padding:2.65mm 2.7mm;font-size:10pt}.note{padding:4mm 5mm;border-left:1.2mm solid #177562;background:#edf8f3;color:#184b40;margin-top:6mm;font-size:10.5pt}
+.flows{font:10.6pt/2.2 Consolas,monospace;border-radius:3mm;background:#eeeefd;color:#343069;padding:5mm;margin:6mm 0}
+.screens{display:flex;gap:10mm;justify-content:center;margin:4mm auto}.screens img{height:89mm;max-width:70mm;object-fit:contain;border:.4mm solid #d7dcec;border-radius:3mm}
+.cover{background:linear-gradient(160deg,#f1eeff 0%,#fff 62%)}.cover h1{font-size:56pt;color:#4936ae;margin-top:34mm}.cover .lead{font-size:23pt;line-height:1.2;margin-bottom:12mm;font-weight:600;max-width:142mm}.cover table{margin-top:20mm}
+@media print{body{background:white}section{margin:0}}
+</style></head><body>
+<section class="cover">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>INT4211 &nbsp; · &nbsp; HK261</span></header>
+<h1>HakiJob</h1><p class="lead">Nền tảng việc làm bán thời gian cho sinh viên</p><h3>Đề tài 25 &nbsp; / &nbsp; Android 1.2.0</h3>
+<table><tr><th>Thành viên</th><th>Mã sinh viên</th><th>Phụ trách</th></tr>
+<tr><td>Nguyễn Đức Đạt</td><td>231A290126</td><td>Backend và triển khai</td></tr>
+<tr><td>Nguyễn Đỗ Hoàng Anh</td><td>231A0290111</td><td>Quản lý Android</td></tr>
+<tr><td>Hà Gia Bảo</td><td>231A010014</td><td>Ứng dụng Flutter</td></tr>
+<tr><td>Võ Trần Kim Tuyến</td><td>241A310165</td><td>Dữ liệu và kiểm thử</td></tr></table>
+<div class="note">Báo cáo đồ án cuối kỳ · Học kỳ 261 · Nhóm Bá Khí</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>01 / 20</span></footer></section>
+<section class="compact">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 01</span></header>
+<h1>Từ tìm việc đến đối soát lương</h1><p class="lead">Một sinh viên chỉ rảnh buổi chiều tìm được tin gần trường nhưng chưa biết ca nào còn chỗ. Sau khi làm việc, sinh viên cần đối chiếu thời gian thực tế với số tiền được duyệt. HakiJob ghi nhận các quyết định này theo từng ca.</p>
+<table><tr><th>Phần</th><th>Nội dung</th><th>Trang</th></tr>
+<tr><td>01</td><td>Giới thiệu và phạm vi</td><td>2</td></tr>
+<tr><td>02</td><td>Phân tích yêu cầu và tình huống</td><td>3–5</td></tr>
+<tr><td>03</td><td>Thiết kế dữ liệu và ràng buộc</td><td>6–8</td></tr>
+<tr><td>04</td><td>Thiết kế API và phân quyền</td><td>9–10</td></tr>
+<tr><td>05</td><td>Thiết kế giao diện Android</td><td>11–12</td></tr>
+<tr><td>06</td><td>Triển khai và vận hành</td><td>13–14</td></tr>
+<tr><td>07</td><td>Kiểm thử và kết quả</td><td>15–18</td></tr>
+<tr><td>08</td><td>Phân công và hồ sơ</td><td>19</td></tr>
+<tr><td>09</td><td>Tự đánh giá</td><td>20</td></tr></table>
+<div class="note">Phạm vi gồm tuyển dụng, chấm công và đối soát. Việc thanh toán tiền thật do các bên thực hiện ngoài ứng dụng.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>02 / 20</span></footer></section>
+<section class="">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 02</span></header>
+<h1>Ba vai trò trên một hệ thống</h1><p class="lead">Người dùng đăng ký với vai trò sinh viên hoặc nhà tuyển dụng. Tài khoản quản trị được cấp riêng. Sau khi xác thực, ứng dụng mở giao diện tương ứng với vai trò máy chủ trả về.</p><h3>Quy tắc chia sẻ thông tin</h3><p>Tin đã duyệt có thể được tìm kiếm công khai. Thông tin sinh viên chỉ được trả về cho nhà tuyển dụng có đơn ứng tuyển gắn với tin của họ. Dữ liệu tổng hợp của toàn hệ thống dành cho quản trị viên.</p>
+<table><tr><th>Tác nhân</th><th>Mục tiêu</th><th>Điều kiện hoàn thành</th></tr>
+<tr><td>Sinh viên</td><td>Tìm ca không trùng lịch học</td><td>Xem ngày, giờ, lương, địa điểm và trạng thái nhận ca</td></tr>
+<tr><td>Nhà tuyển dụng</td><td>Tuyển đủ người có hồ sơ phù hợp</td><td>Được xác minh, đăng tin, duyệt ứng viên và theo dõi số chỗ</td></tr>
+<tr><td>Quản trị viên</td><td>Kiểm soát tin sai và tính công nhầm</td><td>Kiểm tra giấy phép, xử lý báo cáo, duyệt công và lương</td></tr>
+<tr><td>Máy chủ</td><td>Giữ kết quả nhất quán</td><td>Xác thực vai trò, khóa dữ liệu khi nhận ca và lưu kết quả trong giao dịch</td></tr></table>
+<div class="note">Mọi quyết định có thể làm thay đổi hồ sơ, số chỗ và tiền đều được kiểm tra tại API.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>03 / 20</span></footer></section>
+<section class="">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 02</span></header>
+<h1>Tuyển dụng và ứng tuyển</h1><p class="lead">Luồng bắt đầu bằng xác minh doanh nghiệp. Việc thay đổi thông tin doanh nghiệp đưa hồ sơ về trạng thái chờ để người quản trị kiểm tra lại.</p>
+<table><tr><th>Mã</th><th>Tình huống</th><th>Luồng chính và ngoại lệ</th></tr>
+<tr><td>UC01</td><td>Xác minh</td><td>Nhập tên công ty, mã thuế, địa chỉ, người liên hệ và liên kết giấy phép. Bị từ chối thì sửa theo lý do và gửi lại.</td></tr>
+<tr><td>UC02</td><td>Đăng tin</td><td>Doanh nghiệp đã xác minh chọn nhóm việc, mức lương và vị trí. Phải đồng ý điều khoản. Tin mới ở trạng thái chờ.</td></tr>
+<tr><td>UC03</td><td>Kiểm duyệt</td><td>Admin đối chiếu mô tả, lương và phí. Có thể gắn cờ để xem xét, từ chối kèm lý do hoặc gỡ tin đã công khai.</td></tr>
+<tr><td>UC04</td><td>Tìm việc</td><td>Sinh viên lọc theo khu vực, nhóm, lương và phần giao giữa ca và lịch rảnh. Cần xem toàn bộ ca trước khi nhận.</td></tr>
+<tr><td>UC05</td><td>Ứng tuyển</td><td>Gửi hồ sơ một lần cho mỗi tin. Nhà tuyển dụng chỉ xử lý đơn thuộc tin của mình.</td></tr></table>
+<div class="note">Ví dụ, lịch rảnh 14–17 giờ có giao với ca 16–19 giờ. Bộ lọc giữ kết quả này dù sinh viên chỉ rảnh một phần ca.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>04 / 20</span></footer></section>
+<section class="">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 02</span></header>
+<h1>Nhận ca và chấm công</h1><p class="lead">Khi nhà tuyển dụng duyệt đơn, sinh viên có thể nhận ca của đúng tin. Hai sinh viên cùng chọn chỗ cuối là trường hợp cần xử lý ở máy chủ.</p>
+<table><tr><th>Mã</th><th>Thao tác</th><th>Phản hồi mong đợi</th></tr>
+<tr><td>UC06</td><td>Nhận ca</td><td>Khóa ca và hồ sơ sinh viên trong giao dịch. Kiểm tra số chỗ và lịch đã nhận trước khi tăng bộ đếm.</td></tr>
+<tr><td>UC07</td><td>Chấm công</td><td>Kiểm tra giờ máy chủ và khoảng cách GPS. Mỗi lượt nhận ca có tối đa một bản ghi công.</td></tr>
+<tr><td>UC08</td><td>Duyệt công</td><td>Admin đối chiếu lịch ca, giờ vào và ra, số giờ và cảnh báo. Khi thiếu giờ ra, nút duyệt không xuất hiện.</td></tr>
+<tr><td>UC09</td><td>Đối chiếu lương</td><td>Tổng hợp theo tháng làm việc, từng sinh viên và doanh nghiệp. Kiểm tra lại tổng trước khi chốt.</td></tr>
+<tr><td>UC10</td><td>Báo cáo</td><td>Sinh viên gửi nội dung và bằng chứng. Admin lưu kết luận. Gỡ tin và khóa doanh nghiệp là các quyết định riêng.</td></tr></table>
+<div class="note">Chặn doanh nghiệp chỉ ẩn tin và ca mới với sinh viên đã chọn chặn. Các ca đã nhận vẫn truy cập được để hoàn tất công.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>05 / 20</span></footer></section>
+<section class="">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 03</span></header>
+<h1>Sơ đồ quan hệ dữ liệu</h1><p class="lead">Schema hiện hành trong database/api-v1 gồm 12 bảng nghiệp vụ và 3 bảng bổ sung cho phiên bản 1.2.0. Mũi tên chỉ từ bảng cha sang bảng giữ khóa ngoại.</p><div class="flows"><b>nguoi_dung</b> → ho_so_sinh_vien → khung_gio_ranh<br><b>nguoi_dung</b> → nha_tuyen_dung → tin_tuyen_dung ← nhom_viec<br><b>tin_tuyen_dung</b> → ung_tuyen ← ho_so_sinh_vien<br><b>tin_tuyen_dung</b> → ca_lam_viec → nhan_ca → cham_cong<br><b>ho_so_sinh_vien</b> → bang_luong ← nha_tuyen_dung<br><b>nguoi_dung</b> → bao_cao_lua_dao ← tin_tuyen_dung</div>
+<table><tr><th>Bảng bổ sung</th><th>Ràng buộc và mục đích</th></tr>
+<tr><td>chan_ntd</td><td>Cặp sinh viên và doanh nghiệp duy nhất. Gỡ chặn xóa đúng cặp.</td></tr>
+<tr><td>khoi_phuc</td><td>Mỗi tài khoản có tối đa một mã đã băm, thời hạn và bộ đếm số lần thử.</td></tr>
+<tr><td>moi_truong</td><td>Chỉ một hàng cho mỗi CSDL. Đánh dấu demo hoặc production để ngăn nối nhầm môi trường.</td></tr></table>
+<div class="note">Bảng báo cáo tham chiếu người báo và tin bị báo. Mỗi đơn ứng tuyển, lượt nhận ca và bảng lương đều có khóa liên kết tới hồ sơ sinh viên.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>06 / 20</span></footer></section>
+<section class="compact">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 03</span></header>
+<h1>Các bảng nghiệp vụ</h1><p class="lead">Tài khoản cung cấp danh tính. Hồ sơ sinh viên hoặc doanh nghiệp mở rộng thông tin riêng theo vai trò.</p>
+<table><tr><th>Bảng</th><th>Dữ liệu và ràng buộc chính</th></tr>
+<tr><td>nguoi_dung</td><td>Email chuẩn hóa, mật khẩu băm, vai trò, trạng thái và số phiên.</td></tr>
+<tr><td>ho_so_sinh_vien</td><td>Khóa người dùng duy nhất, trường, ngành, năm học và kỹ năng.</td></tr>
+<tr><td>khung_gio_ranh</td><td>Thứ 1–7 theo ISO, giờ bắt đầu nhỏ hơn giờ kết thúc.</td></tr>
+<tr><td>nha_tuyen_dung</td><td>Mã thuế duy nhất, giấy phép, trạng thái kiểm duyệt và xác minh.</td></tr>
+<tr><td>nhom_viec</td><td>Tên nhóm không trống và duy nhất.</td></tr>
+<tr><td>tin_tuyen_dung</td><td>Chủ tin, nhóm, lương dương, vị trí, lý do gắn cờ và thời gian đồng ý.</td></tr>
+<tr><td>ung_tuyen</td><td>Một sinh viên chỉ có một đơn trên một tin.</td></tr>
+<tr><td>ca_lam_viec</td><td>Ngày, hai mốc giờ, số người cần, đã nhận và cờ dừng nhận.</td></tr>
+<tr><td>nhan_ca</td><td>Cặp sinh viên và ca duy nhất.</td></tr>
+<tr><td>cham_cong</td><td>Khóa nhận ca duy nhất, thời gian, tọa độ, tổng giờ và cảnh báo.</td></tr>
+<tr><td>bang_luong</td><td>Một dòng theo sinh viên, doanh nghiệp và kỳ.</td></tr>
+<tr><td>bao_cao_lua_dao</td><td>Người gửi, tin, nội dung, bằng chứng, trạng thái và kết luận.</td></tr></table>
+<div class="note">Tệp schema.sql và seed.sql ở thư mục backend gốc thuộc mô hình cũ. Thực hành với cặp tệp trong backend/database/api-v1.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>07 / 20</span></footer></section>
+<section class="">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 03</span></header>
+<h1>Cách tính giờ và tiền</h1><p class="lead">Máy chủ ghép ngày ca và giờ địa phương theo múi giờ Asia/Ho_Chi_Minh. Khi ra ca, chỉ phần giao của khoảng chấm công và ca đã nhận được dùng để tính giờ.</p><h3>Tình huống cuối tháng</h3><p>Ca ngày 31/12 kết thúc muộn và sinh viên bấm ra vào ngày 01/01. Máy chủ đánh dấu bất thường khi vượt ngưỡng và giữ kỳ công tháng 12.</p>
+<table><tr><th>Ca 08 giờ đến 12 giờ</th><th>Kết quả với đơn giá 40.000 đồng/giờ</th></tr>
+<tr><td>Vào 07 giờ 44</td><td>Bị từ chối vì vào sớm hơn 15 phút.</td></tr>
+<tr><td>Vào 07 giờ 45, ra 12 giờ</td><td>Tính 4 giờ. Sau duyệt, tiền công là 160.000 đồng.</td></tr>
+<tr><td>Vào 08 giờ 30, ra 11 giờ 30</td><td>Tính 3 giờ, tương ứng 120.000 đồng sau duyệt.</td></tr>
+<tr><td>Vào 08 giờ, ra 12 giờ 45</td><td>Tối đa 4 giờ và cần duyệt tay vì ra muộn.</td></tr>
+<tr><td>Chỉ có giờ vào</td><td>Chưa thể duyệt hoặc tính lương.</td></tr>
+<tr><td>GPS ngoài bán kính</td><td>Đánh dấu duyệt tay cả khi giờ hợp lệ.</td></tr></table>
+<div class="note">Giờ được làm tròn đến hai chữ số thập phân. Số tiền làm tròn theo tổng của kỳ, đơn vị đồng. Kỳ căn cứ ngày ca tại Việt Nam.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>08 / 20</span></footer></section>
+<section class="">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 04</span></header>
+<h1>Giao tiếp với máy chủ</h1><p class="lead">Ứng dụng Flutter dùng HTTP client. Màn hình Java dùng Retrofit và OkHttp. Cả hai gửi JSON đến cùng API và dùng chung phiên do Flutter quản lý.</p>
+<table><tr><th>Nhóm</th><th>Đường dẫn tiêu biểu</th><th>Quyền và kết quả</th></tr>
+<tr><td>Sẵn sàng</td><td>GET /ready</td><td>Xác nhận kết nối cơ sở dữ liệu, phiên bản và môi trường.</td></tr>
+<tr><td>Xác thực</td><td>POST /api/auth/login</td><td>Nhận mã phiên và vai trò sau khi kiểm tra mật khẩu.</td></tr>
+<tr><td>Xem tin</td><td>GET /api/jobs</td><td>Có thể xem công khai. Kèm mã phiên để lọc tin bị chặn.</td></tr>
+<tr><td>Ứng tuyển</td><td>POST /api/students/applications</td><td>Sinh viên gửi jobId. Trùng đơn trả xung đột.</td></tr>
+<tr><td>Ứng viên</td><td>PATCH /api/employer/applications/{id}</td><td>Nhà tuyển dụng xử lý đơn của mình.</td></tr>
+<tr><td>Ca</td><td>POST /api/shifts/{id}/claim</td><td>Trả mã nhận ca dùng khi chấm công.</td></tr>
+<tr><td>Quản trị</td><td>PATCH /api/admin/shifts/{id}</td><td>Tạm dừng hoặc mở lại nhận ca chưa kết thúc.</td></tr></table>
+<div class="note">Mã ca và mã nhận ca khác nhau. API chấm công dùng mã nhận ca để gắn bản ghi với đúng sinh viên.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>09 / 20</span></footer></section>
+<section class="">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 04</span></header>
+<h1>Quyền tài khoản và dữ liệu</h1><p class="lead">Ứng dụng lưu mã phiên bằng kho bảo mật. Mỗi yêu cầu bảo vệ được đối chiếu với vai trò, trạng thái và số phiên trong cơ sở dữ liệu.</p>
+<table><tr><th>Thao tác</th><th>Cách xử lý</th></tr>
+<tr><td>Quên mật khẩu</td><td>POST /api/auth/forgot-password nhận email và trả thông báo chung. Mã hết hạn sau 10 phút.</td></tr>
+<tr><td>Đổi mật khẩu</td><td>POST /api/auth/reset-password nhận email, mã và mật khẩu mới. Tối đa 5 lần thử cho mỗi mã. Thành công hủy mã và phiên cũ.</td></tr>
+<tr><td>Xóa tài khoản</td><td>Trang /delete-account yêu cầu nhập lại email, mật khẩu và xác nhận. Xóa dữ liệu định danh, giữ thông tin đối soát đã tách liên hệ.</td></tr>
+<tr><td>Chặn người đăng</td><td>POST /api/students/blocked nhận jobId. DELETE cùng đường dẫn và mã doanh nghiệp để bỏ chặn.</td></tr>
+<tr><td>Gắn cờ</td><td>PATCH /api/admin/jobs/{id}/flag nhận lý do. Truyền null để bỏ cờ.</td></tr>
+<tr><td>Duyệt công</td><td>PATCH /api/admin/time-records/{id}/review từ chối ca chưa hoàn tất hoặc kỳ đã chốt.</td></tr></table>
+<div class="note">Các trang /privacy và /terms dùng được khi chưa đăng nhập. Khi triển khai chính thức phải kiểm tra thông tin hỗ trợ và thời hạn lưu bản sao của nhà cung cấp.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>10 / 20</span></footer></section>
+<section class="">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 05</span></header>
+<h1>Sinh viên trên Flutter</h1><p class="lead">Sau khi đăng nhập, sinh viên có năm mục chính. Thanh điều hướng đưa người dùng từ tìm việc đến ứng tuyển, lịch ca, lương và hồ sơ. Quyền vị trí được yêu cầu khi chấm công.</p><div class="screens"><img src="HakiJob/dang-nhap.png" alt="Đăng nhập"><img src="HakiJob/sinh-vien.png" alt="Sinh viên"></div>
+<table><tr><th>Màn hình</th><th>Thao tác chính</th></tr>
+<tr><td>Đăng nhập</td><td>Tạo tài khoản sinh viên hoặc nhà tuyển dụng, khôi phục mật khẩu và xem chính sách.</td></tr>
+<tr><td>Tìm việc</td><td>Lọc theo lịch và lương, xem doanh nghiệp, báo cáo tin hoặc chặn người đăng.</td></tr>
+<tr><td>Ca và lương</td><td>Đối chiếu ca đã nhận, giờ thực tế, trạng thái duyệt và tổng kỳ.</td></tr></table>
+<div class="note">Ảnh minh họa từ bản gộp 1.1.0 trên máy ảo Android 14. Bản 1.2.0 bổ sung các liên kết tài khoản, tùy chọn chặn và dấu hiệu nhận biết bản demo.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>11 / 20</span></footer></section>
+<section class="">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 05</span></header>
+<h1>Giao diện quản lý Java và XML</h1><p class="lead">Màn hình nhà tuyển dụng hiển thị hồ sơ, tin, ứng viên và ca của doanh nghiệp. Giao diện quản trị dùng chung phiên đăng nhập nhưng có các thao tác duyệt và điều phối toàn hệ thống.</p><div class="screens"><img src="HakiJob/nha-tuyen-dung.png" alt="Nhà tuyển dụng"><img src="HakiJob/quan-tri.png" alt="Quản trị"></div>
+<table><tr><th>Vai trò</th><th>Điểm kiểm soát mới</th></tr>
+<tr><td>Nhà tuyển dụng</td><td>Đọc và đồng ý điều khoản trước khi gửi tin. Có liên kết chính sách và xóa tài khoản.</td></tr>
+<tr><td>Quản trị viên</td><td>Xem số người nhận ca và tạm dừng nhận mới. Gắn cờ tin. Kiểm tra lý do cần duyệt tay và giờ ra trước khi chấp nhận.</td></tr></table>
+<div class="note">Ảnh giao diện cơ sở trên Android 14 từ 1.1.0. Thao tác mới của 1.2.0 được mô tả ở bảng trên. Các activity quản lý không được xuất công khai.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>12 / 20</span></footer></section>
+<section class="">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 06</span></header>
+<h1>Kiến trúc triển khai</h1><p class="lead">Một backend Express phục vụ ba vai trò. Môi trường cục bộ dùng PGlite. Bản chính thức yêu cầu cơ sở dữ liệu PostgreSQL riêng và máy chủ có HTTPS.</p><div class="flows"><b>Android</b> → HTTP qua USB → Express → PGlite<br><b>Phát hành</b> → HTTPS → Express → TLS → PostgreSQL</div>
+<table><tr><th>Thành phần</th><th>Demo tại lớp</th><th>Triển khai chính thức</th></tr>
+<tr><td>Android</td><td>HakiJob Demo hoặc hai gói Admin, Client</td><td>Ứng dụng thống nhất ký bằng khóa phát hành</td></tr>
+<tr><td>Kết nối</td><td>127.0.0.1 qua cổng USB 3000</td><td>API HTTPS cố định khi build</td></tr>
+<tr><td>Dữ liệu</td><td>PGlite với bộ dữ liệu giả</td><td>PostgreSQL xác minh chứng thư</td></tr>
+<tr><td>Mật khẩu</td><td>Mã thử nghiệm tại máy chủ</td><td>Email gửi qua miền đã xác minh</td></tr>
+<tr><td>Giám sát</td><td>Sức khỏe và trạng thái sẵn sàng</td><td>Cảnh báo lỗi, sao lưu và diễn tập phục hồi</td></tr></table>
+<div class="note">Bản cục bộ không cần gửi dữ liệu lên máy chủ Render cũ. Thiết bị phải duy trì kết nối tới máy tính chạy API.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>13 / 20</span></footer></section>
+<section class="">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 06</span></header>
+<h1>Tái lập bản chạy thử</h1><p class="lead">Sử dụng Node.js 24 LTS và Android Platform Tools. Khi cài bản demo bằng USB, chỉ sử dụng tài khoản mẫu hiển thị trong cửa sổ máy chủ.</p>
+<table><tr><th>Bước</th><th>Hành động</th><th>Dấu hiệu xác nhận</th></tr>
+<tr><td>01</td><td>Kết nối thiết bị Android, kiểm tra adb devices.</td><td>Thiết bị được ủy quyền và ở trạng thái device.</td></tr>
+<tr><td>02</td><td>Chạy tools/Start-Demo.ps1.</td><td>Cổng 3000 được chuyển tiếp, máy chủ in tài khoản và địa chỉ.</td></tr>
+<tr><td>03</td><td>Kiểm tra /ready trên máy tính.</td><td>Môi trường demo, phiên bản 1.2.0 và database ok.</td></tr>
+<tr><td>04</td><td>Cài bản gộp hoặc hai APK riêng.</td><td>Biểu tượng mới xuất hiện. Mã gói không trùng bản cũ.</td></tr>
+<tr><td>05</td><td>Thử ba vai trò, đối chiếu tin và ca.</td><td>Dữ liệu cập nhật qua cùng một máy chủ sau khi tải lại.</td></tr>
+<tr><td>06</td><td>Thử đăng xuất và mở lại.</td><td>Không xem được dữ liệu của tài khoản cũ.</td></tr></table>
+<div class="note">Nếu đổi điện thoại hoặc rút cáp, cần thiết lập lại chuyển tiếp cổng. Nếu muốn dữ liệu ca gần ngày trình diễn, tạo cơ sở dữ liệu demo mới bằng script thay vì nạp bản SQL đã xuất trước đó.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>14 / 20</span></footer></section>
+<section class="">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 07</span></header>
+<h1>Kết quả kiểm thử</h1><p class="lead">Kiểm thử dịch vụ chạy trên Node.js 24 và PostgreSQL nhúng PGlite. Flutter kiểm tra hành vi từ góc nhìn người dùng và cấu hình kết nối. Bộ SQL đã được nạp lại trên cơ sở dữ liệu mới.</p>
+<table><tr><th>Phép kiểm tra</th><th>Kết quả</th><th>Bằng chứng</th></tr>
+<tr><td>Backend</td><td>62/62 đạt</td><td>node --test, gồm khởi tạo, nâng cấp, vai trò, công và lương</td></tr>
+<tr><td>Flutter</td><td>19/19 đạt</td><td>flutter test, gồm kiểm tra cấu hình địa chỉ máy chủ</td></tr>
+<tr><td>Phân tích tĩnh</td><td>Đạt</td><td>flutter analyze không còn cảnh báo</td></tr>
+<tr><td>Android</td><td>Đạt bước cài và mở</td><td>Bản chung 1.2.0 mở trên Android 15, mã phiên bản 3</td></tr>
+<tr><td>Tài khoản</td><td>3/3 vai trò</td><td>Đăng nhập API cục bộ và đọc dữ liệu đúng vai trò</td></tr>
+<tr><td>Chữ ký</td><td>3 APK và 1 AAB</td><td>Cùng chứng thư HakiJob Demo Release</td></tr>
+<tr><td>Dữ liệu</td><td>Đủ 5 chỉ tiêu</td><td>25 nhà tuyển dụng, 85 tin, 200 sinh viên có lịch, 320 ca và 520 bản ghi công</td></tr></table>
+<div class="note">Các bảng sau trình bày 30 tình huống được chọn từ kiểm thử tự động. Chưa nghiệm thu toàn bộ luồng GPS ngoài thực địa, gửi email thật hoặc phân phối qua Google Play.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>15 / 20</span></footer></section>
+<section class="compact">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 07</span></header>
+<h1>Tài khoản và phân quyền</h1><p class="lead">Bộ kiểm thử tạo người dùng giả trên cơ sở dữ liệu trống. Mật khẩu thử trong mã kiểm thử không phải thông tin đăng nhập của hệ thống chính thức.</p>
+<table><tr><th>Mã</th><th>Tình huống</th><th>Kết quả đã kiểm tra</th></tr>
+<tr><td>TC01</td><td>Đăng ký sinh viên</td><td>Tài khoản và hồ sơ được tạo cùng giao dịch.</td></tr>
+<tr><td>TC02</td><td>Đăng ký doanh nghiệp</td><td>Có hồ sơ chờ xác minh.</td></tr>
+<tr><td>TC03</td><td>Tạo tài khoản với vai trò quản trị</td><td>Máy chủ từ chối đăng ký công khai.</td></tr>
+<tr><td>TC04</td><td>Đăng ký trùng email</td><td>Trả 409 và không tạo hồ sơ phụ.</td></tr>
+<tr><td>TC05</td><td>Mật khẩu vượt 72 byte</td><td>Từ chối dữ liệu không hợp lệ.</td></tr>
+<tr><td>TC06</td><td>Đăng nhập sai mật khẩu</td><td>Trả 401.</td></tr>
+<tr><td>TC07</td><td>Sinh viên gọi API quản trị</td><td>Trả 403.</td></tr>
+<tr><td>TC08</td><td>Khóa nhà tuyển dụng</td><td>Phiên đã cấp cho doanh nghiệp mất hiệu lực.</td></tr>
+<tr><td>TC09</td><td>Đặt lại mật khẩu bằng mã hợp lệ</td><td>Mã không thể dùng lại. Phiên cũ hết hiệu lực.</td></tr>
+<tr><td>TC10</td><td>Yêu cầu xóa thiếu xác nhận</td><td>Không xóa. Khi đủ thông tin, xóa hồ sơ và kết thúc phiên.</td></tr></table>
+<div class="note">Nguồn kiểm thử chính · backend/test/auth-jobs.integration.test.js</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>16 / 20</span></footer></section>
+<section class="compact">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 07</span></header>
+<h1>Kiểm duyệt và tuyển dụng</h1><p class="lead">Bộ kiểm thử so sánh danh sách công khai với kết quả cá nhân hóa khi sinh viên chặn doanh nghiệp. Mỗi thay đổi quyền được kiểm tra tại API.</p>
+<table><tr><th>Mã</th><th>Tình huống</th><th>Kết quả đã kiểm tra</th></tr>
+<tr><td>TC11</td><td>Doanh nghiệp chưa xác minh đăng tin</td><td>Máy chủ trả 403.</td></tr>
+<tr><td>TC12</td><td>Chưa đồng ý điều khoản</td><td>Máy chủ từ chối tin.</td></tr>
+<tr><td>TC13</td><td>Tin mới của doanh nghiệp hợp lệ</td><td>Chờ duyệt, chưa hiển thị công khai.</td></tr>
+<tr><td>TC14</td><td>Từ chối tin thiếu lý do</td><td>Yêu cầu lý do.</td></tr>
+<tr><td>TC15</td><td>Duyệt tin</td><td>Sinh viên xem được chi tiết và lọc theo mức lương.</td></tr>
+<tr><td>TC16</td><td>Gắn cờ rồi bỏ cờ</td><td>Lưu lý do và xóa cờ theo yêu cầu quản trị.</td></tr>
+<tr><td>TC17</td><td>Chặn nhà tuyển dụng</td><td>Tin và chi tiết bị ẩn với sinh viên đã chặn.</td></tr>
+<tr><td>TC18</td><td>Bỏ chặn</td><td>Tin đủ điều kiện xuất hiện lại.</td></tr>
+<tr><td>TC19</td><td>Gửi trùng đơn ứng tuyển</td><td>Trả 409.</td></tr>
+<tr><td>TC20</td><td>Báo cáo quá ngắn</td><td>Yêu cầu ít nhất 10 ký tự.</td></tr></table>
+<div class="note">Nguồn kiểm thử · auth-jobs.integration.test.js và full-workflow.integration.test.js</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>17 / 20</span></footer></section>
+<section class="compact">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 07</span></header>
+<h1>Ca làm và tiền công</h1><p class="lead">Đồng hồ máy chủ được giả lập trong kiểm thử. Trường hợp 4 giờ dùng hai mốc giờ thực của kịch bản, không sửa trực tiếp số giờ trong bảng chấm công.</p>
+<table><tr><th>Mã</th><th>Tình huống</th><th>Kết quả đã kiểm tra</th></tr>
+<tr><td>TC21</td><td>Tạo ca có giờ kết thúc trước giờ vào</td><td>Từ chối tạo ca.</td></tr>
+<tr><td>TC22</td><td>Tạm dừng nhận ca</td><td>Ca biến mất khỏi danh sách nhận mới.</td></tr>
+<tr><td>TC23</td><td>Nhận ca chưa được duyệt hồ sơ</td><td>Máy chủ từ chối.</td></tr>
+<tr><td>TC24</td><td>Nhận ca trùng lịch</td><td>Trả 409.</td></tr>
+<tr><td>TC25</td><td>Nhận chỗ cuối khi ca đã đủ người</td><td>Trả 409.</td></tr>
+<tr><td>TC26</td><td>Vào ca của ngày mai</td><td>Từ chối ghi nhận.</td></tr>
+<tr><td>TC27</td><td>Vào ca ngoài bán kính</td><td>Ghi nhận và chuyển sang duyệt tay.</td></tr>
+<tr><td>TC28</td><td>Duyệt khi chưa có giờ ra</td><td>Trả 409 và không cộng lương.</td></tr>
+<tr><td>TC29</td><td>Ra ca muộn qua tháng mới</td><td>Giới hạn giờ trong lịch ca và yêu cầu kiểm tra.</td></tr>
+<tr><td>TC30</td><td>Ca đủ 4 giờ với đơn giá 40.000 đồng</td><td>Duyệt công, tính 160.000 đồng và đọc lại kết quả từ tài khoản sinh viên.</td></tr></table>
+<div class="note">Nguồn kiểm thử · full-workflow.integration.test.js và attendance.test.js</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>18 / 20</span></footer></section>
+<section class="">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 08</span></header>
+<h1>Phân công và bàn giao</h1><p class="lead">Bảng dưới lấy theo phân công đã có trong README. Nhóm cần đối chiếu công việc thực tế và xác nhận trước khi nộp.</p><h3>Hồ sơ đi kèm</h3><p>Mã nguồn, hướng dẫn tạo database, API, bộ cài Android và kịch bản video đi cùng bản báo cáo. Kho dự án của nhóm là github.com/doubleD1302/nhomBaKhi. Bản cập nhật 1.2.0 hiện được bàn giao cục bộ.</p>
+<table><tr><th>Thành viên</th><th>Phạm vi</th><th>Minh chứng cần đối chiếu</th></tr>
+<tr><td>Nguyễn Đức Đạt</td><td>API và kết nối dữ liệu</td><td>Dịch vụ Express, giao dịch, kiểm thử, triển khai</td></tr>
+<tr><td>Nguyễn Đỗ Hoàng Anh</td><td>Android Java và XML</td><td>Duyệt hồ sơ, tin, ca, báo cáo, lương</td></tr>
+<tr><td>Hà Gia Bảo</td><td>Flutter và Dart</td><td>Đăng nhập, tìm việc, ứng tuyển, lịch ca và giao diện sinh viên</td></tr>
+<tr><td>Võ Trần Kim Tuyến</td><td>Dữ liệu và kiểm thử</td><td>Schema, bộ mẫu, kiểm thử ca và tiền công</td></tr></table>
+<div class="note">Dùng bảng phân công có xác nhận của các thành viên. Việc đếm tên tác giả trong Git chưa xác định được mức đóng góp của từng người.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>19 / 20</span></footer></section>
+<section class="">
+<header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 09</span></header>
+<h1>Tự đánh giá</h1><p class="lead">Bản 1.2.0 xử lý ba rủi ro đã phát hiện ở lần rà soát trước. Việc phát hành công khai vẫn cần hạ tầng, khóa ký và kiểm tra bằng môi trường chính thức.</p><h3>Điểm cần ưu tiên tiếp theo</h3><p>Thử thao tác GPS có và không có mạng trên nhiều thiết bị, xác nhận với nhà tuyển dụng cách xử lý ca thiếu giờ và thử quy trình khôi phục dữ liệu.</p>
+<table><tr><th>Vấn đề</th><th>Thay đổi</th><th>Phần cần xác nhận</th></tr>
+<tr><td>Công và lương</td><td>Chặn vào sai ngày, duyệt ca thiếu giờ ra và tính ngoài lịch.</td><td>Đối chiếu kỳ mẫu, trường hợp quên ra ca và quy tắc làm thêm giờ.</td></tr>
+<tr><td>Dữ liệu thử</td><td>Tách mã gói, URL và cơ sở dữ liệu theo môi trường.</td><td>Chứng minh bản thật dùng dữ liệu đã phân loại và có bản sao khôi phục được.</td></tr>
+<tr><td>Quyền tài khoản</td><td>Đặt lại mật khẩu, xóa tài khoản, chặn và báo cáo.</td><td>Miền email, địa chỉ hỗ trợ, thời hạn lưu và khai báo dữ liệu.</td></tr>
+<tr><td>Phân phối</td><td>Build APK và AAB bằng khóa demo riêng.</td><td>Khóa thật, thử nâng cấp, Google Play và đánh giá trên nhiều điện thoại.</td></tr></table>
+<div class="note">Có thể trình diễn nội bộ bằng dữ liệu mẫu. Chưa nên nhận hồ sơ thật hoặc sử dụng bảng lương để chi trả khi chưa hoàn tất đối soát thực tế.</div>
+<footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>20 / 20</span></footer></section>
+</body></html>

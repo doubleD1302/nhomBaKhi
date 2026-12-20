@@ -24,6 +24,17 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when {
                     isFinishing -> result.success("closed")
+                    call.method == "policy" -> {
+                        val url = android.net.Uri.parse(call.argument<String>("url").orEmpty())
+                        if (url.scheme !in setOf("https", "http") || url.path !in setOf("/privacy", "/terms", "/delete-account")) {
+                            result.error("invalid", "Invalid URL", null)
+                        } else try {
+                            startActivity(Intent(Intent.ACTION_VIEW, url))
+                            result.success(null)
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            result.error("no_browser", "Browser unavailable", null)
+                        }
+                    }
                     call.method != "open" -> result.notImplemented()
                     pending != null -> result.error("busy", "Workspace already open", null)
                     else -> {

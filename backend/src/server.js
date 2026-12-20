@@ -4,12 +4,18 @@ const { port } = validateEnvironment(process.env);
 const app = require('./app');
 const { pool } = require('./db');
 
-const server = app.listen(port, () => {
-  console.log(`API listening on port ${port}`);
+let server;
+require('./environment').checkDatabase().then(() => {
+  server = app.listen(port, () => console.log(`API listening on port ${port}`));
+}).catch(async error => {
+  console.error('Database unavailable or incompatible.', error.code || error.message);
+  await pool.end();
+  process.exitCode = 1;
 });
 
 async function shutdown(signal) {
   console.log(`Received ${signal}; shutting down.`);
+  if (!server) return;
   server.close(async (error) => {
     try {
       await pool.end();

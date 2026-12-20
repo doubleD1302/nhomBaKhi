@@ -615,6 +615,10 @@ async function runCli() {
   require('dotenv').config();
   const { pool } = require('../src/db');
   try {
+    if (process.env.APP_ENV !== 'demo' || process.env.NODE_ENV === 'production') {
+      throw Error('Use an isolated demo database and APP_ENV=demo.');
+    }
+    await require('../src/environment').checkDatabase(pool);
     const result = await seedDatabase((sql, params) => pool.query(sql, params));
     if (result.alreadySeeded) {
       console.log('Database already contains seed accounts; skipped.');

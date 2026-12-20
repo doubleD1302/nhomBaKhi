@@ -3,16 +3,18 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 async function main() {
   const base = process.argv[2];
-  if (!base || !/^https:\/\//.test(base)) throw new Error('Usage: npm run check:deploy -- https://your-api-host');
+  if (!base || !/^https:\/\/[a-zA-Z0-9.-]+(:[0-9]+)?\/?$/.test(base)) throw new Error('Usage: npm run check:deploy -- https://your-api-host');
   const results = [];
-  for (const endpoint of ['/health', '/ready', '/api/jobs/categories', '/api/jobs']) {
+  for (const endpoint of ['/health', '/ready', '/api/jobs/categories', '/api/jobs', '/api/admin/dashboard']) {
     try {
-      const response = await fetch(new URL(endpoint, base), { signal: AbortSignal.timeout(20000) });
+      const response = await fetch(new URL(endpoint, base), { redirect: 'error', signal: AbortSignal.timeout(95000) });
       let data; try { data = await response.json(); } catch { data = null; }
       const shape = endpoint === '/health' ? data?.status === 'ok'
         : endpoint === '/ready' ? data?.status === 'ready' && data?.database === 'ok'
-          : Array.isArray(data);
-      results.push({ endpoint, status: response.status, passed: response.ok && shape });
+          && data?.environment === 'production' && data?.version === '1.2.0'
+          && typeof data?.passwordRecovery === 'boolean'
+          : endpoint === '/api/admin/dashboard' ? response.status === 401 : Array.isArray(data);
+      results.push({ endpoint, status: response.status, passed: (response.ok || endpoint === '/api/admin/dashboard') && shape });
     } catch { results.push({ endpoint, status: null, passed: false }); }
   }
   const report = { checkedAt: new Date().toISOString(), baseUrl: base, results };

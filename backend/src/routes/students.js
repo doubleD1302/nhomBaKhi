@@ -89,6 +89,7 @@ router.post('/applications', asyncHandler(async (req, res) => {
      JOIN ho_so_sinh_vien p ON p.nguoi_dung_id = $2
      WHERE j.id = $1 AND j.trang_thai_duyet = 'DA_DUYET'
        AND e.trang_thai_duyet = 'DA_DUYET' AND e.da_xac_minh = TRUE
+       AND NOT EXISTS (SELECT 1 FROM chan_ntd WHERE ntd_id=e.id AND sinh_vien_id=p.id)
      RETURNING id, tin_id AS "jobId", trang_thai AS status, ung_tuyen_luc AS "appliedAt"`,
     [req.body.jobId, req.nguoiDung.id],
   );
@@ -125,7 +126,7 @@ router.post('/reports', asyncHandler(async (req, res) => {
 
 router.get('/my-shifts', asyncHandler(async (req, res) => {
   const result = await truyVan(
-    `SELECT n.id, j.tieu_de AS title, s.ngay AS "workDate",
+    `SELECT n.id, j.tieu_de AS title, s.ngay::text AS "workDate",
        s.gio_bat_dau AS "startTime", s.gio_ket_thuc AS "endTime",
        j.dia_diem AS location, j.vi_do AS latitude, j.kinh_do AS longitude,
        j.luong_theo_gio AS "hourlyWage",
@@ -151,6 +152,29 @@ router.get('/payroll', asyncHandler(async (req, res) => {
     [req.nguoiDung.id],
   );
   res.json(result.rows);
+}));
+
+router.get('/blocked', asyncHandler(async (req,res) => {
+  const result = await truyVan(
+    `SELECT e.id, e.ten_cong_ty AS company FROM chan_ntd b JOIN nha_tuyen_dung e ON e.id=b.ntd_id
+     JOIN ho_so_sinh_vien p ON p.id=b.sinh_vien_id WHERE p.nguoi_dung_id=$1 ORDER BY e.ten_cong_ty`,
+    [req.nguoiDung.id]);
+  res.json(result.rows);
+}));
+
+router.post('/blocked', asyncHandler(async (req,res) => {
+  const result = await truyVan(
+    `INSERT INTO chan_ntd (sinh_vien_id,ntd_id)
+     SELECT p.id,j.ntd_id FROM ho_so_sinh_vien p CROSS JOIN tin_tuyen_dung j
+     WHERE p.nguoi_dung_id=$1 AND j.id=$2 ON CONFLICT DO NOTHING RETURNING ntd_id`,
+    [req.nguoiDung.id, req.body.jobId]);
+  res.json({ blocked: true, changed: result.rows.length > 0 });
+}));
+
+router.delete('/blocked/:id', asyncHandler(async (req,res) => {
+  await truyVan(`DELETE FROM chan_ntd b USING ho_so_sinh_vien p
+    WHERE b.sinh_vien_id=p.id AND p.nguoi_dung_id=$1 AND b.ntd_id=$2`,[req.nguoiDung.id,req.params.id]);
+  res.status(204).end();
 }));
 
 module.exports = router;

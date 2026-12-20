@@ -6,11 +6,13 @@ const path = require('node:path');
 const { createServer } = require('node:http');
 const { PGlite } = require('@electric-sql/pglite');
 const bcrypt = require('bcryptjs');
+const attendance = require('../src/attendance');
 const { pool } = require('../src/db');
 const app = require('../src/app');
 const { seedDatabase } = require('../scripts/seed-api-v1');
 
 const db = new PGlite();
+const cloud = process.env.HAKI_TEST_CLOUD === '1';
 let server;
 let baseUrl;
 let adminToken;
@@ -67,13 +69,21 @@ test.before(async () => {
     path.join(__dirname, '../database/api-v1/schema.sql'),
     'utf8',
   );
-  await db.exec(schemaSql);
+  if (cloud) {
+    await db.exec('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE ROLE hakijob_api');
+    await db.exec('BEGIN; ' + await require('../scripts/cloud-schema').schemaSql() + '; COMMIT;');
+    await db.exec('SET search_path TO hakijob_live');
+  } else {
+    await db.exec(schemaSql);
+  }
+  await db.exec("SET TIME ZONE 'Asia/Ho_Chi_Minh'");
   const hash = await bcrypt.hash('WorkflowPassword!123', 10);
   await query(
     "INSERT INTO nguoi_dung(email, mat_khau_hash, ho_ten, vai_tro) VALUES ($1, $2, $3, 'QUAN_TRI')",
     ['admin-wf@example.test', hash, 'Quản trị Workflow'],
   );
 
+  if (cloud) await db.exec('SET ROLE hakijob_api');
   server = createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -122,7 +132,7 @@ test.before(async () => {
   categoryId = catRes.data.id;
 
   const jobRes = await request('POST', '/api/jobs', {
-    categoryId,
+    acceptTerms: true, categoryId,
     title: 'Nhân viên pha chế Quận 1',
     description: 'Pha chế đồ uống và phục vụ tại quầy',
     location: 'Quận 1, TP.HCM',
@@ -269,6 +279,17 @@ test('WF04 student applies, duplicates return 409, and unapproved student cannot
   secondApplicationId = apply2.data.id;
 });
 
+test('Admin can stop new claims without hiding shifts from management',async()=>{
+  const url='/api/admin/shifts';
+  assert.equal((await request('GET',url,undefined,studentToken)).status,403);
+  assert.equal((await request('GET',url,undefined,adminToken)).data.shifts.length,4);
+  const change=closed=>request('PATCH',url+'/'+shiftMorningId,{closed},adminToken);
+  assert.equal((await change(true)).status,200);
+  const all=await request('GET','/api/shifts',undefined,studentToken);
+  assert.equal(all.data.some(s=>s.id===shiftMorningId),false);
+  assert.equal((await request('POST','/api/shifts/'+shiftMorningId+'/claim',{},studentToken)).status,404);
+  assert.equal((await change(false)).status,200);
+});
 test('WF05 employer approves applications and student shift claim enforces conflict and capacity', async () => {
   const listApps = await request('GET', '/api/employer/applications', undefined, employerToken);
   assert.equal(listApps.status, 200);
@@ -296,6 +317,16 @@ test('WF05 employer approves applications and student shift claim enforces confl
 });
 
 test('WF06 GPS check-in checks 200m Haversine radius, prevents duplicates, and check-out computes hours', async () => {
+  const day = (await query('SELECT ngay::text AS day FROM ca_lam_viec WHERE id=$1',[shiftMorningId])).rows[0].day;
+  const pos = { latitude: 10.7769, longitude: 106.7009 };
+  const at = (time) => { attendance.now = () => new Date(day + 'T' + time + ':00+07:00'); };
+  const enter = () => request('POST', `/api/shifts/${claimMorningId}/check-in`, pos, studentToken);
+  assert.equal((await enter()).status, 409, 'Cannot enter tomorrow');
+  at('07:44');
+  assert.equal((await enter()).status, 409);
+  at('12:00');
+  assert.equal((await enter()).status, 409);
+  at('08:00');
   const nearbyCheckIn = await request('POST', `/api/shifts/${claimMorningId}/check-in`, {
     latitude: 10.7782,
     longitude: 106.7009,
@@ -310,6 +341,9 @@ test('WF06 GPS check-in checks 200m Haversine radius, prevents duplicates, and c
   }, studentToken);
   assert.equal(dupCheckIn.status, 409);
 
+  const earlyApproval = await request('PATCH', '/api/admin/time-records/' + nearbyCheckIn.data.id + '/review', {decision:'APPROVE'}, adminToken);
+  assert.equal(earlyApproval.status, 409);
+  at('13:00');
   const farCheckIn = await request('POST', `/api/shifts/${claimSecondId}/check-in`, {
     latitude: 10.7793,
     longitude: 106.7009,
@@ -318,12 +352,15 @@ test('WF06 GPS check-in checks 200m Haversine radius, prevents duplicates, and c
   assert.ok(farCheckIn.data.distanceMeters > 200);
   assert.equal(farCheckIn.data.status, 'CAN_DUYET_THU_CONG');
 
+  at('12:00');
   const checkOut = await request('POST', `/api/shifts/${claimMorningId}/check-out`, {
     latitude: 10.7769,
     longitude: 106.7009,
   }, studentToken);
   assert.equal(checkOut.status, 200, JSON.stringify(checkOut.data));
-  assert.ok(Number(checkOut.data.totalHours) >= 0);
+  assert.equal(checkOut.data.status, 'CHO_DUYET');
+  assert.equal(Number(checkOut.data.totalHours), 4);
+  attendance.now = () => new Date();
 
   const dupCheckOut = await request('POST', `/api/shifts/${claimMorningId}/check-out`, {
     latitude: 10.7769,
@@ -348,10 +385,7 @@ test('WF07 admin approves time records, calculates and approves payroll, and stu
   const record1 = timeRecords.data.timeRecords.find((r) => r.shiftClaimId === claimMorningId);
   assert.ok(record1);
 
-  await query(
-    'UPDATE cham_cong SET so_gio = 4.00 WHERE id = $1',
-    [record1.id],
-  );
+  assert.equal(Number(record1.hours), 4);
 
   const approveRecord = await request('PATCH', `/api/admin/time-records/${record1.id}/review`, {
     decision: 'APPROVE',
@@ -359,7 +393,7 @@ test('WF07 admin approves time records, calculates and approves payroll, and stu
   assert.equal(approveRecord.status, 200);
   assert.equal(approveRecord.data.status, 'DA_DUYET');
 
-  const period = (await query("SELECT TO_CHAR(CURRENT_TIMESTAMP, 'YYYY-MM') AS period")).rows[0].period;
+  const period = record1.workDate.slice(0,7);
 
   const calc = await request('POST', '/api/admin/payroll/calculate', { period }, adminToken);
   assert.equal(calc.status, 201, JSON.stringify(calc.data));
@@ -407,8 +441,8 @@ test('WF08 student reports scam, admin reviews report, and dashboard/analytics r
 
   const analytics = await request('GET', '/api/admin/analytics', undefined, adminToken);
   assert.equal(analytics.status, 200);
-  assert.equal(analytics.data.categories.length, 1);
-  assert.equal(analytics.data.categories[0].jobCount, 1);
+  assert.equal(analytics.data.categories.length, cloud ? 7 : 1);
+  assert.equal(analytics.data.categories.filter(c => Number(c.jobCount) === 1).length, 1);
 });
 
 test('WF09 seedDatabase satisfies R18 minimum data volumes cleanly and idempotently', async () => {
@@ -485,7 +519,7 @@ test('WF12 admin payroll validates YYYY-MM format and returns 404 for unknown pa
 
 test('WF13 rejected job application cannot claim shifts and removed job is hidden from public', async () => {
   const extraJobRes = await request('POST', '/api/jobs', {
-    categoryId,
+    acceptTerms: true, categoryId,
     title: 'Tin kiểm thử từ chối ứng viên',
     description: 'Kiểm thử từ chối hồ sơ và gỡ tin tuyển dụng',
     location: 'Quận 3, TP.HCM',

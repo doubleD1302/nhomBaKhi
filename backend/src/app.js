@@ -9,7 +9,7 @@ const employerRoutes = require('./routes/employers');
 const shiftRoutes = require('./routes/shifts');
 const adminRoutes = require('./routes/admin');
 const { notFound, errorHandler } = require('./middleware/errors');
-const { truyVan } = require('./db');
+const { recoveryEnabled } = require('./config');
 
 const app = express();
 app.set('json spaces', 2);
@@ -18,7 +18,9 @@ const allowedOrigins = process.env.CORS_ORIGIN === '*'
   ? true
   : (process.env.CORS_ORIGIN || '').split(',').map((origin) => origin.trim()).filter(Boolean);
 
-app.use(helmet());
+app.use(helmet({ contentSecurityPolicy: {
+  directives: { 'upgrade-insecure-requests': process.env.NODE_ENV === 'production' ? [] : null },
+} }));
 app.use(cors({ origin: allowedOrigins === true ? true : (allowedOrigins.length ? allowedOrigins : false) }));
 app.use(express.json({ limit: '1mb' }));
 app.get('/', (req, res) => res.status(200).json({
@@ -38,12 +40,15 @@ app.get('/', (req, res) => res.status(200).json({
 app.get('/health', (req, res) => res.status(200).json({ status: 'ok' }));
 app.get('/ready', async (req, res) => {
   try {
-    await truyVan('SELECT 1 FROM nguoi_dung LIMIT 1');
-    res.json({ status: 'ready', database: 'ok' });
+    const { environment, checkDatabase } = require('./environment');
+    await checkDatabase();
+    res.json({ status: 'ready', database: 'ok', environment: environment(), version: '1.2.0',
+      passwordRecovery: recoveryEnabled() });
   } catch {
     res.status(503).json({ status: 'not_ready', database: 'unavailable' });
   }
 });
+app.use(require('./routes/policy'));
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 30 }), authRoutes);
 app.use('/api/jobs', jobRoutes);
 app.use('/api/students', studentRoutes);

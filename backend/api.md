@@ -10,6 +10,19 @@ Lỗi được trả về theo dạng `{ "loi": "..." }`. Các mã trạng thái
 403 (không đủ quyền), 404 (không tìm thấy dữ liệu), 409 (trùng lặp hoặc
 xung đột thao tác) và 500 (lỗi máy chủ/cơ sở dữ liệu).
 
+## Thay đổi ở 1.2.0
+
+| Phương thức | Đường dẫn | Chức năng |
+|---|---|---|
+| GET | `/privacy`, `/terms`, `/delete-account` | Trang công khai về dữ liệu, điều khoản và xóa tài khoản |
+| POST | `/delete-account` | Gửi biểu mẫu HTML với email, password và confirm=yes. Chỉ dành cho sinh viên và nhà tuyển dụng |
+| POST | `/api/auth/forgot-password` | Trả 503 khi tắt khôi phục. Nhận email. Trả 202 cho yêu cầu có định dạng hợp lệ. Gửi mã dùng một lần có hiệu lực 10 phút |
+| POST | `/api/auth/reset-password` | Trả 503 khi tắt khôi phục. Nhận email, code (chuỗi 8 chữ số), password mới. Mã giới hạn 5 lần thử. Thành công làm hết hiệu lực các phiên cũ |
+| GET / POST | `/api/students/blocked` | Xem các doanh nghiệp đã chặn hoặc gửi jobId để chặn người đăng. Gửi JWT khi lấy danh sách và chi tiết tin để áp dụng chặn |
+| DELETE | `/api/students/blocked/:id` | Bỏ chặn theo mã nhà tuyển dụng |
+| PATCH | `/api/admin/jobs/:id/flag` | Gửi reason để gắn cờ, null để bỏ cờ. Muốn gỡ khỏi danh sách công khai phải dùng REMOVE riêng |
+| GET / PATCH | `/api/admin/shifts`, `/api/admin/shifts/:id` | Xem tổng số người đã nhận. Gửi closed dạng boolean để dừng hoặc mở lại việc nhận ca |
+
 ## API công khai và xác thực
 
 Hợp đồng này mô tả code `/api` hiện tại. Hợp đồng đề xuất `/api/v1` dùng snake_case trong bộ thiết kế là phương án khác, chưa được triển khai/migration. Schema ứng viên tương thích code: `database/api-v1/schema.sql`; xem README cùng thư mục trước khi khởi tạo CSDL.
@@ -17,7 +30,7 @@ Hợp đồng này mô tả code `/api` hiện tại. Hợp đồng đề xuất
 | Phương thức | Đường dẫn | Chức năng |
 |---|---|---|
 | GET | `/health` | Kiểm tra trạng thái hoạt động công khai của máy chủ |
-| GET | `/ready` | 200 khi truy vấn được bảng `nguoi_dung`; 503 khi CSDL/schema chưa sẵn sàng |
+| GET | `/ready` | Kiểm tra bảng và môi trường. Trả environment, version, database, passwordRecovery khi sẵn sàng hoặc 503 |
 | POST | `/api/auth/register` | Đăng ký sinh viên hoặc nhà tuyển dụng với các trường `email,password,fullName,phone,role` |
 | POST | `/api/auth/login` | Đăng nhập bằng `email,password`; trả về JWT và thông tin người dùng |
 | GET | `/api/auth/me` | Lấy thông tin tài khoản hiện đang đăng nhập |
@@ -51,7 +64,7 @@ Tất cả đường dẫn nhà tuyển dụng yêu cầu token có vai trò `NH
 | GET / PATCH | `/api/employer/profile` | Xem/cập nhật thông tin công ty, địa chỉ, URL giấy phép và người liên hệ |
 | GET | `/api/employer/applications` | Xem hồ sơ ứng tuyển vào các tin của nhà tuyển dụng hiện tại |
 | PATCH | `/api/employer/applications/:id` | Chấp nhận/từ chối hồ sơ với `decision: DA_DUYET` hoặc `TU_CHOI` |
-| POST | `/api/jobs` | Tạo tin tuyển dụng ở trạng thái chờ duyệt |
+| POST | `/api/jobs` | Tạo tin chờ duyệt, yêu cầu acceptTerms=true |
 | GET | `/api/jobs/employer/mine` | Xem các tin của nhà tuyển dụng hiện tại và trạng thái duyệt |
 | POST | `/api/jobs/:jobId/shifts` | Tạo ca làm với `workDate,startTime,endTime,neededWorkers` |
 | GET | `/api/shifts` | Xem ca làm của nhà tuyển dụng hiện tại |
@@ -68,7 +81,7 @@ hoặc tạo ca làm.
 | POST | `/api/shifts/:id/check-in` | Check-in với `{ "latitude": 10, "longitude": 106 }` |
 | POST | `/api/shifts/:id/check-out` | Check-out với `{ "latitude": 10, "longitude": 106 }` |
 
-Máy chủ tự tính khoảng cách check-in. Vị trí nằm ngoài
+Khi vào hoặc ra ca, :id là mã nhận ca (nhan_ca.id). Máy chủ dùng giờ Việt Nam và đo khoảng cách ở cả hai đầu. Cho phép vào từ 15 phút trước giờ bắt đầu đến trước giờ kết thúc, tối thiểu 1 phút thực làm trong ca. Ra muộn trên 30 phút phải duyệt tay. Giờ công chỉ tính phần nằm trong lịch ca. Kỳ lương dựa trên ngày của ca. Vị trí nằm ngoài
 `CHECK_IN_RADIUS_METERS` (mặc định 200 m) sẽ được ghi nhận để quản trị viên
 duyệt thủ công. Việc nhận ca được thực hiện trong transaction và sẽ từ chối
 nếu ca đã đủ người hoặc trùng lịch.

@@ -91,10 +91,19 @@ public class JobsActivity extends ReviewActivity {
                     if (!reason.isEmpty()) sub.append("\nLý do từ chối/gỡ: ").append(reason);
 
                     List<ReviewAdapter.ActionSpec> actions = new ArrayList<>();
+                    String flag = str(obj, "flagReason");
+                    if (!flag.isEmpty()) {
+                        sub.append("\nĐã gắn cờ · ").append(flag);
+                        actions.add(new ReviewAdapter.ActionSpec("Bỏ cờ", false, () -> submitReview(id, "UNFLAG", "")));
+                    } else {
+                        actions.add(new ReviewAdapter.ActionSpec("Gắn cờ", false, () ->
+                                showReasonDialog("Gắn cờ để kiểm tra", "Lý do cần kiểm tra", "Gắn cờ",
+                                        why -> submitReview(id, "FLAG", why))));
+                    }
                     if (!"DA_DUYET".equals(currentStatus)) {
                         actions.add(new ReviewAdapter.ActionSpec("Duyệt", false, () ->
                                 showConfirmDialog("Duyệt tin tuyển dụng",
-                                        "Công khai tin \"" + title + "\"?",
+                                        "Đã kiểm tra lương, phí tuyển dụng và yêu cầu giấy tờ? Công khai tin \"" + title + "\"?",
                                         "Duyệt", () -> submitReview(id, "APPROVE", ""))));
                     }
                     if ("CHO_DUYET".equals(currentStatus)) {
@@ -128,7 +137,10 @@ public class JobsActivity extends ReviewActivity {
         if (!reason.isEmpty()) {
             body.addProperty("reason", reason);
         }
-        session.api.reviewJob(id, body).enqueue(new Callback<>() {
+        if ("UNFLAG".equals(decision)) body.addProperty("reason", (String) null);
+        Call<JsonObject> action = decision.endsWith("FLAG") ? session.api.flagJob(id, body)
+                : session.api.reviewJob(id, body);
+        action.enqueue(new Callback<>() {
             @Override
             public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
                 if (response.code() == 401) return;

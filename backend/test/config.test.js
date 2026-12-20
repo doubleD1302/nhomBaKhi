@@ -20,3 +20,31 @@ test('runtime rejects invalid ports', () => {
     assert.throws(() => validateEnvironment({ ...valid, PORT: port }), /PORT/);
   }
 });
+
+test('Production connections require database certificate verification even with conflicting URL options',async()=>{
+  const {connectionOptions,pool}=require('../src/db');
+  const options=connectionOptions({NODE_ENV:'production',DATABASE_URL:valid.DATABASE_URL+'?sslmode=require'});
+  assert.equal(options.ssl.rejectUnauthorized,true);
+  assert.doesNotMatch(options.connectionString,/sslmode/);
+  await pool.end();
+});
+
+test('Email is optional only in classroom auto mode or if explicitly disabled', () => {
+  const env = { ...valid, APP_ENV: 'production', NODE_ENV: 'production' };
+  assert.throws(() => validateEnvironment(env), /RESEND_API_KEY/);
+  assert.throws(() => validateEnvironment({ ...env, PASSWORD_RECOVERY: 'typo' }), /PASSWORD_RECOVERY/);
+  const classroom = { ...env, PASSWORD_RECOVERY: 'disabled' };
+  assert.equal(validateEnvironment(classroom).port, 3000);
+  assert.throws(() => validateEnvironment({ ...classroom, CORS_ORIGIN: 'https://a.test, *' }), /CORS_ORIGIN/);
+  const mail = { ...env, PASSWORD_RECOVERY: 'email', RESEND_API_KEY: 'test', MAIL_FROM: 'no-reply@example.test',
+    SUPPORT_EMAIL: 'support@example.test' };
+  assert.equal(validateEnvironment(mail).port, 3000);
+  const { recoveryEnabled } = require('../src/config');
+  const automatic = { ...env, PASSWORD_RECOVERY: 'auto' };
+  assert.equal(validateEnvironment(automatic).port, 3000);
+  assert.equal(recoveryEnabled(automatic), false);
+  assert.throws(() => validateEnvironment({ ...automatic, MAIL_FROM: 'test@example.test' }), /RESEND_API_KEY/);
+  assert.equal(recoveryEnabled({ ...mail, PASSWORD_RECOVERY: 'auto' }), true);
+  assert.equal(recoveryEnabled(mail), true);
+  assert.equal(recoveryEnabled({ ...mail, PASSWORD_RECOVERY: 'disabled' }), false);
+});

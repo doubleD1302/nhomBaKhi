@@ -34,6 +34,7 @@ async function login(email) {
 }
 test.before(async () => {
   await db.exec(await fs.readFile(path.join(__dirname, '../database/api-v1/schema.sql'), 'utf8'));
+  await require('../src/environment').bindDatabase({query});
   const hash = await bcrypt.hash('TestPassword!123', 12);
   await query("INSERT INTO nguoi_dung(email,mat_khau_hash,ho_ten,vai_tro) VALUES ($1,$2,$3,'QUAN_TRI')",
     ['admin@example.test', hash, 'Quản trị kiểm thử']);
@@ -47,7 +48,7 @@ test.after(async () => {
 });
 
 test('T002 readiness verifies the application users table', async () => {
-  assert.deepEqual(await request('GET', '/ready'), { status: 200, data: { status: 'ready', database: 'ok' } });
+  assert.deepEqual(await request('GET', '/ready'), { status: 200, data: { status: 'ready', database: 'ok', environment: 'demo', version: '1.2.0', passwordRecovery: true } });
 });
 test('T002 registration creates student and employer profiles atomically', async () => {
   for (const [email, role] of [['student@example.test','SINH_VIEN'], ['employer@example.test','NHA_TUYEN_DUNG'], ['other@example.test','NHA_TUYEN_DUNG']]) {
@@ -102,6 +103,13 @@ test('T010 admin creates categories from real SQL data', async () => {
   const listed = await request('GET', '/api/jobs/categories');
   assert.deepEqual(listed.data, [{ id:categoryId, name:'Phục vụ' }]);
 });
+test('An empty registration cannot receive a verified employer badge', async () => {
+  const list = await request('GET', '/api/admin/employers', undefined, admin);
+  const id = list.data.employers[0].id;
+  const review = await request('PATCH', `/api/admin/employers/${id}/review`, { decision: 'APPROVE' }, admin);
+  assert.equal(review.status, 400);
+  assert.equal((await query('SELECT da_xac_minh FROM nha_tuyen_dung WHERE id=$1', [id])).rows[0].da_xac_minh, false);
+});
 test('T010 employer completes profile and unverified employer cannot post jobs', async () => {
   const profile = { companyName:'Doanh nghiệp thử nghiệm',taxCode:'TEST0001',address:'TP HCM',licenseUrl:'https://example.test/license.png',contactName:'Người liên hệ' };
   assert.equal((await request('PATCH', '/api/employer/profile', profile, employer)).status, 200);
@@ -111,7 +119,7 @@ test('T010 employer completes profile and unverified employer cannot post jobs',
   employerId = listed.data.employers.find(x => x.taxCode === 'TEST0001').id;
 });
 function jobPayload() {
-  return { categoryId,title:'Việc phục vụ',description:'Công việc phục vụ bán thời gian',location:'TP HCM',latitude:10.77,longitude:106.69,hourlyWage:30000,headcount:2 };
+  return { acceptTerms:true,categoryId,title:'Việc phục vụ',description:'Công việc phục vụ bán thời gian',location:'TP HCM',latitude:10.77,longitude:106.69,hourlyWage:30000,headcount:2 };
 }
 test('T010 rejection requires a reason and persists employer review reason', async () => {
   assert.equal((await request('PATCH', `/api/admin/employers/${employerId}/review`, { decision:'REJECT' }, admin)).status, 400);
@@ -145,6 +153,25 @@ test('T010 approved job is visible publicly with current API fields', async () =
   assert.equal(detail.status, 200); assert.equal(detail.data.company,'Doanh nghiệp thử nghiệm');
   assert.equal((await request('GET','/api/jobs?minWage=29000')).data.length, 1);
 });
+test('Employer must accept terms and admin can flag then clear a job',async()=>{
+  const other=await request('POST','/api/jobs',{...jobPayload(),acceptTerms:false},employer);
+  assert.equal(other.status,400);
+  const path='/api/admin/jobs/'+jobId+'/flag';
+  assert.equal((await request('PATCH',path,{reason:'Cần kiểm tra'},employer)).status,403);
+  assert.equal((await request('PATCH',path,{reason:'Cần kiểm tra'},admin)).data.flagReason,'Cần kiểm tra');
+  assert.equal((await request('PATCH',path,{reason:null},admin)).data.flagReason,null);
+});
+test('A block excludes company from discovery for one student only',async()=>{
+  assert.equal((await request('POST','/api/students/blocked',{jobId},student)).status,200);
+  assert.equal((await request('GET','/api/students/blocked',undefined,student)).data.length,1);
+  assert.deepEqual((await request('GET','/api/jobs',undefined,student)).data,[]);
+  assert.equal((await request('GET','/api/jobs/'+jobId,undefined,student)).status,404);
+  assert.equal((await request('GET','/api/jobs')).data.length,1);
+  assert.equal((await request('POST','/api/students/applications',{jobId},student)).status,404);
+  const unblocked=await fetch(baseUrl+'/api/students/blocked/'+employerId,{method:'DELETE',headers:{Authorization:'Bearer '+student}});
+  assert.equal(unblocked.status,204);
+  assert.equal((await request('GET','/api/jobs',undefined,student)).data.length,1);
+});
 test('T010 malformed identifiers are reported as client errors', async () => {
   assert.equal((await request('GET','/api/jobs/not-a-number')).status, 400);
   assert.equal((await request('GET','/api/jobs?category=-1')).status, 400);
@@ -161,4 +188,59 @@ test('T009 readiness returns 503 without leaking connection details when DB fail
   pool.query=async()=>{throw new Error('private connection details');};
   try { assert.deepEqual(await request('GET','/ready'),{status:503,data:{status:'not_ready',database:'unavailable'}}); }
   finally { pool.query=original; }
+});
+
+test('Policy pages are public and available without an account',async()=>{
+  for(const path of ['/privacy','/terms','/delete-account']){
+    const response=await fetch(baseUrl+path);
+    assert.equal(response.status,200);
+    assert.match(await response.text(),/HakiJob/);
+  }
+});
+test('Reset is one-time and ends existing sessions',async()=>{
+  const email='student@example.test';
+  const accounts=require('../src/accounts');
+  let code;
+  await accounts.issueCode(email,async (target,value)=>{assert.equal(target,email);code=value;});
+  assert.match(code,/^\d{8}$/);
+  const reset=otp=>request('POST','/api/auth/reset-password',{email,code:otp,password:'AfterReset!456'});
+  assert.equal((await reset('00000000')).status,400);
+  assert.equal((await reset(code)).status,200);
+  assert.equal((await reset(code)).status,400);
+  assert.equal((await request('GET','/api/auth/me',undefined,student)).status,401);
+  assert.equal((await request('POST','/api/auth/login',{email,password:'AfterReset!456'})).status,200);
+});
+test('Deletion requires confirmation, removes employer data and invalidates login',async()=>{
+  const email='other@example.test';
+  const remove=confirm=>fetch(baseUrl+'/delete-account',{method:'POST',body:new URLSearchParams({email,password:'TestPassword!123',confirm})});
+  assert.equal((await remove('no')).status,400);
+  assert.equal((await remove('yes')).status,200);
+  assert.equal((await request('GET','/api/auth/me',undefined,otherEmployer)).status,401);
+  assert.equal((await query('SELECT id FROM nguoi_dung WHERE email=$1',[email])).rows.length,0);
+});
+test('The 1.2 upgrade runs twice and the environment binding survives',async()=>{
+  const script=await fs.readFile(path.join(__dirname,'../database/api-v1/upgrade-1.2.sql'),'utf8');
+  await db.exec(script);await db.exec(script);
+  await require('../src/environment').checkDatabase({query});
+});
+
+test('Disabled recovery blocks both routes without issuing OTPs, even when a mail key is present', async () => {
+  const before = { PASSWORD_RECOVERY: process.env.PASSWORD_RECOVERY, RESEND_API_KEY: process.env.RESEND_API_KEY };
+  try {
+    process.env.PASSWORD_RECOVERY = 'disabled';
+    process.env.RESEND_API_KEY = 'unused';
+    assert.equal((await request('GET', '/ready')).data.passwordRecovery, false);
+    for (const route of ['forgot-password', 'reset-password']) {
+      const res = await request('POST', '/api/auth/' + route, {});
+      assert.equal(res.status, 503);
+    }
+    const page = await (await fetch(baseUrl + '/privacy')).text();
+    assert.doesNotMatch(page, /Resend/);
+    assert.match(page, /chưa có chức năng khôi phục/);
+  } finally {
+    for (const [k, v] of Object.entries(before)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
 });

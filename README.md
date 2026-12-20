@@ -1,5 +1,9 @@
 # HakiJob — Quản lý việc làm sinh viên
 
+[Triển khai HakiJob Online trên Render](https://render.com/deploy?repo=https://github.com/doubleD1302/nhomBaKhi/tree/hakijob-cloud) · [Cấu hình Resend và kiểm tra email](docs/RESEND_RENDER.md)
+
+**Dữ liệu thật** · [Thiết lập Supabase, chạy Cloud USB và triển khai Render](docs/DU_LIEU_THAT.md). Dùng schema riêng `hakijob_live` và tài khoản máy chủ `hakijob_api`. Bản Demo tiếp tục dùng PGlite trên máy.
+
 Nhóm Bá Khí · Đồ án môn **INT4211 – Lập trình trên các thiết bị di động**, học kỳ **261**, đề tài **25**.
 
 Dự án xây dựng ứng dụng tìm việc bán thời gian cho sinh viên. Sinh viên có thể tìm việc theo lịch rảnh, gửi hồ sơ ứng tuyển và theo dõi ca làm. Nhà tuyển dụng đăng tin, chọn ứng viên và quản lý công việc. Quản trị viên kiểm tra thông tin tuyển dụng, xử lý báo cáo vi phạm và duyệt các trường hợp cần xem xét.
@@ -19,7 +23,11 @@ Dự án xây dựng ứng dụng tìm việc bán thời gian cho sinh viên. S
 
 Ảnh chụp trên Android 14 với dữ liệu mẫu. Xem [hướng dẫn chạy và tạo APK](HUONG_DAN_CHAY_PROJECT.txt).
 
-Phiên bản 1.1.0 gộp hai bản cài đặt thành một. Các mục 7–9 trong [bảng tự kiểm ban đầu](PHU_LUC_4_CHECKLIST.txt) mô tả cách kiểm thử hai APK trước đây. Với bản gộp, hãy thử lần lượt ba vai trò trên cùng một thiết bị và kiểm tra dữ liệu sau mỗi lần chuyển tài khoản.
+**Bản 1.2.0** gồm một ứng dụng chung và hai lựa chọn đóng gói riêng cho đồ án. [Hướng dẫn chạy, ký và nâng cấp](docs/PHAT_HANH_1.2.md) · [Báo cáo đồ án](docs/Bao-cao-1.2.html) · [Tài liệu API](backend/api.md).
+
+Máy chủ demo trên máy tính dùng `http://127.0.0.1:3000/api` qua USB. Chạy `tools/Start-Demo.ps1` với Node.js 24 và Android Platform Tools. Máy chủ hiển thị tài khoản mẫu cho cả ba vai trò trong cửa sổ chạy. Không dùng các tài khoản này ở máy chủ chính thức.
+
+Quản trị viên có thể xem tỷ lệ nhận ca, tạm dừng nhận người và gắn cờ tin. Sinh viên chặn nhà tuyển dụng trên trang chi tiết và bỏ chặn trong Tùy chọn. Màn hình đăng nhập có chức năng đặt lại mật khẩu. Trang quyền riêng tư, điều khoản và xóa tài khoản do cùng máy chủ cung cấp.
 
 **[Theo dõi tiến độ và phân công công việc dành cho giảng viên](https://doubled1302.github.io/nhomBaKhi/lecturer.html)**
 
@@ -393,7 +401,7 @@ Ví dụ, sinh viên rảnh từ 14 giờ đến 17 giờ thứ Ba sẽ tìm đ�
 
 1. Khi đến nơi làm việc, sinh viên chấm công vào ca; ứng dụng gửi vị trí cùng thao tác chấm công.
 2. Hệ thống lưu giờ vào và đối chiếu vị trí với địa điểm làm việc. Trong phạm vi cho phép, bản ghi ở trạng thái chờ duyệt; ngoài phạm vi thì được đánh dấu cần duyệt thủ công.
-3. Khi kết thúc công việc, sinh viên chấm công ra ca. Hệ thống lưu giờ ra, vị trí và tính số giờ giữa hai lần chấm công.
+3. Khi kết thúc công việc, sinh viên chấm công ra ca. Máy chủ tính phần thời gian thực làm trong lịch ca theo giờ Việt Nam. Cho phép vào sớm 15 phút. Ra muộn hơn 30 phút hoặc GPS ngoài bán kính ở một trong hai lần làm phát sinh cảnh báo duyệt tay.
 4. Quản trị viên xem bản ghi và quyết định duyệt hoặc từ chối.
 
 **Kết quả:** Giờ làm đã được duyệt và có đủ giờ ra được dùng để tính lương. Sinh viên cần có vị trí hợp lệ để gửi chấm công; chưa chấm công vào thì chưa thể chấm công ra. Việc ở đúng vị trí vẫn cần qua bước duyệt giờ làm.
@@ -408,7 +416,7 @@ Ví dụ, sinh viên rảnh từ 14 giờ đến 17 giờ thứ Ba sẽ tìm đ�
 **Người thực hiện:** Quản trị viên và sinh viên.
 
 1. Quản trị viên chọn kỳ lương theo tháng.
-2. Hệ thống lấy các bản chấm công đã duyệt và đã có giờ ra trong tháng đó.
+2. Hệ thống lấy các bản chấm công đã duyệt và đã có giờ ra, theo tháng của ngày làm việc.
 3. Giờ làm được cộng theo từng sinh viên và nhà tuyển dụng. Tiền công được tính bằng số giờ của từng ca nhân với mức lương theo giờ của tin tương ứng, sau đó cộng lại.
 4. Quản trị viên kiểm tra và duyệt bảng lương. Sinh viên xem kỳ lương, tổng giờ, tổng tiền và trạng thái duyệt.
 
@@ -467,7 +475,7 @@ HakiJob đóng gói cả ba giao diện vào một APK Android. Mọi vai trò d
 | --- | --- |
 | Giao diện sinh viên | Là nơi sinh viên cập nhật hồ sơ, tìm việc, ứng tuyển, nhận ca, chấm công và xem bảng lương |
 | Giao diện nhà tuyển dụng | Quản lý hồ sơ doanh nghiệp, tin đăng, ca làm và ứng viên |
-| Giao diện quản trị | Duyệt hồ sơ, tin đăng, chấm công, lương và báo cáo |
+| Giao diện quản trị | Duyệt hồ sơ, gắn cờ tin đăng, quản lý ca, chấm công, lương và báo cáo |
 | Phần xử lý chung | Tiếp nhận thao tác từ HakiJob, kiểm tra người thực hiện và điều kiện nghiệp vụ, đọc hoặc lưu dữ liệu rồi trả kết quả |
 | Kho dữ liệu chung | Lưu tài khoản, hồ sơ, tin tuyển dụng, ứng tuyển, ca làm, chấm công, bảng lương và báo cáo vi phạm để các bên tra cứu khi cần |
 
