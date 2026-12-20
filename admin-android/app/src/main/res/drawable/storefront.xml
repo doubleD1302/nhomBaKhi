@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="144dp" android:height="136dp" android:viewportWidth="144" android:viewportHeight="136">
+    <!-- Sun, distant buildings and trees -->
+    <path android:fillColor="#FFC64E" android:pathData="M94,12 a31,31 0,1 1,-0.01,0Z" />
+    <path android:fillColor="#338D76" android:pathData="M12,106 V48 H35 V65 H59 V104 M101,108 V55 H114 V36 H131 V110Z"/>
+    <path android:fillColor="#98E2B4" android:pathData="M18,68 Q3,101 18,101 Q34,101 18,68 M123,57 Q102,103 123,103 Q144,103 123,57Z" />
+    <path android:strokeColor="#145743" android:strokeWidth="2" android:pathData="M18,86 V113 M123,82 V113"/>
+    <path android:fillColor="#06382F" android:pathData="M5,112 Q74,100 139,111 Q136,124 73,124 Q17,124 5,112Z"/>
+    <!-- Store with striped awning -->
+    <path android:fillColor="#FDF6D7" android:pathData="M32,57 H109 V112 H32Z" />
+    <path android:fillColor="#1B6457" android:pathData="M40,78 H74 V102 H40Z M81,78 H102 V112 H81Z" />
+    <path android:fillColor="#8ACFBB" android:pathData="M43,81 H56 V99 H43Z M58,81 H71 V99 H58Z M84,81 H99 V103 H84Z"/>
+    <path android:fillColor="#D6F2D5" android:pathData="M43,96 L54,81 H48 L43,88Z M58,97 L70,81 H66 L58,92Z M84,100 L99,81 H94 L84,94Z"/>
+    <path android:fillColor="#EB8A3F" android:pathData="M38,47 H104 L116,65 Q116,78 103,71 Q97,78 90,71 Q84,78 77,71 Q70,78 64,71 Q57,78 51,71 Q44,78 38,71 Q25,78 25,65 Z" />
+    <path android:fillColor="#FFD76A" android:pathData="M38,46 H104 L116,64 H25Z"/>
+    <path android:fillColor="#FFF8E0" android:pathData="M47,46 H56 L51,64 Q51,78 38,71 V64 Z M66,46 H76 L77,64 Q77,78 64,71 V64 Z M86,46 H95 L103,64 Q103,78 90,71 V64Z"/>
+    <path android:fillColor="#FFDE90" android:pathData="M29,110 H112 V114 H29Z M36,101 H77 V105 H36Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M38,9 L40,16 L47,18 L40,20 L38,27 L36,20 L29,18 L36,16 Z M61,26 L62,30 L66,31 L62,32 L61,36 L60,32 L56,31 L60,30 Z"/>
+</vector>

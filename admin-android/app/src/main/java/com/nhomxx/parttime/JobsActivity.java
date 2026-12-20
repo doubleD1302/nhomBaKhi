@@ -22,12 +22,14 @@ import retrofit2.Response;
 public class JobsActivity extends ReviewActivity {
     private static final String TAG = "NHOMXX_Jobs";
 
+    static final String SHOW_APPROVED = "showApproved";
     private String currentStatus = "CHO_DUYET";
     private final Map<String, MaterialButton> filterButtons = new LinkedHashMap<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (getIntent().getBooleanExtra(SHOW_APPROVED, false)) currentStatus = "DA_DUYET";
         titleView.setText("Duyệt tin tuyển dụng");
 
         String[][] statuses = {

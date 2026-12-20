@@ -63,7 +63,7 @@ public abstract class ReviewActivity extends AppCompatActivity {
             refreshButton.setOnClickListener(v -> loadItems());
         }
 
-        adapter = new ReviewAdapter();
+        adapter = new ReviewAdapter(itemIcon());
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         recyclerView.setAdapter(adapter);
 
@@ -86,6 +86,11 @@ public abstract class ReviewActivity extends AppCompatActivity {
     }
 
     protected abstract void loadItems();
+
+    // Employer lists provide an icon. Moderation lists show the record number.
+    protected int itemIcon() {
+        return 0;
+    }
 
     protected void showLoading() {
         recyclerView.setVisibility(View.GONE);
@@ -120,7 +125,7 @@ public abstract class ReviewActivity extends AppCompatActivity {
         button.setTextSize(14);
         button.setElevation(0);
         float density = getResources().getDisplayMetrics().density;
-        button.setCornerRadius(Math.round(999 * density));
+        button.setCornerRadius(Math.round((session.isEmployer() ? 26 : 9) * density));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -134,9 +139,11 @@ public abstract class ReviewActivity extends AppCompatActivity {
 
     protected void styleFilterButton(MaterialButton button, boolean active) {
         button.setSelected(active);
-        button.setBackgroundTintList(ColorStateList.valueOf(getColor(active ? R.color.brand : R.color.surface)));
-        button.setTextColor(getColor(active ? R.color.on_brand : R.color.muted));
-        button.setStrokeColor(ColorStateList.valueOf(getColor(active ? R.color.brand : R.color.card_border)));
+        int primary = session.isEmployer() ? R.color.forest : R.color.brand;
+        int onPrimary = session.isEmployer() ? R.color.on_forest : R.color.on_brand;
+        button.setBackgroundTintList(ColorStateList.valueOf(getColor(active ? primary : R.color.surface)));
+        button.setTextColor(getColor(active ? onPrimary : R.color.muted));
+        button.setStrokeColor(ColorStateList.valueOf(getColor(active ? primary : R.color.card_border)));
         button.setStrokeWidth(Math.round(getResources().getDisplayMetrics().density));
     }
 

@@ -33,7 +33,7 @@
             android:id="@+id/employerStatusBanner"
             android:background="@drawable/soft_pill"
             android:padding="16dp"
-            android:textColor="@color/brand"
+            android:textColor="?attr/colorPrimary"
             android:textStyle="bold" />
         <LinearLayout
             style="@style/Panel"

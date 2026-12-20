@@ -1,8 +1,17 @@
-# Nhóm Bá Khí — Quản lý việc làm sinh viên
+# HakiJob — Quản lý việc làm sinh viên
 
-Đồ án môn **INT4211 – Lập trình trên các thiết bị di động**, học kỳ **261**, đề tài **25**.
+Nhóm Bá Khí · Đồ án môn **INT4211 – Lập trình trên các thiết bị di động**, học kỳ **261**, đề tài **25**.
 
 Dự án xây dựng ứng dụng tìm việc bán thời gian cho sinh viên. Sinh viên có thể tìm việc theo lịch rảnh, gửi hồ sơ ứng tuyển và theo dõi ca làm. Nhà tuyển dụng đăng tin, chọn ứng viên và quản lý công việc. Quản trị viên kiểm tra thông tin tuyển dụng, xử lý báo cáo vi phạm và duyệt các trường hợp cần xem xét.
+
+## Giao diện theo vai trò
+
+| Sinh viên | Nhà tuyển dụng | Quản trị viên |
+| --- | --- | --- |
+| ![Tìm việc làm trên HakiJob](docs/HakiJob/sinh-vien.png) | ![Trang doanh nghiệp](docs/HakiJob/nha-tuyen-dung.png) | ![Tổng quan hệ thống](docs/HakiJob/quan-tri.png) |
+| Tìm việc theo lịch học, ứng tuyển và theo dõi ca làm. | Quản lý tin đăng, hồ sơ ứng viên và lịch tuyển dụng. | Kiểm duyệt hồ sơ, tin đăng, báo cáo và bảng lương. |
+
+Sinh viên dùng **HakiJob**. Nhà tuyển dụng và quản trị viên đăng nhập **HakiJob · Quản lý**. Ứng dụng tự hiển thị giao diện theo vai trò của tài khoản. Ảnh chụp sử dụng dữ liệu mẫu trên máy ảo Android 14.
 
 **[Theo dõi tiến độ và phân công công việc dành cho giảng viên](https://doubled1302.github.io/nhomBaKhi/lecturer.html)**
 

@@ -251,6 +251,16 @@ class _JobsPageState extends State<JobsPage> {
     }
   }
 
+  IconData _categoryIcon(String? name) => switch (name?.toLowerCase()) {
+        null => Icons.grid_view_rounded,
+        'bán hàng' => Icons.shopping_bag_outlined,
+        'gia sư' => Icons.school_outlined,
+        'giao hàng' => Icons.delivery_dining_rounded,
+        'phục vụ' => Icons.local_cafe_outlined,
+        'sự kiện' => Icons.celebration_outlined,
+        _ => Icons.work_outline_rounded,
+      };
+
   Widget _filters() {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -264,8 +274,8 @@ class _JobsPageState extends State<JobsPage> {
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const CareerBanner(
-          title: 'Làm thêm theo lịch học',
-          subtitle: 'Lọc theo giờ rảnh để tìm ca phù hợp.'),
+          title: 'Tìm việc theo\nlịch học',
+          subtitle: 'Chọn ca làm vừa với thời gian rảnh của bạn.'),
       const SizedBox(height: 14),
       Wrap(spacing: 8, runSpacing: 4, children: [
         ActionChip(
@@ -299,6 +309,11 @@ class _JobsPageState extends State<JobsPage> {
               Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
+                    avatar: Icon(_categoryIcon(category?.name),
+                        size: 17,
+                        color: category?.id == _selectedCategoryId
+                            ? scheme.onPrimary
+                            : scheme.onSurfaceVariant),
                     label: Text(category?.name ?? 'Tất cả',
                         style: labelStyle(category?.id == _selectedCategoryId)),
                     selected: category?.id == _selectedCategoryId,
@@ -309,12 +324,12 @@ class _JobsPageState extends State<JobsPage> {
                   )),
           ]),
         ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 4),
       if (!_loading && _error == null && _jobs.isNotEmpty)
         Row(children: [
           Expanded(
               child: Text('Việc làm (${_jobs.length})',
-                  style: theme.textTheme.titleMedium)),
+                  style: theme.textTheme.titleLarge?.copyWith(fontSize: 19))),
           IconButton(
               tooltip: 'Tải lại',
               onPressed: _reloadJobs,
@@ -390,8 +405,10 @@ class _JobsPageState extends State<JobsPage> {
                                         style: theme.textTheme.bodySmall)),
                                 if (job.verified) ...[
                                   const SizedBox(width: 4),
-                                  const Icon(Icons.verified_rounded,
-                                      color: Color(0xFF16876A),
+                                  Icon(Icons.verified_rounded,
+                                      color: theme.brightness == Brightness.dark
+                                          ? const Color(0xFF55D6AF)
+                                          : const Color(0xFF16876A),
                                       size: 16,
                                       semanticLabel: 'Đã xác minh'),
                                 ],
@@ -410,16 +427,33 @@ class _JobsPageState extends State<JobsPage> {
                         InfoLine(Icons.people_alt_outlined,
                             'Tuyển ${job.headcount} người'),
                       ]),
-                      const Divider(height: 26),
-                      Row(children: [
-                        Expanded(
-                            child: Text('${formatVnd(job.hourlyWage)}/giờ',
-                                style: theme.textTheme.titleMedium
-                                    ?.copyWith(color: scheme.primary))),
-                        Icon(Icons.arrow_forward_rounded,
-                            size: 21, color: scheme.primary),
-                        const SizedBox(width: 6),
-                      ]),
+                      const SizedBox(height: 14),
+                      Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(
+                                child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                        color: scheme.primaryContainer,
+                                        borderRadius:
+                                            BorderRadius.circular(14)),
+                                    child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 12, vertical: 8),
+                                        child: Text(
+                                            '${formatVnd(job.hourlyWage)}/giờ',
+                                            style: theme.textTheme.titleMedium
+                                                ?.copyWith(
+                                                    color: scheme.primary))))),
+                            Padding(
+                                padding:
+                                    const EdgeInsets.only(left: 10, right: 6),
+                                child: CircleAvatar(
+                                    radius: 18,
+                                    backgroundColor: scheme.primary,
+                                    child: Icon(Icons.arrow_outward_rounded,
+                                        size: 20, color: scheme.onPrimary))),
+                          ]),
                     ]),
               ),
             ),

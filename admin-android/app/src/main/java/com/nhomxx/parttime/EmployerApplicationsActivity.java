@@ -20,6 +20,11 @@ public class EmployerApplicationsActivity extends ReviewActivity {
     private static final String TAG = "NHOMXX_EmployerApps";
 
     @Override
+    protected int itemIcon() {
+        return R.drawable.ic_emp_apps;
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         titleView.setText("Hồ sơ ứng viên");
@@ -51,8 +56,9 @@ public class EmployerApplicationsActivity extends ReviewActivity {
                     String jobTitle = str(obj, "title");
                     String status = str(obj, "status");
 
-                    String title = studentName + " · " + jobTitle;
+                    String title = studentName;
                     StringBuilder sub = new StringBuilder();
+                    sub.append(jobTitle).append("\n");
                     sub.append("Email: ").append(str(obj, "email"));
                     String school = str(obj, "school");
                     String major = str(obj, "major");

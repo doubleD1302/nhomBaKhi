@@ -330,7 +330,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Giới thiệu ứng dụng'));
     await tester.pumpAndSettle();
-    expect(find.text('Nhóm Bá Khí · Đề tài 25'), findsOneWidget);
+    expect(find.textContaining('Nhóm Bá Khí · Đề tài 25'), findsOneWidget);
   });
 
   testWidgets('StudentJobsApp builds cleanly with Store', (tester) async {
@@ -344,7 +344,9 @@ void main() {
     await tester.pumpWidget(StudentJobsApp(apiClient: client, store: store));
     await tester.pumpAndSettle();
 
-    expect(find.text('Nhóm Bá Khí · Sinh viên'), findsOneWidget);
+    expect(find.text('HakiJob'), findsOneWidget);
+    expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).title, 'HakiJob');
   });
 
   testWidgets(
@@ -425,6 +427,7 @@ void main() {
         theme: AppTheme.dark(),
         home: HomePage(apiClient: client, onLogout: () async {})));
     await tester.pumpAndSettle();
+    expect(find.text('HakiJob'), findsOneWidget);
     await tester.scrollUntilVisible(find.text(job['title'] as String), 160,
         scrollable: find
             .descendant(

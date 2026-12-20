@@ -17,10 +17,14 @@
             android:layout_marginBottom="10dp">
             <TextView
                 style="@style/Heading"
-                android:text="Nhóm Bá Khí · Quản lý"
+                android:text="HakiJob"
                 android:layout_width="0dp"
                 android:layout_weight="1"
-                android:textSize="17sp" />
+                android:textSize="23sp"
+                android:letterSpacing="-0.04"
+                android:gravity="center_vertical"
+                android:drawableStart="@drawable/ic_brand_logo"
+                android:drawablePadding="9dp" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/configApiButton"
                 style="@style/IconButton"
@@ -44,13 +48,13 @@
                 android:layout_weight="1">
                 <TextView
                     style="@style/Heading"
-                    android:text="Quản lý\ntuyển dụng"
+                    android:text="Cổng quản lý"
                     android:textColor="#FFFFFF"
                     android:textSize="24sp" />
                 <TextView
                     style="@style/BodyText"
                     android:text="Dành cho nhà tuyển dụng và quản trị viên."
-                    android:textColor="#E5E7FF"
+                    android:textColor="#D5EBFF"
                     android:layout_marginTop="8dp" />
             </LinearLayout>
             <ImageView

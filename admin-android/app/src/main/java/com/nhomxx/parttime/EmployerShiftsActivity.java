@@ -32,6 +32,11 @@ public class EmployerShiftsActivity extends ReviewActivity {
     private static final String TAG = "NHOMXX_EmployerShifts";
 
     @Override
+    protected int itemIcon() {
+        return R.drawable.ic_emp_shifts;
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         titleView.setText("Quản lý ca làm việc");

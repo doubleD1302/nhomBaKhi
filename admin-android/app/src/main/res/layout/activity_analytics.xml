@@ -33,7 +33,7 @@
             <TextView
                 style="@style/BodyText"
                 android:text="Lương trung bình các nhóm / giờ"
-                android:textColor="#E5E7FF" />
+                android:textColor="#D5EBFF" />
             <TextView
                 style="@style/Heading"
                 android:text="–"
@@ -55,7 +55,7 @@
                     <TextView
                         style="@style/Caption"
                         android:text="Tổng số tin"
-                        android:textColor="#E5E7FF" />
+                        android:textColor="#D5EBFF" />
                     <TextView
                         style="@style/Heading"
                         android:text="–"
@@ -71,7 +71,7 @@
                     <TextView
                         style="@style/Caption"
                         android:text="Gỡ hoặc từ chối"
-                        android:textColor="#E5E7FF" />
+                        android:textColor="#D5EBFF" />
                     <TextView
                         style="@style/Heading"
                         android:text="–"

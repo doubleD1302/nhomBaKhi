@@ -117,6 +117,7 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       appBar: AppBar(
+        centerTitle: _selectedIndex == 0,
         leading: Builder(
           builder: (ctx) => IconButton(
             tooltip: 'Menu',
@@ -125,7 +126,10 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         title: FittedBox(
-            fit: BoxFit.scaleDown, child: Text(_titles[_selectedIndex])),
+            fit: BoxFit.scaleDown,
+            child: _selectedIndex == 0
+                ? const HakiWordmark()
+                : Text(_titles[_selectedIndex])),
         actions: [
           PopupMenuButton<String>(
             tooltip: 'Tùy chọn',

@@ -141,6 +141,68 @@ class AppNetworkImage extends StatelessWidget {
   }
 }
 
+class HakiWordmark extends StatelessWidget {
+  const HakiWordmark({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      const CustomPaint(size: Size.square(32), painter: _HakiMark()),
+      const SizedBox(width: 9),
+      Text('HakiJob',
+          style: TextStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -1.1,
+              color: Theme.of(context).colorScheme.onSurface)),
+    ]);
+  }
+}
+
+class _HakiMark extends CustomPainter {
+  const _HakiMark();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 32, size.height / 32);
+    final paint = Paint()..color = const Color(0xFF6338DB);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            const Rect.fromLTWH(0, 0, 32, 32), const Radius.circular(9)),
+        paint);
+    paint.color = Colors.white;
+    canvas.drawPath(
+        Path()
+          ..moveTo(6, 7)
+          ..quadraticBezierTo(6, 5, 8, 5)
+          ..lineTo(11.5, 5)
+          ..lineTo(11.5, 25)
+          ..quadraticBezierTo(11.5, 27, 9.5, 27)
+          ..lineTo(6, 27)
+          ..close()
+          ..moveTo(20.5, 13)
+          ..lineTo(26, 13)
+          ..lineTo(26, 25)
+          ..quadraticBezierTo(26, 27, 24, 27)
+          ..lineTo(20.5, 27)
+          ..close(),
+        paint);
+    paint.color = const Color(0xFFFFCD4C);
+    canvas.drawPath(
+        Path()
+          ..moveTo(11.5, 15)
+          ..lineTo(20.5, 10.5)
+          ..lineTo(20.5, 16.5)
+          ..lineTo(11.5, 21)
+          ..close(),
+        paint);
+    canvas.drawCircle(const Offset(23.3, 7), 3.3, paint);
+  }
+
+  @override
+  bool shouldRepaint(_HakiMark oldDelegate) => false;
+}
+
 class CareerBanner extends StatelessWidget {
   const CareerBanner({super.key, required this.title, required this.subtitle});
 
@@ -151,33 +213,50 @@ class CareerBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-          gradient: AppTheme.banner, borderRadius: BorderRadius.circular(24)),
-      padding: const EdgeInsets.fromLTRB(20, 18, 10, 18),
-      child: LayoutBuilder(
-          builder: (context, constraints) => Row(children: [
-                Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(title,
-                          style: const TextStyle(
-                              fontSize: 24,
-                              height: 1.2,
-                              letterSpacing: -0.6,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white)),
-                      const SizedBox(height: 8),
-                      Text(subtitle,
-                          style: const TextStyle(
-                              fontSize: 14,
-                              height: 1.45,
-                              color: Color(0xFFE5E7FF))),
-                    ])),
-                const SizedBox(width: 6),
+          gradient: AppTheme.banner, borderRadius: BorderRadius.circular(28)),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(alignment: Alignment.centerRight, children: [
+        for (final diameter in [258.0, 188.0, 128.0])
+          Positioned(
+              right: 67 - diameter / 2,
+              child: Container(
+                  width: diameter,
+                  height: diameter,
+                  decoration: const BoxDecoration(
+                      shape: BoxShape.circle, color: Color(0x11FFFFFF)))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(21, 15, 8, 15),
+          child: LayoutBuilder(builder: (context, constraints) {
+            final compact = constraints.maxWidth < 275 ||
+                MediaQuery.textScalerOf(context).scale(14) > 19;
+            return Row(children: [
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                    Text(title,
+                        style: const TextStyle(
+                            fontSize: 25,
+                            height: 1.16,
+                            letterSpacing: -0.7,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white)),
+                    const SizedBox(height: 9),
+                    Text(subtitle,
+                        style: const TextStyle(
+                            fontSize: 14,
+                            height: 1.4,
+                            color: Color(0xFFF5EFFF))),
+                  ])),
+              if (!compact)
                 Image.asset('assets/images/career.png',
-                    width: (constraints.maxWidth * 0.36).clamp(72, 144),
+                    width: (constraints.maxWidth * 0.38).clamp(96, 144),
                     excludeFromSemantics: true),
-              ])),
+            ]);
+          }),
+        ),
+      ]),
     );
   }
 }

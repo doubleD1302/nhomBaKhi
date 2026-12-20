@@ -29,6 +29,11 @@ public class EmployerJobsActivity extends ReviewActivity {
     private static final String TAG = "NHOMXX_EmployerJobs";
 
     @Override
+    protected int itemIcon() {
+        return R.drawable.ic_admin_jobs;
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         titleView.setText("Tin tuyển dụng của tôi");

@@ -20,8 +20,9 @@ class AboutPage extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           children: [
             const CareerBanner(
-                title: 'Nhóm Bá Khí · Đề tài 25',
-                subtitle: 'INT4211 · Lập trình trên các thiết bị di động'),
+                title: 'HakiJob',
+                subtitle:
+                    'Nhóm Bá Khí · Đề tài 25\nINT4211 · Lập trình di động'),
             const Padding(
                 padding: EdgeInsets.symmetric(vertical: 18, horizontal: 4),
                 child: Text(

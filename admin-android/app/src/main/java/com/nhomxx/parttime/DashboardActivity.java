@@ -27,15 +27,12 @@ public class DashboardActivity extends AppCompatActivity {
     private static final String TAG = "NHOMXX_Dashboard";
 
     private Session session;
-    private TextView dashboardRoleBadge;
     private TextView dashboardHeading;
     private TextView dashboardStats;
-    private LinearLayout adminStatsGrid;
     private TextView statPendingEmployers;
     private TextView statPendingJobs;
     private TextView statOpenReports;
     private TextView statActiveJobs;
-    private LinearLayout employerStatsBlock;
     private TextView employerCompanyName;
     private TextView employerStatusBadge;
     private TextView employerVerifiedText;
@@ -43,8 +40,6 @@ public class DashboardActivity extends AppCompatActivity {
     private TextView statEmpJobs;
     private TextView statEmpShifts;
     private TextView statEmpPendingApps;
-    private LinearLayout adminSection;
-    private LinearLayout employerSection;
     private Call<JsonObject> activeCall;
     private Call<JsonArray> empJobsCall;
     private Call<JsonArray> empShiftsCall;
@@ -52,34 +47,19 @@ public class DashboardActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
         session = new Session(this);
+        if (session.isEmployer()) setTheme(R.style.AppTheme_Employer);
+        super.onCreate(savedInstanceState);
         if (!session.isLoggedIn()) {
             startActivity(new Intent(this, MainActivity.class));
             finish();
             return;
         }
 
-        AppUi.showScreen(this, R.layout.activity_dashboard);
-
-        dashboardRoleBadge = findViewById(R.id.dashboardRoleBadge);
-        dashboardHeading = findViewById(R.id.dashboardHeading);
+        AppUi.showScreen(this, session.isAdmin() ? R.layout.activity_dashboard
+                : R.layout.activity_employer_dashboard);
         dashboardStats = findViewById(R.id.dashboardStats);
-        adminStatsGrid = findViewById(R.id.adminStatsGrid);
-        statPendingEmployers = findViewById(R.id.statPendingEmployers);
-        statPendingJobs = findViewById(R.id.statPendingJobs);
-        statOpenReports = findViewById(R.id.statOpenReports);
-        statActiveJobs = findViewById(R.id.statActiveJobs);
-        employerStatsBlock = findViewById(R.id.employerStatsBlock);
-        employerCompanyName = findViewById(R.id.employerCompanyName);
-        employerStatusBadge = findViewById(R.id.employerStatusBadge);
-        employerVerifiedText = findViewById(R.id.employerVerifiedText);
-        employerRejectionText = findViewById(R.id.employerRejectionText);
-        statEmpJobs = findViewById(R.id.statEmpJobs);
-        statEmpShifts = findViewById(R.id.statEmpShifts);
-        statEmpPendingApps = findViewById(R.id.statEmpPendingApps);
-        adminSection = findViewById(R.id.adminSection);
-        employerSection = findViewById(R.id.employerSection);
+        dashboardHeading = findViewById(R.id.dashboardHeading);
 
         Button refreshButton = findViewById(R.id.refreshDashboardButton);
         Button logoutButton = findViewById(R.id.logoutButton);
@@ -88,26 +68,21 @@ public class DashboardActivity extends AppCompatActivity {
         logoutButton.setOnClickListener(v -> confirmLogout());
 
         if (session.isAdmin()) {
-            dashboardRoleBadge.setText("QUẢN TRỊ VIÊN");
-            dashboardHeading.setText(session.getFullName().isEmpty()
-                    ? "Trung tâm quản trị"
-                    : "Xin chào, " + session.getFullName());
-            adminStatsGrid.setVisibility(View.VISIBLE);
-            employerStatsBlock.setVisibility(View.GONE);
-            dashboardStats.setVisibility(View.GONE);
-            adminSection.setVisibility(View.VISIBLE);
-            employerSection.setVisibility(View.GONE);
+            statPendingEmployers = findViewById(R.id.statPendingEmployers);
+            statPendingJobs = findViewById(R.id.statPendingJobs);
+            statOpenReports = findViewById(R.id.statOpenReports);
+            statActiveJobs = findViewById(R.id.statActiveJobs);
+            dashboardHeading.setText(session.getFullName().isEmpty() ? session.getEmail() : session.getFullName());
             bindAdminButtons();
         } else {
-            dashboardRoleBadge.setText("NHÀ TUYỂN DỤNG");
-            dashboardHeading.setText(session.getFullName().isEmpty()
-                    ? "Cổng nhà tuyển dụng"
-                    : "Xin chào, " + session.getFullName());
-            adminStatsGrid.setVisibility(View.GONE);
-            employerStatsBlock.setVisibility(View.VISIBLE);
-            dashboardStats.setVisibility(View.GONE);
-            adminSection.setVisibility(View.GONE);
-            employerSection.setVisibility(View.VISIBLE);
+            employerCompanyName = findViewById(R.id.employerCompanyName);
+            employerStatusBadge = findViewById(R.id.employerStatusBadge);
+            employerVerifiedText = findViewById(R.id.employerVerifiedText);
+            employerRejectionText = findViewById(R.id.employerRejectionText);
+            statEmpJobs = findViewById(R.id.statEmpJobs);
+            statEmpShifts = findViewById(R.id.statEmpShifts);
+            statEmpPendingApps = findViewById(R.id.statEmpPendingApps);
+            dashboardHeading.setText(session.getFullName().isEmpty() ? "Tuyển dụng" : "Chào " + session.getFullName() + "!");
             bindEmployerButtons();
         }
     }
@@ -141,7 +116,7 @@ public class DashboardActivity extends AppCompatActivity {
         findViewById(R.id.kpiReportsCard).setOnClickListener(
                 v -> startActivity(new Intent(this, ReportsActivity.class)));
         findViewById(R.id.kpiActiveJobsCard).setOnClickListener(
-                v -> startActivity(new Intent(this, JobsActivity.class)));
+                v -> startActivity(new Intent(this, JobsActivity.class).putExtra(JobsActivity.SHOW_APPROVED, true)));
 
         findViewById(R.id.employersButton).setOnClickListener(
                 v -> startActivity(new Intent(this, EmployersActivity.class)));

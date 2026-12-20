@@ -142,7 +142,7 @@ public class MainActivity extends AppCompatActivity {
                 String userEmail = user.has("email") ? user.get("email").getAsString() : email;
 
                 if (!"QUAN_TRI".equals(role) && !"NHA_TUYEN_DUNG".equals(role)) {
-                    loginError.setText("Tài khoản sinh viên vui lòng sử dụng ứng dụng Flutter Sinh viên.");
+                    loginError.setText("Vui lòng đăng nhập bằng ứng dụng HakiJob dành cho sinh viên.");
                     return;
                 }
                 session.saveLogin(token, role, fullName, userEmail);

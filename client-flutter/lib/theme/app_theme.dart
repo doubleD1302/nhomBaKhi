@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const brand = Color(0xFF4746CE);
+  static const brand = Color(0xFF6039DB);
   static const banner = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF272579), Color(0xFF5E57E7)],
+    colors: [Color(0xFF4522AD), Color(0xFF8461F5)],
   );
 
   static ThemeData light() => _build(Brightness.light);
@@ -13,20 +13,20 @@ class AppTheme {
 
   static ThemeData _build(Brightness brightness) {
     final dark = brightness == Brightness.dark;
-    final canvas = dark ? const Color(0xFF101222) : const Color(0xFFF5F6FC);
-    final surface = dark ? const Color(0xFF1B1E33) : Colors.white;
-    final ink = dark ? const Color(0xFFF4F4FF) : const Color(0xFF181C37);
-    final muted = dark ? const Color(0xFFBDC1D7) : const Color(0xFF565F79);
-    final line = dark ? const Color(0xFF343853) : const Color(0xFFE1E4F0);
-    final primary = dark ? const Color(0xFFBDBAFF) : brand;
-    final tint = dark ? const Color(0xFF323161) : const Color(0xFFEBEAFF);
+    final canvas = dark ? const Color(0xFF141126) : const Color(0xFFF7F6FC);
+    final surface = dark ? const Color(0xFF221E39) : Colors.white;
+    final ink = dark ? const Color(0xFFF4F4FF) : const Color(0xFF221D3A);
+    final muted = dark ? const Color(0xFFBDC1D7) : const Color(0xFF605B73);
+    final line = dark ? const Color(0xFF343853) : const Color(0xFFEAE6F3);
+    final primary = dark ? const Color(0xFFC9B7FF) : brand;
+    final tint = dark ? const Color(0xFF402F6B) : const Color(0xFFEEE9FF);
     final scheme =
         ColorScheme.fromSeed(seedColor: brand, brightness: brightness).copyWith(
       surface: surface,
       onSurface: ink,
       onSurfaceVariant: muted,
       primary: primary,
-      onPrimary: dark ? const Color(0xFF202051) : Colors.white,
+      onPrimary: dark ? const Color(0xFF301573) : Colors.white,
       primaryContainer: tint,
       onPrimaryContainer: primary,
       secondaryContainer: tint,
@@ -41,7 +41,7 @@ class AppTheme {
     final button =
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(15));
     final card =
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(21));
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(24));
     OutlineInputBorder field(Color color, [double width = 1]) =>
         OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
@@ -75,8 +75,8 @@ class AppTheme {
         color: surface,
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
-        shadowColor: const Color(0x120D1459),
-        elevation: 3,
+        shadowColor: const Color(0x202D165C),
+        elevation: 4,
         shape: card.copyWith(side: BorderSide(color: line)),
       ),
       dialogTheme: DialogThemeData(backgroundColor: surface, shape: card),

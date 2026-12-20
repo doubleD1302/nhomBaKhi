@@ -1,18 +1,23 @@
 <resources>
     <bool name="light_bars">true</bool>
-    <color name="brand">#4746CE</color>
+    <color name="brand">#1459AA</color>
     <color name="on_brand">#FFFFFF</color>
     <color name="gold">#FFB725</color>
-    <color name="screen_background">#F5F6FC</color>
+    <color name="screen_background">#F1F5F9</color>
     <color name="surface">#FFFFFF</color>
-    <color name="tint">#EBEAFF</color>
-    <color name="text_primary">#181C37</color>
-    <color name="muted">#565F79</color>
-    <color name="card_border">#E1E4F0</color>
+    <color name="tint">#E2EFFF</color>
+    <color name="text_primary">#10233B</color>
+    <color name="muted">#4D6276</color>
+    <color name="card_border">#D8E2EC</color>
     <color name="danger">#B12B42</color>
     <color name="rose">#FDE8EB</color>
     <color name="success">#006950</color>
     <color name="mint">#D8F8EC</color>
     <color name="amber">#864703</color>
     <color name="cream">#FFF0CF</color>
+    <color name="forest">#04624B</color>
+    <color name="on_forest">#FFFFFF</color>
+    <color name="sage">#D9F5E7</color>
+    <color name="employer_canvas">#F6F8F2</color>
+    <color name="sand">#FFF0C9</color>
 </resources>

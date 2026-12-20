@@ -1,11 +1,11 @@
-HUONG DAN NHANH - PROJECT VIEC LAM SINH VIEN
+HUONG DAN NHANH - HakiJob
 ============================================
 
 1. CAU TRUC
 -----------
 backend/         API Node.js + Express, JWT, PostgreSQL
-client-flutter/  App sinh vien
-admin-android/   App quan tri Android (Java/XML)
+client-flutter/  HakiJob (sinh vien)
+admin-android/   HakiJob - Quan ly (nha tuyen dung va quan tri vien, Java/XML)
 
 2. CHAY LAN DAU
 ---------------

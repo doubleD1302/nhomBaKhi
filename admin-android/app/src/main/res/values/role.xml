@@ -1,0 +1,21 @@
+<resources>
+    <attr name="hakiMark" format="color" />
+    <attr name="hakiPanel" format="reference" />
+    <attr name="hakiRadius" format="dimension" />
+    <attr name="hakiTint" format="color" />
+
+    <style name="AppTheme.Employer">
+        <item name="colorPrimary">@color/forest</item>
+        <item name="colorOnPrimary">@color/on_forest</item>
+        <item name="colorSecondary">@color/forest</item>
+        <item name="colorPrimaryContainer">@color/sage</item>
+        <item name="colorOnPrimaryContainer">@color/forest</item>
+        <item name="android:windowBackground">@color/employer_canvas</item>
+        <item name="android:navigationBarColor">@color/employer_canvas</item>
+        <item name="android:statusBarColor">@color/employer_canvas</item>
+        <item name="hakiMark">#08604C</item>
+        <item name="hakiPanel">@drawable/employer_panel</item>
+        <item name="hakiTint">@color/sage</item>
+        <item name="hakiRadius">18dp</item>
+    </style>
+</resources>

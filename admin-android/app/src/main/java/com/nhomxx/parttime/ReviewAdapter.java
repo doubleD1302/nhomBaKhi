@@ -4,6 +4,7 @@ import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -46,6 +47,11 @@ public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ViewHolder
     }
 
     private final List<ReviewRow> rows = new ArrayList<>();
+    private final int itemIcon;
+
+    ReviewAdapter(int itemIcon) {
+        this.itemIcon = itemIcon;
+    }
 
     public void setRows(List<ReviewRow> nextRows) {
         rows.clear();
@@ -59,7 +65,11 @@ public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ViewHolder
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.item_review, parent, false);
+                .inflate(itemIcon == 0 ? R.layout.item_review : R.layout.item_employer, parent, false);
+        if (itemIcon != 0) {
+            ImageView icon = view.findViewById(R.id.itemIcon);
+            icon.setImageResource(itemIcon);
+        }
         return new ViewHolder(view);
     }
 
@@ -67,6 +77,7 @@ public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ViewHolder
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         ReviewRow row = rows.get(position);
         AppUi.showStatus(holder.status, row.status);
+        if (holder.reference != null) holder.reference.setText("#" + row.id);
         holder.title.setText(row.title);
         holder.subtitle.setText(row.subtitle);
         holder.actionsLayout.removeAllViews();
@@ -112,6 +123,7 @@ public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ViewHolder
     }
 
     static class ViewHolder extends RecyclerView.ViewHolder {
+        final TextView reference;
         final TextView status;
         final TextView title;
         final TextView subtitle;
@@ -119,6 +131,7 @@ public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ViewHolder
 
         ViewHolder(@NonNull View itemView) {
             super(itemView);
+            reference = itemView.findViewById(R.id.itemReference);
             status = itemView.findViewById(R.id.itemStatus);
             title = itemView.findViewById(R.id.itemTitle);
             subtitle = itemView.findViewById(R.id.itemSubtitle);

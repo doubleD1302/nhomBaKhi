@@ -36,7 +36,7 @@ class StudentJobsApp extends StatelessWidget {
       listenable: store,
       builder: (context, _) {
         return MaterialApp(
-          title: 'Nhóm Bá Khí · Việc làm sinh viên',
+          title: 'HakiJob',
           debugShowCheckedModeBanner: false,
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,

@@ -173,7 +173,7 @@ class _AuthPageState extends State<AuthPage> {
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(
                       labelText: 'Email',
-                      hintText: 'sinhvien@nhombakhi.edu.vn',
+                      hintText: 'sinhvien@example.com',
                       prefixIcon: Icon(Icons.alternate_email_rounded),
                     ),
                     validator: (value) {
@@ -287,10 +287,7 @@ class _AuthPageState extends State<AuthPage> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 20,
-        title: const FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text('Nhóm Bá Khí · Sinh viên',
-                style: TextStyle(fontSize: 17))),
+        title: const FittedBox(fit: BoxFit.scaleDown, child: HakiWordmark()),
         actions: [
           if (store != null)
             IconButton(

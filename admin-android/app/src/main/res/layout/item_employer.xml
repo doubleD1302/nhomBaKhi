@@ -1,0 +1,37 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Panel"
+    android:layout_marginBottom="12dp"
+    android:padding="16dp">
+    <LinearLayout
+        style="@style/DashboardRow"
+        android:gravity="top">
+        <ImageView
+            android:id="@+id/itemIcon"
+            style="@style/TileIcon"
+            android:background="@drawable/tile_sage" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:layout_marginStart="12dp">
+            <TextView
+                style="@style/Heading"
+                android:id="@+id/itemTitle"
+                android:textSize="17sp" />
+            <TextView
+                style="@style/Pill"
+                android:id="@+id/itemStatus"
+                android:layout_marginTop="7dp" />
+        </LinearLayout>
+    </LinearLayout>
+    <TextView
+        style="@style/BodyText"
+        android:id="@+id/itemSubtitle"
+        android:layout_marginTop="12dp"
+        android:lineSpacingExtra="4dp" />
+    <LinearLayout
+        style="@style/DashboardRow"
+        android:id="@+id/itemActions"
+        android:layout_marginTop="12dp" />
+</LinearLayout>
