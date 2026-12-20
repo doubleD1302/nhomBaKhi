@@ -1,110 +1,78 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<LinearLayout
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@color/screen_background"
-    android:padding="16dp">
-
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="12dp">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
-
+        android:layout_marginBottom="12dp">
         <com.google.android.material.button.MaterialButton
             android:id="@+id/payrollBackButton"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
-            android:insetLeft="0dp"
-            android:insetTop="0dp"
-            android:insetRight="0dp"
-            android:insetBottom="0dp"
-            android:padding="9dp"
+            style="@style/IconButton"
             android:contentDescription="Quay lại"
-            app:backgroundTint="#FFFFFF"
-            app:cornerRadius="12dp"
-            app:icon="@drawable/ic_back"
-            app:iconGravity="textStart"
-            app:iconPadding="0dp"
-            app:iconSize="20dp"
-            app:iconTint="@null"
-            app:strokeColor="@color/card_border" />
-
+            app:icon="@drawable/ic_back" />
         <TextView
+            style="@style/Heading"
+            android:text="Bảng lương"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="10dp"
-            android:text="Tổng hợp bảng lương"
-            android:textSize="21sp"
-            android:textColor="@color/text_primary"
-            android:textStyle="bold" />
+            android:layout_marginStart="6dp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/payrollRefreshButton"
+            style="@style/IconButton"
+            android:contentDescription="Xem kỳ lương"
+            app:icon="@drawable/ic_refresh" />
     </LinearLayout>
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:background="@drawable/surface_card"
-        android:padding="12dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
-
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            style="@style/FormField"
+            android:hint="Kỳ (YYYY-MM)"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:hint="Kỳ lương (YYYY-MM)"
-            app:boxCornerRadiusTopStart="12dp"
-            app:boxCornerRadiusTopEnd="12dp"
-            app:boxCornerRadiusBottomStart="12dp"
-            app:boxCornerRadiusBottomEnd="12dp"
-            app:boxStrokeColor="#115E59">
-
+            android:layout_marginTop="0dp">
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/payrollPeriod"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="@color/text_primary"
-                android:textColorHint="#64748B"
-                android:inputType="date"
-                android:maxLength="7" />
+                android:inputType="text"
+                android:maxLines="1"
+                android:imeOptions="actionDone" />
         </com.google.android.material.textfield.TextInputLayout>
-
         <com.google.android.material.button.MaterialButton
             android:id="@+id/calculatePayrollButton"
-            android:layout_width="wrap_content"
-            android:layout_height="52dp"
-            android:layout_marginStart="8dp"
+            style="@style/PrimaryButton"
             android:text="Tính kỳ lương"
-            android:textColor="#FFFFFF"
-            android:textAllCaps="false"
-            app:cornerRadius="12dp"
-            app:backgroundTint="#115E59" />
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_marginStart="10dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp" />
     </LinearLayout>
-
     <ProgressBar
         android:id="@+id/payrollProgress"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:layout_marginTop="12dp"
-        android:visibility="gone" />
-
+        style="@style/Indicator" />
     <TextView
+        style="@style/BodyText"
         android:id="@+id/payrollError"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:textColor="#B42318" />
-
+        android:gravity="center"
+        android:accessibilityLiveRegion="polite" />
     <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/payrollList"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
-        android:layout_weight="1" />
+        android:id="@+id/payrollList"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingBottom="16dp"
+        android:paddingTop="8dp" />
 </LinearLayout>

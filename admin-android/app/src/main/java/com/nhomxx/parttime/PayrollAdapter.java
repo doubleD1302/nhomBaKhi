@@ -19,13 +19,15 @@ public class PayrollAdapter extends RecyclerView.Adapter<PayrollAdapter.ViewHold
         public final int id;
         public final String title;
         public final String details;
-        public final boolean pendingApproval;
+        public final String amount;
+        public final String status;
 
-        public PayrollRow(int id, String title, String details, boolean pendingApproval) {
+        public PayrollRow(int id, String title, String details, String amount, String status) {
             this.id = id;
             this.title = title;
             this.details = details;
-            this.pendingApproval = pendingApproval;
+            this.amount = amount;
+            this.status = status;
         }
     }
 
@@ -55,9 +57,11 @@ public class PayrollAdapter extends RecyclerView.Adapter<PayrollAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         PayrollRow row = rows.get(position);
+        AppUi.showStatus(holder.status, row.status);
+        holder.amount.setText(row.amount);
         holder.title.setText(row.title);
         holder.details.setText(row.details);
-        holder.approveButton.setVisibility(row.pendingApproval ? View.VISIBLE : View.GONE);
+        holder.approveButton.setVisibility("CHO_DUYET".equals(row.status) ? View.VISIBLE : View.GONE);
         holder.approveButton.setOnClickListener(v -> onApproveClick.accept(row.id));
     }
 
@@ -68,11 +72,15 @@ public class PayrollAdapter extends RecyclerView.Adapter<PayrollAdapter.ViewHold
 
     static class ViewHolder extends RecyclerView.ViewHolder {
         final TextView title;
+        final TextView status;
+        final TextView amount;
         final TextView details;
         final Button approveButton;
 
         ViewHolder(@NonNull View itemView) {
             super(itemView);
+            status = itemView.findViewById(R.id.payrollItemStatus);
+            amount = itemView.findViewById(R.id.payrollAmount);
             title = itemView.findViewById(R.id.payrollItemTitle);
             details = itemView.findViewById(R.id.payrollItemDetails);
             approveButton = itemView.findViewById(R.id.approvePayrollButton);

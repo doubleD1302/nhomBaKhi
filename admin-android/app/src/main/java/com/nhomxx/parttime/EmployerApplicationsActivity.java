@@ -63,21 +63,20 @@ public class EmployerApplicationsActivity extends ReviewActivity {
                     if (!skills.isEmpty()) {
                         sub.append("\nKỹ năng: ").append(skills);
                     }
-                    sub.append("\nTrạng thái: ").append(status);
 
                     List<ReviewAdapter.ActionSpec> actions = new ArrayList<>();
                     if ("CHO_DUYET".equals(status)) {
-                        actions.add(new ReviewAdapter.ActionSpec("Chấp nhận", 0xFF0F766E, () ->
+                        actions.add(new ReviewAdapter.ActionSpec("Chấp nhận", false, () ->
                                 showConfirmDialog("Chấp nhận ứng viên",
                                         "Duyệt hồ sơ của " + studentName + " cho vị trí \"" + jobTitle + "\"?",
                                         "Chấp nhận", () -> submitDecision(id, "DA_DUYET"))));
-                        actions.add(new ReviewAdapter.ActionSpec("Từ chối", 0xFFB42318, () ->
+                        actions.add(new ReviewAdapter.ActionSpec("Từ chối", true, () ->
                                 showConfirmDialog("Từ chối ứng viên",
                                         "Từ chối hồ sơ của " + studentName + "?",
                                         "Từ chối", () -> submitDecision(id, "TU_CHOI"))));
                     }
 
-                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), actions));
+                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), str(obj, "status"), actions));
                 }
                 showRows(rows);
             }

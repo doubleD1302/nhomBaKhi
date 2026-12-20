@@ -49,7 +49,7 @@ public class EmployerProfileActivity extends AppCompatActivity {
             ApiClient.handleUnauthorized(this);
             return;
         }
-        setContentView(R.layout.activity_employer_profile);
+        AppUi.showScreen(this, R.layout.activity_employer_profile);
 
         statusBanner = findViewById(R.id.employerStatusBanner);
         companyNameInput = findViewById(R.id.companyNameInput);
@@ -133,8 +133,8 @@ public class EmployerProfileActivity extends AppCompatActivity {
                 String reason = str(p, "rejectionReason");
 
                 StringBuilder banner = new StringBuilder();
-                banner.append("Trạng thái: ").append(status)
-                        .append(verified ? " (Đã xác minh)" : " (Chờ xác minh)");
+                banner.append(AppUi.statusLabel(status))
+                        .append(verified ? " · Đã xác minh" : " · Chưa xác minh");
                 if (!reason.isEmpty()) {
                     banner.append("\nLý do từ chối: ").append(reason);
                 }

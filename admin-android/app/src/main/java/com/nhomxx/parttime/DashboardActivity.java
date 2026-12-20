@@ -14,6 +14,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -59,7 +60,7 @@ public class DashboardActivity extends AppCompatActivity {
             return;
         }
 
-        setContentView(R.layout.activity_dashboard);
+        AppUi.showScreen(this, R.layout.activity_dashboard);
 
         dashboardRoleBadge = findViewById(R.id.dashboardRoleBadge);
         dashboardHeading = findViewById(R.id.dashboardHeading);
@@ -87,7 +88,7 @@ public class DashboardActivity extends AppCompatActivity {
         logoutButton.setOnClickListener(v -> confirmLogout());
 
         if (session.isAdmin()) {
-            dashboardRoleBadge.setText("NHOMXX · QUẢN TRỊ VIÊN");
+            dashboardRoleBadge.setText("QUẢN TRỊ VIÊN");
             dashboardHeading.setText(session.getFullName().isEmpty()
                     ? "Trung tâm quản trị"
                     : "Xin chào, " + session.getFullName());
@@ -98,7 +99,7 @@ public class DashboardActivity extends AppCompatActivity {
             employerSection.setVisibility(View.GONE);
             bindAdminButtons();
         } else {
-            dashboardRoleBadge.setText("NHOMXX · NHÀ TUYỂN DỤNG");
+            dashboardRoleBadge.setText("NHÀ TUYỂN DỤNG");
             dashboardHeading.setText(session.getFullName().isEmpty()
                     ? "Cổng nhà tuyển dụng"
                     : "Xin chào, " + session.getFullName());
@@ -180,7 +181,8 @@ public class DashboardActivity extends AppCompatActivity {
 
     private void loadOverview() {
         cancelActiveCalls();
-        dashboardStats.setText("Đang tải số liệu...");
+        dashboardStats.setVisibility(View.VISIBLE);
+        dashboardStats.setText("Đang tải số liệu…");
         if (session.isAdmin()) {
             activeCall = ApiClient.getService(this).getAdminDashboard();
             activeCall.enqueue(new Callback<>() {
@@ -233,14 +235,7 @@ public class DashboardActivity extends AppCompatActivity {
                     String rejectionReason = getStr(p, "rejectionReason");
 
                     employerCompanyName.setText(company.isEmpty() ? "(Chưa cập nhật tên công ty)" : company);
-                    employerStatusBadge.setText(status.isEmpty() ? "CHO_DUYET" : status);
-                    if ("DA_DUYET".equals(status)) {
-                        employerStatusBadge.setBackgroundResource(R.drawable.badge_teal);
-                        employerStatusBadge.setTextColor(0xFF0F766E);
-                    } else {
-                        employerStatusBadge.setBackgroundResource(R.drawable.badge_amber);
-                        employerStatusBadge.setTextColor(0xFF92400E);
-                    }
+                    AppUi.showStatus(employerStatusBadge, status);
                     employerVerifiedText.setText(verified ? "Đã xác minh · Được đăng tin" : "Chưa xác minh");
                     if (!rejectionReason.isEmpty()) {
                         employerRejectionText.setVisibility(View.VISIBLE);
@@ -312,16 +307,12 @@ public class DashboardActivity extends AppCompatActivity {
     }
 
     private void showAddCategoryDialog() {
-        EditText input = new EditText(this);
-        input.setHint("Tên nhóm việc (VD: Pha chế)");
         int pad = Math.round(16 * getResources().getDisplayMetrics().density);
         LinearLayout box = new LinearLayout(this);
         box.setPadding(pad, pad / 2, pad, 0);
-        box.addView(input, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+        EditText input = AppUi.addField(box, "Tên nhóm việc (VD: Pha chế)");
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle("Thêm nhóm việc")
                 .setView(box)
                 .setNegativeButton("Hủy", null)
@@ -368,7 +359,7 @@ public class DashboardActivity extends AppCompatActivity {
     }
 
     private void confirmLogout() {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Đăng xuất")
                 .setMessage("Bạn có chắc chắn muốn đăng xuất?")
                 .setNegativeButton("Hủy", null)

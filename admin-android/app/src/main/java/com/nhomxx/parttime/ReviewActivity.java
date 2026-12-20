@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.JsonObject;
 
 import java.util.List;
@@ -43,7 +44,7 @@ public abstract class ReviewActivity extends AppCompatActivity {
             ApiClient.handleUnauthorized(this);
             return;
         }
-        setContentView(R.layout.activity_review_list);
+        AppUi.showScreen(this, R.layout.activity_review_list);
 
         titleView = findViewById(R.id.reviewTitle);
         filterContainer = findViewById(R.id.reviewFilterContainer);
@@ -87,6 +88,7 @@ public abstract class ReviewActivity extends AppCompatActivity {
     protected abstract void loadItems();
 
     protected void showLoading() {
+        recyclerView.setVisibility(View.GONE);
         progressBar.setVisibility(View.VISIBLE);
         errorView.setVisibility(View.GONE);
         retryButton.setVisibility(View.GONE);
@@ -106,6 +108,8 @@ public abstract class ReviewActivity extends AppCompatActivity {
         errorView.setVisibility(View.GONE);
         retryButton.setVisibility(View.GONE);
         adapter.setRows(rows);
+        recyclerView.setVisibility(rows.isEmpty() ? View.GONE : View.VISIBLE);
+        recyclerView.scrollToPosition(0);
         emptyText.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
@@ -113,6 +117,8 @@ public abstract class ReviewActivity extends AppCompatActivity {
         MaterialButton button = new MaterialButton(this);
         button.setText(label);
         button.setAllCaps(false);
+        button.setTextSize(14);
+        button.setElevation(0);
         float density = getResources().getDisplayMetrics().density;
         button.setCornerRadius(Math.round(999 * density));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
@@ -127,12 +133,15 @@ public abstract class ReviewActivity extends AppCompatActivity {
     }
 
     protected void styleFilterButton(MaterialButton button, boolean active) {
-        button.setBackgroundTintList(ColorStateList.valueOf(active ? 0xFF115E59 : 0xFFE2E8F0));
-        button.setTextColor(active ? 0xFFFFFFFF : 0xFF0F172A);
+        button.setSelected(active);
+        button.setBackgroundTintList(ColorStateList.valueOf(getColor(active ? R.color.brand : R.color.surface)));
+        button.setTextColor(getColor(active ? R.color.on_brand : R.color.muted));
+        button.setStrokeColor(ColorStateList.valueOf(getColor(active ? R.color.brand : R.color.card_border)));
+        button.setStrokeWidth(Math.round(getResources().getDisplayMetrics().density));
     }
 
     protected void showConfirmDialog(String title, String message, String confirmLabel, Runnable onConfirm) {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(title)
                 .setMessage(message)
                 .setNegativeButton("Hủy", null)
@@ -141,16 +150,12 @@ public abstract class ReviewActivity extends AppCompatActivity {
     }
 
     protected void showReasonDialog(String title, String hint, String confirmLabel, Consumer<String> onSubmit) {
-        EditText input = new EditText(this);
-        input.setHint(hint);
         int pad = Math.round(16 * getResources().getDisplayMetrics().density);
         LinearLayout box = new LinearLayout(this);
         box.setPadding(pad, pad / 2, pad, 0);
-        box.addView(input, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+        EditText input = AppUi.addField(box, hint);
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle(title)
                 .setView(box)
                 .setNegativeButton("Hủy", null)

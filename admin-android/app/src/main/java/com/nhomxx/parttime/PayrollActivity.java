@@ -9,12 +9,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -46,7 +46,7 @@ public class PayrollActivity extends AppCompatActivity {
             ApiClient.handleUnauthorized(this);
             return;
         }
-        setContentView(R.layout.activity_payroll);
+        AppUi.showScreen(this, R.layout.activity_payroll);
 
         periodInput = findViewById(R.id.payrollPeriod);
         calculateButton = findViewById(R.id.calculatePayrollButton);
@@ -66,6 +66,9 @@ public class PayrollActivity extends AppCompatActivity {
             periodInput.setText(defaultPeriod);
         }
 
+        findViewById(R.id.payrollRefreshButton).setOnClickListener(v -> {
+            if (validPeriodOrNull() != null) loadPayroll();
+        });
         calculateButton.setOnClickListener(v -> calculatePayroll());
         loadPayroll();
     }
@@ -141,11 +144,9 @@ public class PayrollActivity extends AppCompatActivity {
                     String status = getStr(obj, "status");
 
                     String title = studentName + " · " + company;
-                    String details = "Kỳ " + p
-                            + " · Tổng giờ: " + totalHours + "h"
-                            + "\nTổng tiền: " + String.format("%,d đ", totalAmount).replace(',', '.')
-                            + "\nTrạng thái: " + ("DA_DUYET".equals(status) ? "Đã duyệt chi trả" : "Chờ duyệt");
-                    rows.add(new PayrollAdapter.PayrollRow(id, title, details, "CHO_DUYET".equals(status)));
+                    String details = "Kỳ " + p + "  ·  " + totalHours + " giờ";
+                    String amount = String.format(Locale.US, "%,d đ", totalAmount).replace(',', '.');
+                    rows.add(new PayrollAdapter.PayrollRow(id, title, details, amount, status));
                 }
                 adapter.setRows(rows);
                 if (rows.isEmpty()) {
@@ -200,7 +201,7 @@ public class PayrollActivity extends AppCompatActivity {
     }
 
     private void confirmApprovePayroll(int payrollId) {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Duyệt chi trả")
                 .setMessage("Xác nhận duyệt bảng lương #" + payrollId + "?")
                 .setNegativeButton("Hủy", null)

@@ -19,12 +19,12 @@ public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ViewHolder
 
     public static class ActionSpec {
         public final String label;
-        public final int color;
+        public final boolean destructive;
         public final Runnable onClick;
 
-        public ActionSpec(String label, int color, Runnable onClick) {
+        public ActionSpec(String label, boolean destructive, Runnable onClick) {
             this.label = label;
-            this.color = color;
+            this.destructive = destructive;
             this.onClick = onClick;
         }
     }
@@ -33,12 +33,14 @@ public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ViewHolder
         public final int id;
         public final String title;
         public final String subtitle;
+        public final String status;
         public final List<ActionSpec> actions;
 
-        public ReviewRow(int id, String title, String subtitle, List<ActionSpec> actions) {
+        public ReviewRow(int id, String title, String subtitle, String status, List<ActionSpec> actions) {
             this.id = id;
             this.title = title;
             this.subtitle = subtitle;
+            this.status = status;
             this.actions = actions;
         }
     }
@@ -64,6 +66,7 @@ public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ViewHolder
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         ReviewRow row = rows.get(position);
+        AppUi.showStatus(holder.status, row.status);
         holder.title.setText(row.title);
         holder.subtitle.setText(row.subtitle);
         holder.actionsLayout.removeAllViews();
@@ -75,18 +78,28 @@ public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ViewHolder
 
         holder.actionsLayout.setVisibility(View.VISIBLE);
         float density = holder.itemView.getResources().getDisplayMetrics().density;
-        int marginStart = Math.round(8 * density);
+        boolean stack = row.actions.size() > 2 ||
+                holder.itemView.getResources().getConfiguration().screenWidthDp < 380 ||
+                holder.itemView.getResources().getConfiguration().fontScale > 1.15f;
+        holder.actionsLayout.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
 
         for (ActionSpec spec : row.actions) {
             MaterialButton btn = new MaterialButton(holder.itemView.getContext());
             btn.setText(spec.label);
             btn.setAllCaps(false);
-            btn.setTextColor(0xFFFFFFFF);
-            btn.setBackgroundTintList(ColorStateList.valueOf(spec.color));
+            btn.setTextSize(14);
+            btn.setPaddingRelative(Math.round(10 * density), btn.getPaddingTop(),
+                    Math.round(10 * density), btn.getPaddingBottom());
+            if (spec.destructive) {
+                btn.setTextColor(btn.getContext().getColor(R.color.danger));
+                btn.setBackgroundTintList(ColorStateList.valueOf(btn.getContext().getColor(R.color.rose)));
+            }
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT);
-            params.setMarginStart(marginStart);
+                    stack ? LinearLayout.LayoutParams.MATCH_PARENT : 0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, stack ? 0 : 1);
+            if (!stack && holder.actionsLayout.getChildCount() > 0) {
+                params.setMarginStart(Math.round(8 * density));
+            }
             btn.setLayoutParams(params);
             btn.setOnClickListener(v -> spec.onClick.run());
             holder.actionsLayout.addView(btn);
@@ -99,12 +112,14 @@ public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ViewHolder
     }
 
     static class ViewHolder extends RecyclerView.ViewHolder {
+        final TextView status;
         final TextView title;
         final TextView subtitle;
         final LinearLayout actionsLayout;
 
         ViewHolder(@NonNull View itemView) {
             super(itemView);
+            status = itemView.findViewById(R.id.itemStatus);
             title = itemView.findViewById(R.id.itemTitle);
             subtitle = itemView.findViewById(R.id.itemSubtitle);
             actionsLayout = itemView.findViewById(R.id.itemActions);

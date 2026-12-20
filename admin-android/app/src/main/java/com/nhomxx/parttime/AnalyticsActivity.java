@@ -35,7 +35,7 @@ public class AnalyticsActivity extends AppCompatActivity {
             ApiClient.handleUnauthorized(this);
             return;
         }
-        setContentView(R.layout.activity_analytics);
+        AppUi.showScreen(this, R.layout.activity_analytics);
 
         chartView = findViewById(R.id.jobsChart);
         summaryView = findViewById(R.id.analyticsSummary);
@@ -95,10 +95,10 @@ public class AnalyticsActivity extends AppCompatActivity {
                     }
 
                     bars.add(new CategoryChartView.BarEntry(category, jobCount));
-                    summary.append("• ").append(category)
-                            .append(": ").append(jobCount).append(" tin · Lương TB ")
+                    summary.append(category)
+                            .append("  ·  ").append(jobCount).append(" tin\n")
                             .append(String.format("%,d đ/giờ", avgWage).replace(',', '.'))
-                            .append(" · Gỡ/từ chối: ").append(removed)
+                            .append("  ·  Gỡ hoặc từ chối  ").append(removed)
                             .append("\n\n");
                 }
                 int overallAvg = wageCategories > 0 ? (int) (wageSum / wageCategories) : 0;

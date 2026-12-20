@@ -1,177 +1,115 @@
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true"
-    android:background="@color/screen_background">
-
+    android:fillViewport="true">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:gravity="center_vertical"
-        android:padding="22dp">
-
+        android:padding="16dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="10dp">
+            <TextView
+                style="@style/Heading"
+                android:text="Nhóm Bá Khí · Quản lý"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:textSize="17sp" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/configApiButton"
+                style="@style/IconButton"
+                android:contentDescription="Cấu hình API"
+                app:icon="@drawable/ic_settings" />
+        </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:background="@drawable/hero_gradient"
-            android:padding="18dp">
-
-            <ImageView
-                android:layout_width="56dp"
-                android:layout_height="56dp"
-                android:contentDescription="Logo NHOMXX"
-                android:src="@drawable/ic_brand_logo" />
-
+            android:paddingStart="20dp"
+            android:paddingTop="18dp"
+            android:paddingBottom="18dp"
+            android:paddingEnd="10dp">
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="14dp"
-                android:orientation="vertical">
-
+                android:orientation="vertical"
+                android:layout_weight="1">
                 <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="NHOMXX · QUẢN TRỊ &amp; NTD"
-                    android:textColor="#CCFBF1"
-                    android:textStyle="bold"
-                    android:textSize="11sp"
-                    android:letterSpacing="0.08" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Quản lý việc làm sinh viên"
+                    style="@style/Heading"
+                    android:text="Quản lý\ntuyển dụng"
                     android:textColor="#FFFFFF"
-                    android:textStyle="bold"
-                    android:textSize="20sp" />
+                    android:textSize="24sp" />
+                <TextView
+                    style="@style/BodyText"
+                    android:text="Dành cho nhà tuyển dụng và quản trị viên."
+                    android:textColor="#E5E7FF"
+                    android:layout_marginTop="8dp" />
             </LinearLayout>
+            <ImageView
+                android:layout_width="110dp"
+                android:layout_height="110dp"
+                android:src="@drawable/career"
+                android:importantForAccessibility="no" />
         </LinearLayout>
-
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:orientation="vertical"
-            android:background="@drawable/surface_card"
-            android:padding="18dp">
-
+            style="@style/Panel"
+            android:layout_marginTop="16dp">
+            <TextView
+                style="@style/Heading"
+                android:text="Đăng nhập" />
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="Email quản trị / nhà tuyển dụng"
+                style="@style/FormField"
+                android:hint="Email"
                 app:startIconDrawable="@drawable/ic_email"
-                app:startIconTint="@null"
-                app:boxCornerRadiusTopStart="14dp"
-                app:boxCornerRadiusTopEnd="14dp"
-                app:boxCornerRadiusBottomStart="14dp"
-                app:boxCornerRadiusBottomEnd="14dp"
-                app:boxStrokeColor="#115E59"
-                app:hintTextColor="#115E59">
-
+                android:layout_marginTop="18dp">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/emailInput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="#17332F"
-                    android:textColorHint="#64748B"
-                    android:textSize="15sp"
                     android:inputType="textEmailAddress"
-                    android:autofillHints="emailAddress" />
+                    android:autofillHints="emailAddress"
+                    android:imeOptions="actionNext" />
             </com.google.android.material.textfield.TextInputLayout>
-
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                style="@style/FormField"
                 android:hint="Mật khẩu"
                 app:startIconDrawable="@drawable/ic_lock"
-                app:startIconTint="@null"
-                app:passwordToggleEnabled="true"
-                app:boxCornerRadiusTopStart="14dp"
-                app:boxCornerRadiusTopEnd="14dp"
-                app:boxCornerRadiusBottomStart="14dp"
-                app:boxCornerRadiusBottomEnd="14dp"
-                app:boxStrokeColor="#115E59"
-                app:hintTextColor="#115E59">
-
+                app:endIconMode="password_toggle">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/passwordInput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="#17332F"
-                    android:textColorHint="#64748B"
-                    android:textSize="15sp"
                     android:inputType="textPassword"
-                    android:autofillHints="password" />
+                    android:autofillHints="password"
+                    android:imeOptions="actionDone" />
             </com.google.android.material.textfield.TextInputLayout>
-
             <ProgressBar
                 android:id="@+id/loginProgress"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:layout_marginTop="14dp"
-                android:visibility="gone" />
-
+                style="@style/Indicator" />
+            <TextView
+                style="@style/BodyText"
+                android:id="@+id/loginError"
+                android:textColor="@color/danger"
+                android:accessibilityLiveRegion="polite" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/loginButton"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:layout_marginTop="20dp"
-                android:text="Đăng nhập"
-                android:textColor="#FFFFFF"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                android:textAllCaps="false"
-                app:cornerRadius="14dp"
-                app:backgroundTint="#115E59" />
-
-            <TextView
-                android:id="@+id/loginError"
+                style="@style/PrimaryButton"
+                android:text="Đăng nhập" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/registerEmployerButton"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:text="Đăng ký nhà tuyển dụng"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:gravity="center_horizontal"
-                android:textColor="#B42318"
-                android:textSize="13sp" />
+                android:minHeight="48dp" />
         </LinearLayout>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/registerEmployerButton"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="14dp"
-            android:text="Đăng ký tài khoản Nhà tuyển dụng"
-            android:textColor="#115E59"
-            android:textAllCaps="false"
-            android:textStyle="bold"
-            app:icon="@drawable/ic_add"
-            app:iconTint="@null"
-            app:iconGravity="textStart"
-            app:cornerRadius="14dp"
-            app:strokeColor="#B8D2CB" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/configApiButton"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="Cấu hình máy chủ API"
-            android:textColor="#52615F"
-            android:textAllCaps="false"
-            app:icon="@drawable/ic_settings"
-            app:iconTint="@null"
-            app:iconGravity="textStart" />
-
     </LinearLayout>
 </ScrollView>

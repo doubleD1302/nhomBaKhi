@@ -49,13 +49,13 @@ public class CategoryChartView extends View {
 
     private void init(Context context) {
         float density = context.getResources().getDisplayMetrics().density;
-        barPaint.setColor(0xFF0F766E);
-        gridPaint.setColor(0xFFDCE7E4);
+        barPaint.setColor(context.getColor(R.color.brand));
+        gridPaint.setColor(context.getColor(R.color.card_border));
         gridPaint.setStrokeWidth(density);
-        labelPaint.setColor(0xFF334155);
+        labelPaint.setColor(context.getColor(R.color.muted));
         labelPaint.setTextSize(11 * density);
         labelPaint.setTextAlign(Paint.Align.CENTER);
-        valuePaint.setColor(0xFF0F172A);
+        valuePaint.setColor(context.getColor(R.color.text_primary));
         valuePaint.setTextSize(12 * density);
         valuePaint.setFakeBoldText(true);
         valuePaint.setTextAlign(Paint.Align.CENTER);
@@ -66,6 +66,11 @@ public class CategoryChartView extends View {
         if (nextEntries != null) {
             entries.addAll(nextEntries);
         }
+        StringBuilder descriptions = new StringBuilder();
+        for (BarEntry entry : entries) {
+            descriptions.append(entry.label).append(", ").append(entry.jobCount).append(" tin. ");
+        }
+        setContentDescription(descriptions.toString());
         requestLayout();
         invalidate();
     }
@@ -123,6 +128,7 @@ public class CategoryChartView extends View {
             float ratio = entry.jobCount / (float) maxVal;
             float barTop = chartBottom - ratio * chartHeight;
             barRect.set(centerX - barWidth / 2f, barTop, centerX + barWidth / 2f, chartBottom);
+            barPaint.setColor(getContext().getColor(entry.jobCount == maxVal ? R.color.brand : R.color.tint));
             canvas.drawRoundRect(barRect, radius, radius, barPaint);
 
             canvas.drawText(String.valueOf(entry.jobCount), centerX, barTop - 6 * density, valuePaint);

@@ -1,0 +1,18 @@
+<resources>
+    <bool name="light_bars">false</bool>
+    <color name="brand">#BDBAFF</color>
+    <color name="on_brand">#202051</color>
+    <color name="gold">#FFCD62</color>
+    <color name="screen_background">#101222</color>
+    <color name="surface">#1B1E33</color>
+    <color name="tint">#323161</color>
+    <color name="text_primary">#F4F4FF</color>
+    <color name="muted">#BDC1D7</color>
+    <color name="card_border">#343853</color>
+    <color name="danger">#FFB1B9</color>
+    <color name="rose">#4C222F</color>
+    <color name="success">#7AEACA</color>
+    <color name="mint">#153D39</color>
+    <color name="amber">#FFD57E</color>
+    <color name="cream">#4A321F</color>
+</resources>

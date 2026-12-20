@@ -13,6 +13,7 @@ import android.widget.Spinner;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -31,7 +32,7 @@ public class EmployerJobsActivity extends ReviewActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         titleView.setText("Tin tuyển dụng của tôi");
-        addFilterChip("+ Đăng tin mới", true, v -> openCreateJobFlow());
+        addFilterChip("＋  Đăng tin mới", true, v -> openCreateJobFlow());
         loadItems();
     }
 
@@ -57,16 +58,15 @@ public class EmployerJobsActivity extends ReviewActivity {
                     JsonObject obj = elem.getAsJsonObject();
                     int id = numInt(obj, "id");
                     String title = str(obj, "title");
-                    String status = str(obj, "status");
                     String reason = str(obj, "rejectionReason");
 
                     StringBuilder sub = new StringBuilder();
-                    sub.append("Mã tin: #").append(id).append(" · Trạng thái: ").append(status);
+                    sub.append("Mã tin: #").append(id);
                     String createdAt = str(obj, "createdAt");
-                    if (!createdAt.isEmpty()) sub.append("\nNgày tạo: ").append(createdAt);
+                    if (!createdAt.isEmpty()) sub.append("\nNgày tạo: ").append(AppUi.localTimestamp(createdAt));
                     if (!reason.isEmpty()) sub.append("\nLý do từ chối/gỡ: ").append(reason);
 
-                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), List.of()));
+                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), str(obj, "status"), java.util.Collections.emptyList()));
                 }
                 showRows(rows);
             }
@@ -125,44 +125,30 @@ public class EmployerJobsActivity extends ReviewActivity {
         catSpinner.setAdapter(spinnerAdapter);
         box.addView(catSpinner);
 
-        EditText titleEt = new EditText(this);
-        titleEt.setHint("Tiêu đề công việc");
-        box.addView(titleEt);
+        EditText titleEt = AppUi.addField(box, "Tiêu đề công việc");
 
-        EditText descEt = new EditText(this);
-        descEt.setHint("Mô tả công việc");
+        EditText descEt = AppUi.addField(box, "Mô tả công việc");
         descEt.setMinLines(2);
-        box.addView(descEt);
 
-        EditText locationEt = new EditText(this);
-        locationEt.setHint("Địa điểm (VD: Quận 1, TP.HCM)");
-        box.addView(locationEt);
+        EditText locationEt = AppUi.addField(box, "Địa điểm làm việc");
 
-        EditText latEt = new EditText(this);
-        latEt.setHint("Vĩ độ (latitude)");
+        EditText latEt = AppUi.addField(box, "Vĩ độ");
         latEt.setText("10.7769");
         latEt.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL | InputType.TYPE_NUMBER_FLAG_SIGNED);
-        box.addView(latEt);
 
-        EditText lonEt = new EditText(this);
-        lonEt.setHint("Kinh độ (longitude)");
+        EditText lonEt = AppUi.addField(box, "Kinh độ");
         lonEt.setText("106.7009");
         lonEt.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL | InputType.TYPE_NUMBER_FLAG_SIGNED);
-        box.addView(lonEt);
 
-        EditText wageEt = new EditText(this);
-        wageEt.setHint("Lương theo giờ (VNĐ)");
+        EditText wageEt = AppUi.addField(box, "Lương theo giờ (VNĐ)");
         wageEt.setText("35000");
         wageEt.setInputType(InputType.TYPE_CLASS_NUMBER);
-        box.addView(wageEt);
 
-        EditText headcountEt = new EditText(this);
-        headcountEt.setHint("Số lượng cần tuyển");
+        EditText headcountEt = AppUi.addField(box, "Số lượng cần tuyển");
         headcountEt.setText("2");
         headcountEt.setInputType(InputType.TYPE_CLASS_NUMBER);
-        box.addView(headcountEt);
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle("Đăng tin tuyển dụng mới")
                 .setView(scroll)
                 .setNegativeButton("Hủy", null)

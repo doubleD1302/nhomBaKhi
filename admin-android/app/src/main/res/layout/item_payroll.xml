@@ -1,47 +1,29 @@
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    style="@style/Panel"
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginVertical="6dp"
-    app:cardCornerRadius="18dp"
-    app:cardElevation="0dp"
-    app:cardBackgroundColor="#FFFFFF"
-    app:strokeColor="@color/card_border"
-    app:strokeWidth="1dp">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
-
-        <TextView
-            android:id="@+id/payrollItemTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textStyle="bold"
-            android:textColor="@color/text_primary"
-            android:textSize="16sp" />
-
-        <TextView
-            android:id="@+id/payrollItemDetails"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:lineSpacingExtra="3dp"
-            android:textColor="#52615F"
-            android:textSize="13sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/approvePayrollButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:layout_marginTop="8dp"
-            android:text="Duyệt chi trả"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFF"
-            app:backgroundTint="@color/teal_dark"
-            app:cornerRadius="12dp" />
-    </LinearLayout>
-</com.google.android.material.card.MaterialCardView>
+    android:layout_marginBottom="12dp">
+    <TextView
+        style="@style/Pill"
+        android:id="@+id/payrollItemStatus" />
+    <TextView
+        style="@style/Heading"
+        android:id="@+id/payrollItemTitle"
+        android:textSize="17sp"
+        android:layout_marginTop="12dp" />
+    <TextView
+        style="@style/BodyText"
+        android:id="@+id/payrollItemDetails"
+        android:layout_marginTop="8dp"
+        android:lineSpacingExtra="5dp" />
+    <TextView
+        style="@style/Heading"
+        android:id="@+id/payrollAmount"
+        android:layout_marginTop="10dp"
+        android:textColor="@color/brand" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/approvePayrollButton"
+        style="@style/PrimaryButton"
+        android:text="Duyệt chi trả"
+        android:layout_marginTop="10dp" />
+</LinearLayout>

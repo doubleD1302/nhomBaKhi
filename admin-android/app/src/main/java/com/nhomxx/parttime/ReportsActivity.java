@@ -86,19 +86,18 @@ public class ReportsActivity extends ReviewActivity {
                     sub.append("\nNội dung: ").append(str(obj, "description"));
                     String evidence = str(obj, "evidenceUrl");
                     if (!evidence.isEmpty()) sub.append("\nBằng chứng: ").append(evidence);
-                    sub.append("\nTrạng thái: ").append(str(obj, "status"));
 
                     List<ReviewAdapter.ActionSpec> actions = new ArrayList<>();
                     if ("CHO_XU_LY".equals(currentStatus)) {
-                        actions.add(new ReviewAdapter.ActionSpec("Xác nhận vi phạm", 0xFFB42318, () ->
+                        actions.add(new ReviewAdapter.ActionSpec("Xác nhận vi phạm", true, () ->
                                 showReasonDialog("Kết luận vi phạm", "Nhập kết luận xử lý...",
                                         "Xác nhận", conclusion -> submitReview(id, "CONFIRMED", conclusion))));
-                        actions.add(new ReviewAdapter.ActionSpec("Bác bỏ", 0xFF475569, () ->
+                        actions.add(new ReviewAdapter.ActionSpec("Bác bỏ", false, () ->
                                 showReasonDialog("Bác bỏ báo cáo", "Nhập kết luận kiểm tra...",
                                         "Bác bỏ", conclusion -> submitReview(id, "DISMISSED", conclusion))));
                     }
 
-                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), actions));
+                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), str(obj, "status"), actions));
                 }
                 showRows(rows);
             }

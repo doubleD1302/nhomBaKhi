@@ -97,23 +97,23 @@ public class EmployersActivity extends ReviewActivity {
 
                     List<ReviewAdapter.ActionSpec> actions = new ArrayList<>();
                     if (!"DA_DUYET".equals(currentStatus) && !"BI_KHOA".equals(currentStatus)) {
-                        actions.add(new ReviewAdapter.ActionSpec("Duyệt", 0xFF0F766E, () ->
+                        actions.add(new ReviewAdapter.ActionSpec("Duyệt", false, () ->
                                 showConfirmDialog("Duyệt nhà tuyển dụng",
                                         "Xác nhận duyệt và xác minh \"" + title + "\"?",
                                         "Duyệt", () -> submitReview(id, "APPROVE", ""))));
                     }
                     if ("CHO_DUYET".equals(currentStatus)) {
-                        actions.add(new ReviewAdapter.ActionSpec("Từ chối", 0xFFD97706, () ->
+                        actions.add(new ReviewAdapter.ActionSpec("Từ chối", true, () ->
                                 showReasonDialog("Từ chối hồ sơ NTD", "Nhập lý do từ chối...",
                                         "Xác nhận từ chối", reasonText -> submitReview(id, "REJECT", reasonText))));
                     }
                     if (!"BI_KHOA".equals(currentStatus)) {
-                        actions.add(new ReviewAdapter.ActionSpec("Khóa TK", 0xFFB42318, () ->
+                        actions.add(new ReviewAdapter.ActionSpec("Khóa tài khoản", true, () ->
                                 showReasonDialog("Khóa tài khoản NTD", "Nhập lý do khóa tài khoản...",
                                         "Khóa tài khoản", reasonText -> submitReview(id, "BLOCK", reasonText))));
                     }
 
-                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), actions));
+                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), str(obj, "status"), actions));
                 }
                 showRows(rows);
             }

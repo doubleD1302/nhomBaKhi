@@ -10,6 +10,8 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.view.inputmethod.EditorInfo;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -18,6 +20,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.JsonObject;
 
 import java.nio.charset.StandardCharsets;
@@ -50,7 +53,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        setContentView(R.layout.activity_login);
+        AppUi.showScreen(this, R.layout.activity_login);
 
         emailInput = findViewById(R.id.emailInput);
         passwordInput = findViewById(R.id.passwordInput);
@@ -65,6 +68,11 @@ public class MainActivity extends AppCompatActivity {
             passwordInput.setText(savedInstanceState.getString(STATE_PASSWORD, ""));
         }
 
+        passwordInput.setOnEditorActionListener((view, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_DONE || !loginButton.isEnabled()) return false;
+            attemptLogin();
+            return true;
+        });
         loginButton.setOnClickListener(v -> attemptLogin());
         registerEmployerButton.setOnClickListener(v -> showRegisterEmployerDialog());
         configApiButton.setOnClickListener(v -> showApiConfigDialog());
@@ -157,28 +165,22 @@ public class MainActivity extends AppCompatActivity {
         int pad = Math.round(16 * getResources().getDisplayMetrics().density);
         container.setPadding(pad, pad / 2, pad, 0);
 
-        EditText fullNameEt = new EditText(this);
-        fullNameEt.setHint("Họ tên người đại diện");
-        container.addView(fullNameEt);
+        EditText fullNameEt = AppUi.addField(container, "Họ tên người đại diện");
 
-        EditText emailEt = new EditText(this);
-        emailEt.setHint("Email đăng nhập");
+        EditText emailEt = AppUi.addField(container, "Email đăng nhập");
         emailEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        container.addView(emailEt);
 
-        EditText phoneEt = new EditText(this);
-        phoneEt.setHint("Số điện thoại");
+        EditText phoneEt = AppUi.addField(container, "Số điện thoại");
         phoneEt.setInputType(InputType.TYPE_CLASS_PHONE);
-        container.addView(phoneEt);
 
-        EditText passwordEt = new EditText(this);
-        passwordEt.setHint("Mật khẩu (tối thiểu 8 ký tự)");
+        EditText passwordEt = AppUi.addField(container, "Mật khẩu (tối thiểu 8 ký tự)");
         passwordEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        container.addView(passwordEt);
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Đăng ký Nhà tuyển dụng")
-                .setView(container)
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(container);
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle("Đăng ký nhà tuyển dụng")
+                .setView(scroll)
                 .setNegativeButton("Hủy", null)
                 .setPositiveButton("Đăng ký", null)
                 .create();
@@ -238,19 +240,15 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showApiConfigDialog() {
-        EditText urlEt = new EditText(this);
-        urlEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        urlEt.setText(session.getApiBaseUrl());
-        urlEt.setHint("http://10.0.2.2:3000/api/");
 
         int pad = Math.round(16 * getResources().getDisplayMetrics().density);
         LinearLayout box = new LinearLayout(this);
         box.setPadding(pad, pad / 2, pad, 0);
-        box.addView(urlEt, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+        EditText urlEt = AppUi.addField(box, "Địa chỉ API");
+        urlEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        urlEt.setText(session.getApiBaseUrl());
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle("Cấu hình địa chỉ API")
                 .setMessage("Emulator: http://10.0.2.2:3000/api/\nĐể trống để dùng mặc định.")
                 .setView(box)

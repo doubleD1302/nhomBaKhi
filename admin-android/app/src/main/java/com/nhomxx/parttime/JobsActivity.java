@@ -93,23 +93,23 @@ public class JobsActivity extends ReviewActivity {
 
                     List<ReviewAdapter.ActionSpec> actions = new ArrayList<>();
                     if (!"DA_DUYET".equals(currentStatus)) {
-                        actions.add(new ReviewAdapter.ActionSpec("Duyệt", 0xFF0F766E, () ->
+                        actions.add(new ReviewAdapter.ActionSpec("Duyệt", false, () ->
                                 showConfirmDialog("Duyệt tin tuyển dụng",
                                         "Công khai tin \"" + title + "\"?",
                                         "Duyệt", () -> submitReview(id, "APPROVE", ""))));
                     }
                     if ("CHO_DUYET".equals(currentStatus)) {
-                        actions.add(new ReviewAdapter.ActionSpec("Từ chối", 0xFFD97706, () ->
+                        actions.add(new ReviewAdapter.ActionSpec("Từ chối", true, () ->
                                 showReasonDialog("Từ chối tin tuyển dụng", "Nhập lý do từ chối...",
                                         "Từ chối", reasonText -> submitReview(id, "REJECT", reasonText))));
                     }
                     if (!"DA_GO".equals(currentStatus)) {
-                        actions.add(new ReviewAdapter.ActionSpec("Gỡ tin", 0xFFB42318, () ->
+                        actions.add(new ReviewAdapter.ActionSpec("Gỡ tin", true, () ->
                                 showReasonDialog("Gỡ tin vi phạm", "Nhập lý do gỡ tin...",
                                         "Gỡ tin", reasonText -> submitReview(id, "REMOVE", reasonText))));
                     }
 
-                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), actions));
+                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), str(obj, "status"), actions));
                 }
                 showRows(rows);
             }

@@ -1,8 +1,18 @@
 <resources>
-    <color name="teal_primary">#0F766E</color>
-    <color name="teal_dark">#115E59</color>
-    <color name="amber_accent">#F59E0B</color>
-    <color name="screen_background">#F4F8F7</color>
-    <color name="card_border">#DCE7E4</color>
-    <color name="text_primary">#17332F</color>
+    <bool name="light_bars">true</bool>
+    <color name="brand">#4746CE</color>
+    <color name="on_brand">#FFFFFF</color>
+    <color name="gold">#FFB725</color>
+    <color name="screen_background">#F5F6FC</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="tint">#EBEAFF</color>
+    <color name="text_primary">#181C37</color>
+    <color name="muted">#565F79</color>
+    <color name="card_border">#E1E4F0</color>
+    <color name="danger">#B12B42</color>
+    <color name="rose">#FDE8EB</color>
+    <color name="success">#006950</color>
+    <color name="mint">#D8F8EC</color>
+    <color name="amber">#864703</color>
+    <color name="cream">#FFF0CF</color>
 </resources>

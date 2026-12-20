@@ -58,24 +58,23 @@ public class TimeRecordsActivity extends ReviewActivity {
                     if ("CAN_DUYET_THU_CONG".equals(status)) {
                         sub.append("Cảnh báo: Check-in ngoài bán kính 200m - Cần duyệt thủ công\n");
                     }
-                    sub.append("Check-in: ").append(str(obj, "checkInAt"));
+                    sub.append("Check-in: ").append(AppUi.localTimestamp(str(obj, "checkInAt")));
                     String checkOut = str(obj, "checkOutAt");
-                    sub.append("\nCheck-out: ").append(checkOut.isEmpty() ? "(Chưa check-out)" : checkOut);
+                    sub.append("\nCheck-out: ").append(checkOut.isEmpty() ? "Chưa ra ca" : AppUi.localTimestamp(checkOut));
                     String hours = str(obj, "hours");
                     sub.append("\nSố giờ: ").append(hours.isEmpty() ? "0" : hours).append(" giờ");
-                    sub.append(" · Trạng thái: ").append(status);
 
                     List<ReviewAdapter.ActionSpec> actions = new ArrayList<>();
-                    actions.add(new ReviewAdapter.ActionSpec("Duyệt công", 0xFF0F766E, () ->
+                    actions.add(new ReviewAdapter.ActionSpec("Duyệt công", false, () ->
                             showConfirmDialog("Duyệt chấm công",
                                     "Xác nhận duyệt bản ghi chấm công của " + str(obj, "studentName") + "?",
                                     "Duyệt", () -> submitReview(id, "APPROVE"))));
-                    actions.add(new ReviewAdapter.ActionSpec("Từ chối", 0xFFB42318, () ->
+                    actions.add(new ReviewAdapter.ActionSpec("Từ chối", true, () ->
                             showConfirmDialog("Từ chối chấm công",
                                     "Từ chối bản ghi chấm công của " + str(obj, "studentName") + "?",
                                     "Từ chối", () -> submitReview(id, "REJECT"))));
 
-                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), actions));
+                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), str(obj, "status"), actions));
                 }
                 showRows(rows);
             }

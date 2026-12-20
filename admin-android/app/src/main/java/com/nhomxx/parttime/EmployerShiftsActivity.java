@@ -13,6 +13,7 @@ import android.widget.Spinner;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -34,7 +35,7 @@ public class EmployerShiftsActivity extends ReviewActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         titleView.setText("Quản lý ca làm việc");
-        addFilterChip("+ Tạo ca làm", true, v -> openCreateShiftFlow());
+        addFilterChip("＋  Tạo ca làm", true, v -> openCreateShiftFlow());
         loadItems();
     }
 
@@ -60,18 +61,15 @@ public class EmployerShiftsActivity extends ReviewActivity {
                     JsonObject obj = elem.getAsJsonObject();
                     int id = numInt(obj, "id");
                     String title = str(obj, "title");
-                    String workDate = str(obj, "workDate");
-                    if (workDate.length() >= 10) {
-                        workDate = workDate.substring(0, 10);
-                    }
-                    String startTime = str(obj, "startTime");
-                    String endTime = str(obj, "endTime");
+                    String workDate = AppUi.shiftDate(str(obj, "workDate"));
+                    String startTime = AppUi.shiftTime(str(obj, "startTime"));
+                    String endTime = AppUi.shiftTime(str(obj, "endTime"));
                     int needed = numInt(obj, "neededWorkers");
                     int claimed = numInt(obj, "claimedWorkers");
 
-                    String sub = "Ngày: " + workDate + " · " + startTime + " - " + endTime
+                    String sub = workDate + "  ·  " + startTime + " – " + endTime
                             + "\nĐã nhận: " + claimed + " / " + needed + " người";
-                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub, List.of()));
+                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub, "", java.util.Collections.emptyList()));
                 }
                 showRows(rows);
             }
@@ -136,28 +134,20 @@ public class EmployerShiftsActivity extends ReviewActivity {
         cal.add(Calendar.DAY_OF_MONTH, 1);
         String tomorrow = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.getTime());
 
-        EditText dateEt = new EditText(this);
-        dateEt.setHint("Ngày làm (YYYY-MM-DD)");
+        EditText dateEt = AppUi.addField(box, "Ngày làm (YYYY-MM-DD)");
         dateEt.setText(tomorrow);
-        box.addView(dateEt);
 
-        EditText startEt = new EditText(this);
-        startEt.setHint("Giờ bắt đầu (HH:mm)");
+        EditText startEt = AppUi.addField(box, "Giờ bắt đầu (HH:mm)");
         startEt.setText("08:00");
-        box.addView(startEt);
 
-        EditText endEt = new EditText(this);
-        endEt.setHint("Giờ kết thúc (HH:mm)");
+        EditText endEt = AppUi.addField(box, "Giờ kết thúc (HH:mm)");
         endEt.setText("12:00");
-        box.addView(endEt);
 
-        EditText neededEt = new EditText(this);
-        neededEt.setHint("Số người cần");
+        EditText neededEt = AppUi.addField(box, "Số người cần");
         neededEt.setText("2");
         neededEt.setInputType(InputType.TYPE_CLASS_NUMBER);
-        box.addView(neededEt);
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle("Tạo ca làm mới")
                 .setView(scroll)
                 .setNegativeButton("Hủy", null)
