@@ -80,6 +80,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _openApiConfigDialog() async {
     final updated = await showApiConfigDialog(context, widget.apiClient);
     if (updated && mounted) {
+      if (widget.apiClient.token == null) return widget.onLogout();
       setState(() {});
     }
   }

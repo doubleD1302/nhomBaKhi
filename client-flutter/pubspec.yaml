@@ -1,7 +1,7 @@
 name: nhomxx_student_jobs
-description: Student part-time job platform client app.
+description: HakiJob for students, employers and administrators.
 publish_to: none
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ">=3.5.0 <4.0.0"

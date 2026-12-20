@@ -11,7 +11,15 @@ Dự án xây dựng ứng dụng tìm việc bán thời gian cho sinh viên. S
 | ![Tìm việc làm trên HakiJob](docs/HakiJob/sinh-vien.png) | ![Trang doanh nghiệp](docs/HakiJob/nha-tuyen-dung.png) | ![Tổng quan hệ thống](docs/HakiJob/quan-tri.png) |
 | Tìm việc theo lịch học, ứng tuyển và theo dõi ca làm. | Quản lý tin đăng, hồ sơ ứng viên và lịch tuyển dụng. | Kiểm duyệt hồ sơ, tin đăng, báo cáo và bảng lương. |
 
-Sinh viên dùng **HakiJob**. Nhà tuyển dụng và quản trị viên đăng nhập **HakiJob · Quản lý**. Ứng dụng tự hiển thị giao diện theo vai trò của tài khoản. Ảnh chụp sử dụng dữ liệu mẫu trên máy ảo Android 14.
+**Một ứng dụng, ba giao diện.** Mở HakiJob và chọn **Đăng ký** để tạo tài khoản **Sinh viên** hoặc **Nhà tuyển dụng**. Quản trị viên dùng tài khoản được cấp riêng. Mọi người đăng nhập bằng email và mật khẩu trên cùng một màn hình. HakiJob mở đúng giao diện theo vai trò máy chủ trả về.
+
+| Đăng nhập chung | Đăng ký sinh viên | Đăng ký nhà tuyển dụng |
+| --- | --- | --- |
+| ![Đăng nhập HakiJob](docs/HakiJob/dang-nhap.png) | ![Chọn Sinh viên](docs/HakiJob/dang-ky-sv.png) | ![Chọn Nhà tuyển dụng](docs/HakiJob/dang-ky-ntd.png) |
+
+Ảnh chụp trên Android 14 với dữ liệu mẫu. Xem [hướng dẫn chạy và tạo APK](HUONG_DAN_CHAY_PROJECT.txt).
+
+Phiên bản 1.1.0 gộp hai bản cài đặt thành một. Các mục 7–9 trong [bảng tự kiểm ban đầu](PHU_LUC_4_CHECKLIST.txt) mô tả cách kiểm thử hai APK trước đây. Với bản gộp, hãy thử lần lượt ba vai trò trên cùng một thiết bị và kiểm tra dữ liệu sau mỗi lần chuyển tài khoản.
 
 **[Theo dõi tiến độ và phân công công việc dành cho giảng viên](https://doubled1302.github.io/nhomBaKhi/lecturer.html)**
 
@@ -88,7 +96,7 @@ Các sơ đồ dưới đây chia chức năng theo ba nhóm người dùng. M�
 ```mermaid
 flowchart LR
     SV["Sinh viên"]
-    subgraph APP_SV["Ứng dụng dành cho sinh viên"]
+    subgraph APP_SV["Giao diện dành cho sinh viên"]
         SV1([Đăng ký và đăng nhập])
         SV2([Cập nhật hồ sơ và lịch rảnh])
         SV3([Tìm kiếm và xem tin tuyển dụng])
@@ -449,7 +457,7 @@ Ví dụ, sinh viên có hai ca đã duyệt, mỗi ca 4 giờ, mức lương 25
 <summary><strong>8. Cách tổ chức hệ thống</strong></summary>
 
 
-Hệ thống có ba nhóm người dùng nhưng được chia thành **hai ứng dụng di động**. Cả hai ứng dụng gửi thao tác đến **một phần xử lý chung** và sử dụng **cùng một kho dữ liệu**. Cách tổ chức này giúp thông tin tuyển dụng, ứng tuyển và giờ làm được theo dõi xuyên suốt giữa các bên.
+HakiJob đóng gói cả ba giao diện vào một APK Android. Mọi vai trò dùng chung API và cơ sở dữ liệu. Ứng dụng xác nhận lại phiên qua `/api/auth/me` khi mở lại. Máy chủ kiểm tra quyền trên từng yêu cầu.
 
 <details>
 <summary><strong>8.1. Mỗi thành phần phụ trách việc gì?</strong></summary>
@@ -457,9 +465,10 @@ Hệ thống có ba nhóm người dùng nhưng được chia thành **hai ứng
 
 | Thành phần | Vai trò trong hệ thống |
 | --- | --- |
-| Ứng dụng sinh viên | Là nơi sinh viên cập nhật hồ sơ, tìm việc, ứng tuyển, nhận ca, chấm công và xem bảng lương |
-| Ứng dụng nhà tuyển dụng và quản trị | Dùng chung một ứng dụng, hiển thị chức năng theo tài khoản đăng nhập. Nhà tuyển dụng quản lý tuyển dụng của mình; quản trị viên kiểm duyệt và xử lý các vấn đề trong hệ thống |
-| Phần xử lý chung | Tiếp nhận thao tác từ hai ứng dụng, kiểm tra người thực hiện và điều kiện nghiệp vụ, đọc hoặc lưu dữ liệu rồi trả kết quả |
+| Giao diện sinh viên | Là nơi sinh viên cập nhật hồ sơ, tìm việc, ứng tuyển, nhận ca, chấm công và xem bảng lương |
+| Giao diện nhà tuyển dụng | Quản lý hồ sơ doanh nghiệp, tin đăng, ca làm và ứng viên |
+| Giao diện quản trị | Duyệt hồ sơ, tin đăng, chấm công, lương và báo cáo |
+| Phần xử lý chung | Tiếp nhận thao tác từ HakiJob, kiểm tra người thực hiện và điều kiện nghiệp vụ, đọc hoặc lưu dữ liệu rồi trả kết quả |
 | Kho dữ liệu chung | Lưu tài khoản, hồ sơ, tin tuyển dụng, ứng tuyển, ca làm, chấm công, bảng lương và báo cáo vi phạm để các bên tra cứu khi cần |
 
 Ví dụ, kết quả duyệt hồ sơ do nhà tuyển dụng thực hiện được lưu tại phần dữ liệu chung. Khi sinh viên mở danh sách đã ứng tuyển và tải dữ liệu, ứng dụng lấy kết quả đó để hiển thị.
@@ -468,20 +477,19 @@ Ví dụ, kết quả duyệt hồ sơ do nhà tuyển dụng thực hiện đư
 </details>
 
 <details>
-<summary><strong>8.2. Hai ứng dụng trao đổi với hệ thống ra sao?</strong></summary>
+<summary><strong>8.2. HakiJob trao đổi với hệ thống ra sao?</strong></summary>
 
 
 ```mermaid
 flowchart TD
-    SV["Sinh viên"] --> APP_SV["Ứng dụng sinh viên"]
-    NTD["Nhà tuyển dụng"] --> APP_QL["Ứng dụng nhà tuyển dụng và quản trị"]
-    QT["Quản trị viên"] --> APP_QL
-    APP_SV <-->|"Gửi thao tác và nhận kết quả"| XL["Phần xử lý chung"]
-    APP_QL <-->|"Gửi thao tác và nhận kết quả"| XL
+    SV["Sinh viên"] --> APP["HakiJob"]
+    NTD["Nhà tuyển dụng"] --> APP
+    QT["Quản trị viên"] --> APP
+    APP <-->|"Gửi thao tác và nhận kết quả"| XL["Phần xử lý chung"]
     XL <-->|"Đọc và lưu thông tin"| DL[("Kho dữ liệu chung")]
 ```
 
-Người dùng thao tác trên ứng dụng. Ứng dụng gửi yêu cầu đến phần xử lý chung; phần này kiểm tra và làm việc với kho dữ liệu, sau đó gửi kết quả về để ứng dụng hiển thị. Hai ứng dụng cùng đọc thông tin đã được lưu nên có thể theo dõi kết quả xử lý của nhau khi tải lại dữ liệu.
+Khi một vai trò cập nhật dữ liệu, các vai trò liên quan thấy kết quả sau khi tải lại. Ví dụ, sinh viên có thể xem kết quả duyệt hồ sơ trong danh sách ứng tuyển.
 
 
 </details>
@@ -522,13 +530,13 @@ Chẳng hạn, một nhà tuyển dụng có thể xét hồ sơ ứng tuyển v
 
 | Thư mục | Nội dung |
 | --- | --- |
-| `client-flutter` | Ứng dụng dành cho sinh viên |
-| `admin-android` | Ứng dụng dành cho nhà tuyển dụng và quản trị viên |
+| `client-flutter` | HakiJob, đăng nhập chung và các màn hình sinh viên bằng Flutter |
+| `client-flutter/android/management` | Thư viện Java/XML cho nhà tuyển dụng và quản trị viên, được biên dịch vào HakiJob |
 | `backend` | Phần xử lý chung và các thao tác làm việc với dữ liệu |
 | `docs` | Tài liệu thiết kế và hồ sơ của đồ án |
 | `web-dashboard` | Website theo dõi công việc, phân công và tiến độ của nhóm |
 
-Website tiến độ phục vụ việc theo dõi đồ án. Giảng viên dùng trang này để xem nhiệm vụ, thời hạn và tình hình thực hiện của từng thành viên. Thao tác cập nhật tiến độ của nhóm không làm thay đổi hồ sơ ứng tuyển, ca làm hay bảng lương trong hai ứng dụng.
+Website tiến độ phục vụ việc theo dõi đồ án. Giảng viên dùng trang này để xem nhiệm vụ, thời hạn và tình hình thực hiện của từng thành viên. Thao tác cập nhật tiến độ của nhóm không làm thay đổi hồ sơ ứng tuyển, ca làm hay bảng lương trong HakiJob.
 
 
 </details>
@@ -543,8 +551,8 @@ Website tiến độ phục vụ việc theo dõi đồ án. Giảng viên dùng
 | Thành viên | MSSV | Phần việc phụ trách |
 | --- | --- | --- |
 | Nguyễn Đức Đạt | 231A290126 | Xử lý nghiệp vụ chung, kết nối dữ liệu và triển khai hệ thống |
-| Nguyễn Đỗ Hoàng Anh | 231A0290111 | Ứng dụng Android dành cho nhà tuyển dụng và quản trị viên |
-| Hà Gia Bảo | 231A010014 | Ứng dụng dành cho sinh viên |
+| Nguyễn Đỗ Hoàng Anh | 231A0290111 | Giao diện Android dành cho nhà tuyển dụng và quản trị viên |
+| Hà Gia Bảo | 231A010014 | Giao diện dành cho sinh viên |
 | Võ Trần Kim Tuyến | 241A310165 | Thiết kế dữ liệu, nghiệp vụ ca làm, chấm công, bảng lương và kiểm thử |
 
 README trình bày mục tiêu, chức năng và cách hoạt động của dự án. Tình hình thực hiện từng công việc được cập nhật tại trang tiến độ ở đầu tài liệu.

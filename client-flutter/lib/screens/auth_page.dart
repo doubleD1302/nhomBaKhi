@@ -32,6 +32,7 @@ class _AuthPageState extends State<AuthPage> {
   final _fullNameController = TextEditingController();
   final _phoneController = TextEditingController();
 
+  AccountRole _role = AccountRole.student;
   bool _isRegister = false;
   bool _loading = false;
   bool _obscurePassword = true;
@@ -69,12 +70,15 @@ class _AuthPageState extends State<AuthPage> {
   }
 
   Future<void> _submit() async {
+    if (_loading) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() {
       _loading = true;
       _errorMessage = null;
     });
 
+    FocusScope.of(context).unfocus();
+    var created = false;
     try {
       final email = _emailController.text.trim();
       final password = _passwordController.text;
@@ -84,14 +88,20 @@ class _AuthPageState extends State<AuthPage> {
           password: password,
           fullName: _fullNameController.text.trim(),
           phone: _phoneController.text.trim(),
+          role: _role,
         );
+        created = true;
       }
       await widget.apiClient.login(email, password);
       if (!mounted) return;
       widget.onAuthenticated();
     } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() => _errorMessage = e.message);
+      setState(() {
+        if (created) _isRegister = false;
+        _errorMessage =
+            created ? 'Đã tạo tài khoản. Vui lòng đăng nhập lại.' : e.message;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(
@@ -105,9 +115,74 @@ class _AuthPageState extends State<AuthPage> {
   }
 
   Widget _buildHeroBanner() => const CareerBanner(
-        title: 'Việc làm\nsinh viên',
-        subtitle: 'Tìm ca làm phù hợp với lịch học của bạn.',
+        title: 'Tìm việc và\ntuyển dụng',
+        subtitle: 'Kết nối sinh viên với nhà tuyển dụng.',
       );
+
+  Widget _roleChoice(AccountRole role, String label, IconData icon) {
+    final theme = Theme.of(context);
+    final selected = _role == role;
+    final employer = role == AccountRole.employer;
+    final dark = theme.brightness == Brightness.dark;
+    final accent = employer
+        ? (dark ? const Color(0xFF75E4BF) : const Color(0xFF04624B))
+        : theme.colorScheme.primary;
+    final tint = employer
+        ? (dark ? const Color(0xFF123F36) : const Color(0xFFDBF6EA))
+        : theme.colorScheme.primaryContainer;
+    final radius = BorderRadius.circular(17);
+    return Expanded(
+      child: Semantics(
+        selected: selected,
+        button: true,
+        inMutuallyExclusiveGroup: true,
+        child: Material(
+          color: selected ? tint : theme.colorScheme.surface,
+          shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: BorderSide(
+                  color: selected ? accent : theme.colorScheme.outlineVariant,
+                  width: selected ? 1.6 : 1)),
+          child: InkWell(
+            borderRadius: radius,
+            onTap: _loading
+                ? null
+                : () => setState(() {
+                      _role = role;
+                      _errorMessage = null;
+                    }),
+            child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Icon(icon, size: 25, color: accent),
+                            Icon(
+                                selected
+                                    ? Icons.check_circle_rounded
+                                    : Icons.radio_button_unchecked_rounded,
+                                size: 18,
+                                color: selected
+                                    ? accent
+                                    : theme.colorScheme.outline),
+                          ]),
+                      const SizedBox(height: 10),
+                      Text(label,
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: selected
+                                  ? accent
+                                  : theme.colorScheme.onSurface)),
+                    ])),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildAuthFormSection(ThemeData theme) {
     return Card(
@@ -120,10 +195,30 @@ class _AuthPageState extends State<AuthPage> {
           const SizedBox(height: 6),
           Text(
               _isRegister
-                  ? 'Điền thông tin để bắt đầu tìm việc.'
-                  : 'Đăng nhập để xem việc làm và lịch ca.',
+                  ? 'Chọn vai trò của bạn khi dùng HakiJob.'
+                  : 'Dùng tài khoản sinh viên, nhà tuyển dụng hoặc quản trị viên.',
               style: theme.textTheme.bodySmall),
-          const SizedBox(height: 22),
+          if (_isRegister) ...[
+            const SizedBox(height: 14),
+            IntrinsicHeight(
+                child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _roleChoice(
+                    AccountRole.student, 'Sinh viên', Icons.school_outlined),
+                const SizedBox(width: 10),
+                _roleChoice(AccountRole.employer, 'Nhà tuyển dụng',
+                    Icons.storefront_rounded),
+              ],
+            )),
+            const SizedBox(height: 10),
+            Text(
+                _role == AccountRole.student
+                    ? 'Tìm việc theo lịch học, ứng tuyển và nhận ca.'
+                    : 'Gửi hồ sơ doanh nghiệp để được duyệt đăng tin.',
+                style: theme.textTheme.bodySmall),
+          ],
+          const SizedBox(height: 20),
           AutofillGroup(
             child: Form(
               key: _formKey,
@@ -136,9 +231,11 @@ class _AuthPageState extends State<AuthPage> {
                       controller: _fullNameController,
                       textInputAction: TextInputAction.next,
                       textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        labelText: 'Họ và tên sinh viên',
-                        prefixIcon: Icon(Icons.person_outline_rounded),
+                      decoration: InputDecoration(
+                        labelText: _role == AccountRole.employer
+                            ? 'Họ tên người đại diện'
+                            : 'Họ và tên sinh viên',
+                        prefixIcon: const Icon(Icons.person_outline_rounded),
                       ),
                       validator: (value) {
                         if (!_isRegister) return null;
@@ -173,7 +270,7 @@ class _AuthPageState extends State<AuthPage> {
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(
                       labelText: 'Email',
-                      hintText: 'sinhvien@example.com',
+                      hintText: 'ban@example.com',
                       prefixIcon: Icon(Icons.alternate_email_rounded),
                     ),
                     validator: (value) {
@@ -267,6 +364,7 @@ class _AuthPageState extends State<AuthPage> {
                     _formKey.currentState?.reset();
                     setState(() {
                       _isRegister = !_isRegister;
+                      _role = AccountRole.student;
                       _errorMessage = null;
                       _obscurePassword = true;
                     });
@@ -311,7 +409,7 @@ class _AuthPageState extends State<AuthPage> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              if (constraints.maxWidth >= 700) {
+              if (constraints.maxWidth >= 700 && !_isRegister) {
                 return Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 920),
@@ -332,8 +430,10 @@ class _AuthPageState extends State<AuthPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _buildHeroBanner(),
-                      const SizedBox(height: 16),
+                      if (!_isRegister) ...[
+                        _buildHeroBanner(),
+                        const SizedBox(height: 16),
+                      ],
                       _buildAuthFormSection(theme),
                     ],
                   ),

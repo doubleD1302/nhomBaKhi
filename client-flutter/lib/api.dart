@@ -132,6 +132,21 @@ String dayOfWeekLabel(int day) {
   }
 }
 
+enum AccountRole {
+  student('SINH_VIEN'),
+  employer('NHA_TUYEN_DUNG'),
+  admin('QUAN_TRI');
+
+  const AccountRole(this.code);
+  final String code;
+
+  static AccountRole parse(Object? code) => values.firstWhere(
+        (role) => role.code == code,
+        orElse: () =>
+            throw ApiException('Vai trò tài khoản không được hỗ trợ.'),
+      );
+}
+
 class UserInfo {
   const UserInfo({
     required this.id,
@@ -143,23 +158,16 @@ class UserInfo {
   final int id;
   final String email;
   final String fullName;
-  final String role;
+  final AccountRole role;
 
   factory UserInfo.fromJson(Map<String, dynamic> json) {
     return UserInfo(
       id: _toInt(json['id']),
       email: (json['email'] ?? '').toString(),
       fullName: (json['fullName'] ?? '').toString(),
-      role: (json['role'] ?? '').toString(),
+      role: AccountRole.parse(json['role']),
     );
   }
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'email': email,
-        'fullName': fullName,
-        'role': role,
-      };
 }
 
 class JobCategory {
@@ -404,7 +412,8 @@ class MyShiftItem {
       location: (json['location'] ?? '').toString(),
       latitude: _toNullableDouble(json['latitude']),
       longitude: _toNullableDouble(json['longitude']),
-      hourlyWage: json['hourlyWage'] == null ? null : _toInt(json['hourlyWage']),
+      hourlyWage:
+          json['hourlyWage'] == null ? null : _toInt(json['hourlyWage']),
       timeRecordStatus: json['timeRecordStatus']?.toString(),
       checkInAt: json['checkInAt']?.toString(),
       checkOutAt: json['checkOutAt']?.toString(),
@@ -493,6 +502,7 @@ class ApiClient {
 
   static const String _legacyTokenKey = 'auth_token';
   static const String _userKey = 'auth_user';
+  static const String _sessionUrlKey = 'auth_server';
   static const String _customUrlKey = 'custom_api_url';
   static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
@@ -531,36 +541,36 @@ class ApiClient {
       await prefs.remove(_legacyTokenKey);
     }
 
-    final savedUserJson = prefs.getString(_userKey);
-    if (savedToken == null || savedToken.isEmpty || savedUserJson == null) {
-      _token = null;
-      _user = null;
+    // Previous versions cached the user's role in preferences. Only the API
+    // can decide which workspace a restored session may open.
+    await prefs.remove(_userKey);
+    final server = prefs.getString(_sessionUrlKey);
+    if (server != null && server != effectiveBaseUrl) {
+      await clearSession();
       return false;
     }
+    _token = savedToken;
+    _user = null;
+    if (savedToken == null || savedToken.isEmpty) return false;
     try {
-      final decoded = jsonDecode(savedUserJson);
-      if (decoded is Map<String, dynamic>) {
-        final user = UserInfo.fromJson(decoded);
-        if (user.role == 'SINH_VIEN') {
-          _token = savedToken;
-          _user = user;
-          return true;
-        }
-      }
-    } catch (_) {
-      await clearSession();
+      await getMe();
+      await prefs.setString(_sessionUrlKey, effectiveBaseUrl);
+      return true;
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) return false;
+      rethrow;
     }
-    return false;
   }
 
   Future<void> setCustomBaseUrl(String? url) async {
     final prefs = await SharedPreferences.getInstance();
     final trimmed = url?.trim() ?? '';
+    final previous = effectiveBaseUrl;
+    _customBaseUrl = trimmed.isEmpty ? null : trimmed;
+    if (_token != null && previous != effectiveBaseUrl) await clearSession();
     if (trimmed.isEmpty) {
-      _customBaseUrl = null;
       await prefs.remove(_customUrlKey);
     } else {
-      _customBaseUrl = trimmed;
       await prefs.setString(_customUrlKey, trimmed);
     }
   }
@@ -572,15 +582,16 @@ class ApiClient {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_legacyTokenKey);
     await prefs.remove(_userKey);
+    await prefs.remove(_sessionUrlKey);
   }
 
   Future<void> _saveSession(String token, UserInfo user) async {
-    _token = token;
-    _user = user;
-    await _tokenStorage.writeToken(token);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_legacyTokenKey);
-    await prefs.setString(_userKey, jsonEncode(user.toJson()));
+    await prefs.setString(_sessionUrlKey, effectiveBaseUrl);
+    await _tokenStorage.writeToken(token);
+    _token = token;
+    _user = user;
   }
 
   Uri _buildUri(String path, [Map<String, String>? queryParameters]) {
@@ -600,6 +611,7 @@ class ApiClient {
     bool auth = true,
   }) async {
     final uri = _buildUri(path, queryParameters);
+    final requestToken = _token;
     final headers = <String, String>{
       'Accept': 'application/json',
       if (body != null) 'Content-Type': 'application/json',
@@ -645,7 +657,7 @@ class ApiClient {
       final serverMessage = decoded is Map && decoded['loi'] != null
           ? decoded['loi'].toString()
           : 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ.';
-      if (auth && _token != null) {
+      if (auth && _token != null && requestToken == _token) {
         await clearSession();
         onUnauthorized?.call();
       }
@@ -670,17 +682,13 @@ class ApiClient {
       auth: false,
     );
     if (data is! Map<String, dynamic> ||
-        data['token'] == null ||
+        data['token'] is! String ||
+        (data['token'] as String).trim().isEmpty ||
         data['user'] is! Map<String, dynamic>) {
       throw ApiException('Phản hồi đăng nhập không hợp lệ.');
     }
     final user = UserInfo.fromJson(data['user'] as Map<String, dynamic>);
-    if (user.role != 'SINH_VIEN') {
-      throw ApiException(
-        'Tài khoản này có vai trò ${user.role}. Vui lòng đăng nhập bằng ứng dụng Android Quản trị/Nhà tuyển dụng.',
-      );
-    }
-    await _saveSession(data['token'].toString(), user);
+    await _saveSession(data['token'] as String, user);
     return user;
   }
 
@@ -689,7 +697,11 @@ class ApiClient {
     required String password,
     required String fullName,
     String phone = '',
+    required AccountRole role,
   }) async {
+    if (role == AccountRole.admin) {
+      throw ApiException('Tài khoản quản trị do hệ thống cấp.');
+    }
     final data = await _send(
       'POST',
       '/auth/register',
@@ -698,7 +710,7 @@ class ApiClient {
         'password': password,
         'fullName': fullName.trim(),
         'phone': phone.trim(),
-        'role': 'SINH_VIEN',
+        'role': role.code,
       },
       auth: false,
     );
@@ -711,9 +723,12 @@ class ApiClient {
 
   Future<UserInfo> getMe() async {
     final data = await _send('GET', '/auth/me');
-    final user = UserInfo.fromJson(
-      (data as Map<String, dynamic>)['user'] as Map<String, dynamic>,
-    );
+    if (data is! Map<String, dynamic> ||
+        data['user'] is! Map<String, dynamic>) {
+      throw ApiException(
+          'Không xác minh được tài khoản. Vui lòng đăng nhập lại.');
+    }
+    final user = UserInfo.fromJson(data['user'] as Map<String, dynamic>);
     _user = user;
     return user;
   }
@@ -792,8 +807,6 @@ class ApiClient {
         role: _user!.role,
       );
       _user = updated;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_userKey, jsonEncode(updated.toJson()));
     }
   }
 
