@@ -1,6 +1,7 @@
 package com.nhomxx.parttime;
 
 import android.os.Bundle;
+import android.view.View;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -32,7 +33,19 @@ public class EmployerApplicationsActivity extends ReviewActivity {
     @Override
     protected void onReady(Bundle savedInstanceState) {
         super.onReady(savedInstanceState);
-        titleView.setText("Hồ sơ ứng viên");
+        titleView.setText("Ứng viên");
+        filter=getIntent().getBooleanExtra("pending",false)?"CHO_DUYET":"";
+        for (String[] option : new String[][]{{"CHO_DUYET","Chờ duyệt"},{"","Tất cả"},{"DA_DUYET","Đã nhận"},{"TU_CHOI","Từ chối"}}) {
+            String key=option[0];
+            addFilterChip(option[1],filter.equals(key),v -> {
+                filter=key;
+                for (int i=0;i<filterContainer.getChildCount();i++) {
+                    View child=filterContainer.getChildAt(i);
+                    styleFilterButton((com.google.android.material.button.MaterialButton)child,child==v);
+                }
+                if (all!=null && progressBar.getVisibility()!=View.VISIBLE) display();
+            });
+        }
         loadItems();
     }
 
@@ -86,7 +99,8 @@ public class EmployerApplicationsActivity extends ReviewActivity {
 
                     rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), str(obj, "status"), actions));
                 }
-                showRows(rows);
+                all=rows;
+                display();
             }
 
             @Override
@@ -98,13 +112,27 @@ public class EmployerApplicationsActivity extends ReviewActivity {
         });
     }
 
+    private String filter;
+    private boolean deciding;
+    private List<ReviewAdapter.ReviewRow> all;
+
+    private void display() {
+        List<ReviewAdapter.ReviewRow> visible=new ArrayList<>();
+        for (ReviewAdapter.ReviewRow row:all) if (filter.isEmpty() || filter.equals(row.status)) visible.add(row);
+        emptyText.setText(filter.equals("CHO_DUYET")?"Đã xử lý hết đơn":"Chưa có ứng viên");
+        showRows(visible);
+    }
+
     private void submitDecision(int id, String decision) {
+        if (deciding) return;
+        deciding=true;
         JsonObject body = new JsonObject();
         body.addProperty("decision", decision);
         session.api.reviewEmployerApplication(id, body).enqueue(new Callback<>() {
             @Override
             public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
-                if (response.code() == 401) return;
+                deciding=false;
+                if (isDestroyed() || isFinishing() || response.code() == 401) return;
                 if (!response.isSuccessful()) {
                     showToast(ApiClient.extractError(response));
                     return;
@@ -115,6 +143,7 @@ public class EmployerApplicationsActivity extends ReviewActivity {
 
             @Override
             public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
+                deciding=false;
                 showToast("Không thể kết nối máy chủ.");
             }
         });

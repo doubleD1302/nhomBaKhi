@@ -10,134 +10,71 @@
         android:padding="16dp">
 
         <include layout="@layout/dashboard_toolbar" />
+        <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:id="@+id/overviewProgress"
+            android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginBottom="6dp"
+            android:indeterminate="true" android:indeterminateTint="?attr/colorPrimary" android:visibility="invisible" />
 
-        <LinearLayout
-            style="@style/Panel"
-            android:background="@drawable/hero_gradient"
-            android:padding="12dp">
-            <LinearLayout
-                style="@style/DashboardRow"
-                android:gravity="center_vertical"
-                android:paddingStart="5dp"
-                android:layout_marginBottom="8dp">
-                <LinearLayout
-                    android:orientation="vertical"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="wrap_content">
-                    <TextView
-                        style="@style/Caption"
-                        android:text="QUẢN TRỊ VIÊN"
-                        android:textColor="#82EBFA"
-                        android:textStyle="bold"
-                        android:letterSpacing="0.09"
-                        android:textSize="11sp" />
-                    <TextView
-                        style="@style/Heading"
-                        android:text="Tổng quan hệ thống"
-                        android:textColor="#FFFFFF"
-                        android:layout_marginTop="4dp" />
-                </LinearLayout>
-                <ImageView
-                    android:layout_width="76dp"
-                    android:layout_height="64dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/admin_shield" />
+        <TextView style="@style/Caption"
+            android:text="QUẢN TRỊ VIÊN" android:textStyle="bold"
+            android:letterSpacing="0.08" android:textColor="@color/brand" />
+        <TextView style="@style/Heading" android:id="@+id/dashboardHeading"
+            android:layout_marginTop="3dp" android:layout_marginBottom="16dp" />
+        <LinearLayout style="@style/Panel" android:background="@drawable/hero_gradient" android:id="@+id/queueCard" android:foreground="?attr/selectableItemBackground"
+            android:padding="18dp">
+            <TextView style="@style/Caption" android:text="CẦN XỬ LÝ" android:letterSpacing=".09"
+                android:textColor="#DDE8FF" android:textStyle="bold" />
+            <TextView style="@style/Heading" android:id="@+id/queueTitle" android:text="Đang tải…"
+                android:textSize="22sp" android:textColor="#FFFFFF" android:layout_marginTop="6dp" />
+            <TextView style="@style/Caption" android:id="@+id/queueAction" android:textStyle="bold"
+                android:gravity="center_vertical" android:minHeight="40dp" android:textColor="#FFCA47" />
+        </LinearLayout>
+        <TextView android:id="@+id/dashboardStats" style="@style/Notice"
+            android:accessibilityLiveRegion="polite" android:textColor="@color/muted" />
+        <TextView style="@style/ConsoleSection" android:text="Kiểm duyệt" />
+        <LinearLayout style="@style/Panel" android:padding="0dp">
+            <LinearLayout style="@style/DashboardRow" android:id="@+id/kpiJobsCard"
+                android:gravity="center_vertical" android:foreground="?attr/selectableItemBackground">
+                <TextView style="@style/ConsoleLink" android:layout_width="0dp" android:layout_weight="1"
+                    android:focusable="false" android:drawableEnd="@null" android:drawableStart="@drawable/ic_admin_jobs"
+                    android:text="Tin chờ duyệt" />
+                <TextView style="@style/RowCount" android:id="@+id/statPendingJobs" />
             </LinearLayout>
-            <LinearLayout style="@style/DashboardRow">
-                <LinearLayout
-                    style="@style/ConsoleCell"
-                    android:id="@+id/kpiEmployersCard">
-                    <TextView
-                        style="@style/StatDigit"
-                        android:id="@+id/statPendingEmployers"
-                        android:textColor="#FFD076" />
-                    <TextView
-                        style="@style/Caption"
-                        android:text="Hồ sơ chờ duyệt"
-                        android:textColor="#E1ECF9" />
-                </LinearLayout>
-                <LinearLayout
-                    style="@style/ConsoleCell"
-                    android:id="@+id/kpiJobsCard">
-                    <TextView
-                        style="@style/StatDigit"
-                        android:id="@+id/statPendingJobs"
-                        android:textColor="#80DDFF" />
-                    <TextView
-                        style="@style/Caption"
-                        android:text="Tin chờ duyệt"
-                        android:textColor="#E1ECF9" />
-                </LinearLayout>
+            <View style="@style/ConsoleLine" />
+            <LinearLayout style="@style/DashboardRow" android:id="@+id/kpiEmployersCard"
+                android:gravity="center_vertical" android:foreground="?attr/selectableItemBackground">
+                <TextView style="@style/ConsoleLink" android:layout_width="0dp" android:layout_weight="1"
+                    android:focusable="false" android:drawableEnd="@null" android:drawableStart="@drawable/ic_admin_employers"
+                    android:text="Hồ sơ công ty" />
+                <TextView style="@style/RowCount" android:id="@+id/statPendingEmployers" />
             </LinearLayout>
-            <LinearLayout style="@style/DashboardRow">
-                <LinearLayout
-                    style="@style/ConsoleCell"
-                    android:id="@+id/kpiReportsCard">
-                    <TextView
-                        style="@style/StatDigit"
-                        android:id="@+id/statOpenReports"
-                        android:textColor="#FFA7A7" />
-                    <TextView
-                        style="@style/Caption"
-                        android:text="Báo cáo mới"
-                        android:textColor="#E1ECF9" />
-                </LinearLayout>
-                <LinearLayout
-                    style="@style/ConsoleCell"
-                    android:id="@+id/kpiActiveJobsCard">
-                    <TextView
-                        style="@style/StatDigit"
-                        android:id="@+id/statActiveJobs"
-                        android:textColor="#80EDCC" />
-                    <TextView
-                        style="@style/Caption"
-                        android:text="Tin đã duyệt"
-                        android:textColor="#E1ECF9" />
-                </LinearLayout>
+            <View style="@style/ConsoleLine" />
+            <LinearLayout style="@style/DashboardRow" android:id="@+id/kpiReportsCard"
+                android:gravity="center_vertical" android:foreground="?attr/selectableItemBackground">
+                <TextView style="@style/ConsoleLink" android:layout_width="0dp" android:layout_weight="1"
+                    android:focusable="false" android:drawableEnd="@null" android:drawableStart="@drawable/ic_admin_reports"
+                    android:text="Báo cáo vi phạm" />
+                <TextView style="@style/RowCount" android:id="@+id/statOpenReports" />
             </LinearLayout>
         </LinearLayout>
         <TextView
             style="@style/ConsoleSection"
-            android:text="KIỂM DUYỆT" />
+            android:text="Vận hành" />
         <LinearLayout
             style="@style/Panel"
             android:padding="0dp">
-            <TextView
-                android:id="@+id/employersButton"
-                style="@style/ConsoleLink"
-                android:drawableStart="@drawable/ic_admin_employers"
-                android:text="Hồ sơ nhà tuyển dụng" />
-            <View style="@style/ConsoleLine" />
-            <TextView
-                android:id="@+id/jobsButton"
-                style="@style/ConsoleLink"
-                android:drawableStart="@drawable/ic_admin_jobs"
-                android:text="Tin tuyển dụng" />
-            <View style="@style/ConsoleLine" />
-            <TextView
-                android:id="@+id/reportsButton"
-                style="@style/ConsoleLink"
-                android:drawableStart="@drawable/ic_admin_reports"
-                android:text="Báo cáo vi phạm" />
-        </LinearLayout>
-        <TextView
-            style="@style/ConsoleSection"
-            android:text="VẬN HÀNH" />
-        <LinearLayout
-            style="@style/Panel"
-            android:padding="0dp">
-            <TextView
-                android:id="@+id/adminShiftsButton"
-                style="@style/ConsoleLink"
-                android:drawableStart="@drawable/ic_emp_shifts"
-                android:text="Quản lý ca làm" />
+            <LinearLayout style="@style/DashboardRow" android:id="@+id/kpiActiveJobsCard"
+                android:gravity="center_vertical" android:foreground="?attr/selectableItemBackground">
+                <TextView style="@style/ConsoleLink" android:layout_width="0dp" android:layout_weight="1"
+                    android:focusable="false" android:drawableEnd="@null" android:drawableStart="@drawable/ic_admin_jobs"
+                    android:text="Tin đã duyệt" />
+                <TextView style="@style/RowCount" android:id="@+id/statActiveJobs" />
+            </LinearLayout>
             <View style="@style/ConsoleLine" />
             <TextView
                 android:id="@+id/timeRecordsButton"
                 style="@style/ConsoleLink"
                 android:drawableStart="@drawable/ic_admin_time"
-                android:text="Duyệt chấm công" />
+                android:text="Chấm công" />
             <View style="@style/ConsoleLine" />
             <TextView
                 android:id="@+id/payrollButton"
@@ -146,26 +83,10 @@
                 android:text="Bảng lương" />
             <View style="@style/ConsoleLine" />
             <TextView
-                android:id="@+id/analyticsButton"
-                style="@style/ConsoleLink"
-                android:drawableStart="@drawable/ic_admin_analytics"
-                android:text="Thống kê tuyển dụng" />
-            <View style="@style/ConsoleLine" />
-            <TextView
                 android:id="@+id/addCategoryButton"
                 style="@style/ConsoleLink"
                 android:drawableStart="@drawable/ic_admin_category"
                 android:text="Thêm nhóm việc" />
         </LinearLayout>
-        <TextView
-            android:id="@+id/dashboardHeading"
-            style="@style/Caption"
-            android:layout_marginTop="18dp"
-            android:gravity="center" />
-        <TextView
-            android:id="@+id/dashboardStats"
-            style="@style/Notice"
-            android:accessibilityLiveRegion="polite"
-            android:textColor="@color/muted" />
     </LinearLayout>
 </ScrollView>

@@ -21,6 +21,7 @@ public final class Session {
     private final String email;
     final boolean dark;
     final ApiService api;
+    final java.util.concurrent.atomic.AtomicLong changes = new java.util.concurrent.atomic.AtomicLong();
     final String site;
     void openPage(Activity owner, String path) {
         try {
@@ -40,7 +41,7 @@ public final class Session {
             throw new IllegalArgumentException("Invalid management session");
         }
         api = ApiClient.create(url.endsWith("/") ? url : url + "/", token,
-                () -> new Handler(Looper.getMainLooper()).post(() -> end(EXPIRED)));
+                () -> new Handler(Looper.getMainLooper()).post(() -> end(EXPIRED)),changes::incrementAndGet);
     }
 
     public static void launch(Activity host, int request, String role, String fullName,

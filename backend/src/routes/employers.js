@@ -1,6 +1,6 @@
 const express = require('express');
 const { truyVan, trongGiaoDich } = require('../db');
-const { asyncHandler } = require('../utils');
+const { asyncHandler, validPhone, validLicense } = require('../utils');
 const { xacThuc, choPhep } = require('../middleware/auth');
 
 const router = express.Router();
@@ -25,8 +25,8 @@ router.patch('/profile', asyncHandler(async (req, res) => {
   if (typeof companyName !== 'string' || !companyName.trim()
       || typeof taxCode !== 'string' || !taxCode.trim()
       || typeof address !== 'string' || !address.trim()
-      || typeof licenseUrl !== 'string' || !/^https:\/\//i.test(licenseUrl.trim())
-      || typeof contactName !== 'string' || !contactName.trim()) {
+      || !validLicense(licenseUrl) || !validPhone(phone)
+      || typeof contactName !== 'string' || !contactName.trim() || contactName.trim().length > 150) {
     return res.status(400).json({ loi: 'Thông tin công ty hoặc URL giấy phép không hợp lệ' });
   }
   await trongGiaoDich(async (client) => {
@@ -68,10 +68,19 @@ router.patch('/applications/:id', asyncHandler(async (req, res) => {
     `UPDATE ung_tuyen a SET trang_thai = $3
      FROM tin_tuyen_dung j JOIN nha_tuyen_dung e ON e.id = j.ntd_id
      WHERE a.tin_id = j.id AND a.id = $1 AND e.nguoi_dung_id = $2
+       AND a.trang_thai = 'CHO_DUYET'
+       AND ($3 = 'TU_CHOI' OR (j.trang_thai_duyet = 'DA_DUYET'
+            AND e.trang_thai_duyet = 'DA_DUYET' AND e.da_xac_minh))
      RETURNING a.id, a.trang_thai AS status`,
     [req.params.id, req.nguoiDung.id, decision],
   );
-  if (!result.rows[0]) return res.status(404).json({ loi: 'Không tìm thấy hồ sơ ứng tuyển' });
+  if (!result.rows[0]) {
+    const owned = await truyVan(
+      'SELECT 1 FROM ung_tuyen a JOIN tin_tuyen_dung j ON j.id=a.tin_id JOIN nha_tuyen_dung e ON e.id=j.ntd_id WHERE a.id=$1 AND e.nguoi_dung_id=$2',
+      [req.params.id, req.nguoiDung.id]);
+    if (!owned.rows.length) return res.status(404).json({ loi: 'Không tìm thấy hồ sơ ứng tuyển' });
+    return res.status(409).json({ loi: 'Đơn đã xử lý hoặc tin không còn đủ điều kiện tuyển dụng' });
+  }
   res.json(result.rows[0]);
 }));
 

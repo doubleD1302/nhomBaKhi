@@ -15,7 +15,7 @@ Set-Clipboard -Value ' '
 ```
 
 4. Tạo dịch vụ. [Blueprint](../render.yaml) đặt Node.js 24, thư mục `backend`, lệnh build `npm ci --omit=dev`, lệnh chạy `npm start`, Health Check `/ready`. Render tạo JWT riêng. APP_ENV và NODE_ENV đều là `production`, DATABASE_SCHEMA là `hakijob_live`, PASSWORD_RECOVERY là `auto`. Để trống CORS_ORIGIN nếu chỉ dùng Android. Không thêm `*`. Không chạy seed hoặc db:setup.
-5. Chờ **Live**, sao chép URL công khai chính xác từ đầu trang dịch vụ. Mở đường dẫn `/ready`. Cần thấy `database: ok`, `environment: production`, `version: 1.2.0`. Trường `passwordRecovery` sẽ là `false` khi chưa cấu hình gửi thư.
+5. Chờ **Live**, sao chép URL công khai chính xác từ đầu trang dịch vụ. Mở đường dẫn `/ready`. Cần thấy `database: ok`, `environment: production`, `version: 1.2.4`. Trường `passwordRecovery` sẽ là `false` khi chưa cấu hình gửi thư.
 
 ## 2. Xác minh tên miền trên Resend
 

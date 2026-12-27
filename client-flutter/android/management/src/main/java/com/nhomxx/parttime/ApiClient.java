@@ -16,7 +16,7 @@ import retrofit2.converter.gson.GsonConverterFactory;
 public final class ApiClient {
     private ApiClient() {}
 
-    static ApiService create(String baseUrl, String token, Runnable onUnauthorized) {
+    static ApiService create(String baseUrl, String token, Runnable onUnauthorized, Runnable onChange) {
         OkHttpClient client = new OkHttpClient.Builder()
                 .followRedirects(false)
                 .followSslRedirects(false)
@@ -30,6 +30,7 @@ public final class ApiClient {
                             .build();
                     okhttp3.Response response = chain.proceed(request);
                     if (response.code() == 401) onUnauthorized.run();
+                    if (response.isSuccessful() && !"GET".equals(request.method())) onChange.run();
                     return response;
                 }).build();
         return new Retrofit.Builder()

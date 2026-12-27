@@ -1,3 +1,4 @@
+import '../widgets/loading_view.dart';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -54,7 +55,7 @@ class _PayrollPageState extends State<PayrollPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const HakiLoading(label: 'Đang tải bảng lương', compact: true);
     }
     if (_error != null) {
       return AppStateView(
@@ -91,8 +92,8 @@ class _PayrollPageState extends State<PayrollPage> {
               margin: const EdgeInsets.only(bottom: 18),
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                  gradient: AppTheme.banner,
-                  borderRadius: BorderRadius.circular(24)),
+                  color: AppTheme.navy,
+                  borderRadius: BorderRadius.circular(16)),
               child: DefaultTextStyle(
                 style: const TextStyle(
                     color: Colors.white, fontSize: 14, height: 1.4),
@@ -101,7 +102,7 @@ class _PayrollPageState extends State<PayrollPage> {
                     children: [
                       const Row(children: [
                         Icon(Icons.account_balance_wallet_outlined,
-                            color: Color(0xFFFFD466)),
+                            color: AppTheme.sun),
                         SizedBox(width: 8),
                         Expanded(child: Text('Thu nhập đã duyệt')),
                       ]),
@@ -110,12 +111,13 @@ class _PayrollPageState extends State<PayrollPage> {
                           fit: BoxFit.scaleDown,
                           child: Text(formatVnd(approvedAmount),
                               style: const TextStyle(
-                                  fontSize: 32, fontWeight: FontWeight.w800))),
+                                  fontSize: 34,
+                                  letterSpacing: -1,
+                                  fontWeight: FontWeight.w800))),
                       const Divider(height: 30, color: Colors.white30),
                       Wrap(runSpacing: 10, spacing: 22, children: [
                         Text('Chờ duyệt\n${formatVnd(pendingAmount)}'),
-                        Text(
-                            'Tổng thời gian\n${totalHours.toStringAsFixed(2)} giờ'),
+                        Text('Giờ làm\n${formatHours(totalHours)} giờ'),
                       ]),
                     ]),
               ),
@@ -125,8 +127,7 @@ class _PayrollPageState extends State<PayrollPage> {
             return const AppStateView(
                 icon: Icons.inbox_outlined,
                 title: 'Chưa có bảng lương',
-                subtitle:
-                    'Bảng lương sẽ xuất hiện sau khi giờ làm được duyệt và tổng hợp theo kỳ.');
+                subtitle: 'Chờ tổng hợp giờ làm.');
           }
           final item = _items[index - 1];
           final approved = item.status == 'DA_DUYET';
@@ -138,7 +139,7 @@ class _PayrollPageState extends State<PayrollPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     InfoLine(Icons.calendar_today_outlined,
-                        'Kỳ ${item.period}  ·  ${item.totalHours.toStringAsFixed(2)} giờ'),
+                        'Kỳ ${item.period}  ·  ${formatHours(item.totalHours)} giờ'),
                     const SizedBox(height: 10),
                     Text(item.company, style: theme.textTheme.titleMedium),
                     const SizedBox(height: 8),

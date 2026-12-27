@@ -1,4 +1,5 @@
 <LinearLayout
+    android:id="@+id/reviewPage"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -43,9 +44,16 @@
             android:gravity="center_vertical"
             android:id="@+id/reviewFilterContainer" />
     </HorizontalScrollView>
-    <ProgressBar
+    <LinearLayout
+        android:id="@+id/weekHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+    <com.nhomxx.parttime.LoadingRows
         android:id="@+id/reviewProgress"
-        style="@style/Indicator" />
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
     <TextView
         style="@style/Notice"
         android:id="@+id/reviewError"
@@ -60,7 +68,7 @@
         android:visibility="gone" />
     <TextView
         style="@style/BodyText"
-        android:text="Chưa có dữ liệu trong mục này."
+        android:text="Chưa có dữ liệu"
         android:id="@+id/reviewEmptyText"
         android:gravity="center"
         android:drawableTop="@drawable/ic_empty_state"

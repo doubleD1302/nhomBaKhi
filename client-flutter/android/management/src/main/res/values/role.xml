@@ -13,9 +13,9 @@
         <item name="android:windowBackground">@color/employer_canvas</item>
         <item name="android:navigationBarColor">@color/employer_canvas</item>
         <item name="android:statusBarColor">@color/employer_canvas</item>
-        <item name="hakiMark">#08604C</item>
+        <item name="hakiMark">#1949D6</item>
         <item name="hakiPanel">@drawable/employer_panel</item>
         <item name="hakiTint">@color/sage</item>
-        <item name="hakiRadius">18dp</item>
+        <item name="hakiRadius">14dp</item>
     </style>
 </resources>

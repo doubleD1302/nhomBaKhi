@@ -10,6 +10,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nhomxx_student_jobs/api.dart';
 import 'package:nhomxx_student_jobs/main.dart';
+import 'package:nhomxx_student_jobs/widgets/task_bar.dart';
+import 'package:nhomxx_student_jobs/widgets/loading_view.dart';
+import 'package:nhomxx_student_jobs/widgets/app_ui.dart' show validatePhone;
+import 'package:nhomxx_student_jobs/widgets/week_calendar.dart';
+import 'package:nhomxx_student_jobs/widgets/profile_photo.dart';
 import 'package:nhomxx_student_jobs/theme/app_theme.dart';
 import 'package:nhomxx_student_jobs/screens/about_page.dart';
 import 'package:nhomxx_student_jobs/screens/auth_page.dart';
@@ -113,7 +118,7 @@ void main() {
         home:
             AuthPage(apiClient: client, onAuthenticated: () => signedIn = true),
       ));
-      final register = find.text('Chưa có tài khoản? Đăng ký');
+      final register = find.text('Đăng ký');
       await tester.ensureVisible(register);
       await tester.tap(register);
       await tester.pumpAndSettle();
@@ -241,6 +246,213 @@ void main() {
     expect(storage.value, isNull);
   });
 
+  testWidgets('Account task bar stays available on small screens and recovery',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final client = ApiClient(
+      client: MockClient((_) async => jsonResponse({})),
+      tokenStorage: InMemoryTokenStorage(),
+    );
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      home: AuthPage(apiClient: client, onAuthenticated: () {}),
+    ));
+    await tester.tap(find.text('Quên mật khẩu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đặt lại mật khẩu'), findsOneWidget);
+    expect(tester.getBottomLeft(find.byType(TaskBar)).dy, 640);
+    await tester.tap(find.text('Đăng ký'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sinh viên'), findsOneWidget);
+    await tester.tap(find.descendant(
+        of: find.byType(TaskBar), matching: find.text('Đăng nhập')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Đăng nhập'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Login opens keyboard on email and Next focuses password',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: AuthPage(
+            apiClient: ApiClient(tokenStorage: InMemoryTokenStorage()),
+            onAuthenticated: () {})));
+    await tester.pumpAndSettle();
+    final fields = find.byType(EditableText);
+    expect(
+        tester.widget<EditableText>(fields.first).focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    expect(tester.widget<EditableText>(fields.last).focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Week spans New Year and filters shifts in time order',
+      (tester) async {
+    var monday = mondayOf(DateTime.utc(2027, 1, 3));
+    expect(dayKey(monday), '2026-12-28');
+    String? selected;
+    final slots = [
+      for (final (date, start) in [
+        ('2027-01-04', '07:00'),
+        ('2027-01-03', '10:30'),
+        ('2026-12-28', '09:00'),
+        ('2027-01-03', '09:00')
+      ])
+        MyShiftItem.fromJson({
+          'workDate': date,
+          'startTime': start,
+          'endTime': '11:00',
+          'title': '$date $start'
+        })
+    ]..sort(compareSlots);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: StatefulBuilder(
+                builder: (context, update) => WeekCalendar<MyShiftItem>(
+                      monday: monday,
+                      selected: selected,
+                      items: slots,
+                      refresh: () async {},
+                      empty: 'Trống',
+                      itemBuilder: (s) => Text(s.title),
+                      onChange: (date, filter) => update(() {
+                        monday = date;
+                        selected = filter;
+                      }),
+                    )))));
+    expect(find.textContaining('3 ca  ·  4 giờ 30 phút'), findsOneWidget);
+    expect(find.text('2027-01-04 07:00'), findsNothing);
+    expect(tester.getTopLeft(find.text('2027-01-03 09:00')).dy,
+        lessThan(tester.getTopLeft(find.text('2027-01-03 10:30')).dy));
+    await tester.tap(find.byKey(const ValueKey('2027-01-03')));
+    await tester.pumpAndSettle();
+    expect(find.text('2026-12-28 09:00'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('2027-01-02')));
+    await tester.pumpAndSettle();
+    expect(find.text('Trống'), findsOneWidget);
+    await tester.tap(find.text('Cả tuần'));
+    await tester.pumpAndSettle();
+    expect(find.text('2026-12-28 09:00'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tuần sau'));
+    await tester.pumpAndSettle();
+    expect(find.text('2027-01-04 07:00'), findsOneWidget);
+    expect(find.text('2027-01-03 09:00'), findsNothing);
+  });
+
+  testWidgets(
+      'Profile picture survives cancellation, resets per user and can be removed',
+      (tester) async {
+    const channel = MethodChannel('hakijob/workspace');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final data = File('assets/images/career.png').readAsBytesSync();
+    final saved = <int, Uint8List>{};
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      final user = call.arguments['userId'] as int;
+      if (call.method == 'pickPhoto') {
+        if (saved.containsKey(user)) return null;
+        saved[user] = data;
+      }
+      if (call.method == 'deletePhoto') saved.remove(user);
+      return saved[user];
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    Future<void> profile(int user) async {
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: ProfilePhoto(
+                  key: ValueKey(user), userId: user, initial: 'A'))));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> action(String label) async {
+      await tester.tap(find.byType(ProfilePhoto));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    await profile(8);
+    await action('Chọn ảnh');
+    expect(find.text('A'), findsNothing);
+    await action('Đổi ảnh');
+    expect(find.text('A'), findsNothing);
+    await profile(9);
+    expect(find.text('A'), findsOneWidget);
+    await profile(8);
+    expect(find.text('A'), findsNothing);
+    await action('Xóa ảnh');
+    expect(find.text('A'), findsOneWidget);
+    expect(saved, isEmpty);
+  });
+
+  test('Optional phone accepts only a complete local or international number',
+      () {
+    for (final value in ['', '0901234567', '+84901234567']) {
+      expect(validatePhone(value), isNull);
+    }
+    for (final value in [
+      '9',
+      '++840901234567',
+      '1234567890123456',
+      'abc0987654321'
+    ]) {
+      expect(validatePhone(value), isNotNull);
+    }
+  });
+
+  testWidgets('Loading respects small screens and reduced motion',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(300, 360));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.dark(),
+        home: const MediaQuery(
+            data: MediaQueryData(disableAnimations: true),
+            child: Scaffold(body: HakiLoading()))));
+    await tester.pumpAndSettle();
+    expect(find.text('HakiJob'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Home waits for individual tabs before fetching their data',
+      (tester) async {
+    final requests = <String>[];
+    final client = ApiClient(
+        tokenStorage: InMemoryTokenStorage(),
+        client: MockClient((req) async {
+          requests.add(req.url.path);
+          return jsonResponse([]);
+        }));
+    await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light(),
+        home: HomePage(apiClient: client, onLogout: () async {})));
+    await tester.pumpAndSettle();
+    expect(requests.length, 3, reason: requests.toString());
+    expect(
+        requests.any((path) => path.endsWith('/students/my-shifts')), isTrue);
+    expect(requests.any((path) => path.endsWith('/shifts')), isFalse);
+    await tester.tap(find.text('Ca làm'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ca đang mở'));
+    await tester.pumpAndSettle();
+    expect(requests.where((path) => path.endsWith('/shifts')).length, 1);
+    await tester.tap(find.text('Lương'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Việc làm'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lương'));
+    await tester.pumpAndSettle();
+    expect(requests.where((path) => path.endsWith('/payroll')).length, 1);
+    expect(requests.any((path) => path.endsWith('/profile')), isFalse);
+  });
+
   testWidgets('AuthPage validates empty email and short password',
       (tester) async {
     final client = ApiClient(
@@ -322,7 +534,16 @@ void main() {
     expect(find.text('Pha chế Quận 1'), findsOneWidget);
     expect(find.text('35.000 đ/giờ'), findsOneWidget);
 
-    await tester.tap(find.text('Phù hợp lịch rảnh'));
+    await tester.enterText(find.byType(TextField), 'không khớp');
+    await tester.pumpAndSettle();
+    expect(find.text('Chưa có tin phù hợp'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'highLANDS');
+    await tester.pumpAndSettle();
+    expect(find.text('Pha chế Quận 1'), findsOneWidget);
+    await tester.tap(find.byTooltip('Xóa từ khóa'));
+    await tester.pumpAndSettle();
+    expect(seenQueries, hasLength(1));
+    await tester.tap(find.text('Lịch rảnh'));
     await tester.pumpAndSettle();
 
     expect(seenQueries.last['schedule'], 'true');
@@ -494,6 +715,9 @@ void main() {
     await tester.tap(find.text('Giới thiệu ứng dụng'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Nhóm Bá Khí · Đề tài 25'), findsOneWidget);
+    await tester.tap(find.text('Hồ sơ'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hồ sơ cá nhân'), findsOneWidget);
   });
 
   testWidgets('StudentJobsApp builds cleanly with Store', (tester) async {
@@ -532,7 +756,7 @@ void main() {
       home: Scaffold(body: JobsPage(apiClient: client)),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Bộ lọc'));
+    await tester.tap(find.byTooltip('Bộ lọc'));
     await tester.pumpAndSettle();
     await tester.enterText(
         find.widgetWithText(TextFormField, 'Khu vực'), 'Quận 3');
@@ -544,6 +768,53 @@ void main() {
     await tester.tap(find.text('Đặt lại'));
     await tester.pumpAndSettle();
     expect(requests.last, isEmpty);
+  });
+
+  testWidgets(
+      'Next shift opens the personal schedule after browsing open shifts',
+      (tester) async {
+    final client = ApiClient(
+      client: MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/my-shifts')) {
+          return jsonResponse([
+            for (final (day, title) in [
+              ('2000-01-01', 'Ca đã qua'),
+              ('2099-03-02', 'Ca sau'),
+              ('2099-03-01', 'Ca sớm nhất')
+            ])
+              {
+                'workDate': day,
+                'startTime': '08:00:00',
+                'endTime': '11:00:00',
+                'title': title
+              },
+          ]);
+        }
+        if (path.endsWith('/profile')) return jsonResponse({});
+        if (path.endsWith('/availability')) {
+          return jsonResponse({'availability': []});
+        }
+        return jsonResponse([]);
+      }),
+      tokenStorage: InMemoryTokenStorage(),
+    );
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      home: HomePage(apiClient: client, onLogout: () async {}),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Ca sớm nhất'), findsOneWidget);
+    await tester.tap(find.text('Ca làm'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ca đang mở'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Việc làm'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ca tiếp theo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ca sớm nhất').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('All five tabs fit a small phone with dark theme and long data',
@@ -591,16 +862,22 @@ void main() {
         home: HomePage(apiClient: client, onLogout: () async {})));
     await tester.pumpAndSettle();
     expect(find.text('HakiJob'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text(job['title'] as String), 160,
+    final listing = find.descendant(
+        of: find.byType(Card), matching: find.text(job['title'] as String));
+    await tester.scrollUntilVisible(listing, 160,
         scrollable: find
             .descendant(
                 of: find.byType(JobsPage), matching: find.byType(Scrollable))
             .first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(job['title'] as String).hitTestable());
+    await tester.tap(listing.hitTestable());
     await tester.pumpAndSettle();
     expect(find.text('Đã xác minh'), findsOneWidget);
-    await tester.pageBack();
+    expect(tester.getBottomLeft(find.byType(TaskBar)).dy, 640);
+    await tester.tap(find.text('Lương'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thu nhập đã duyệt'), findsOneWidget);
+    expect(find.text('Chi tiết việc làm'), findsNothing);
     await tester.pumpAndSettle();
     for (final label in [
       'Ứng tuyển',
@@ -614,6 +891,14 @@ void main() {
       expect(tester.takeException(), isNull, reason: label);
     }
     expect(find.text('Thông tin sinh viên'), findsOneWidget);
+    expect(find.text('Lưu hồ sơ'), findsNothing);
+    await tester.tap(find.byTooltip('Sửa hồ sơ'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lưu hồ sơ'), findsOneWidget);
+    await tester.ensureVisible(find.text('Hủy'));
+    await tester.tap(find.text('Hủy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lưu hồ sơ'), findsNothing);
   });
 
   testWidgets(

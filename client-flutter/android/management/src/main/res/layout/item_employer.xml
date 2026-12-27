@@ -1,7 +1,19 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:foreground="?attr/selectableItemBackground"
+    android:focusable="true"
     style="@style/Panel"
     android:layout_marginBottom="12dp"
     android:padding="16dp">
+    <ImageView
+        android:id="@+id/itemCover"
+        android:layout_width="match_parent"
+        android:layout_height="144dp"
+        android:layout_marginBottom="12dp"
+        android:scaleType="centerCrop"
+        android:background="@drawable/tile_sage"
+        android:clipToOutline="true"
+        android:contentDescription="Ảnh tin tuyển dụng"
+        android:visibility="gone" />
     <LinearLayout
         style="@style/DashboardRow"
         android:gravity="top">
@@ -24,14 +36,21 @@
                 android:id="@+id/itemStatus"
                 android:layout_marginTop="7dp" />
         </LinearLayout>
+        <ImageView
+            android:id="@+id/itemArrow"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="center_vertical"
+            android:layout_marginStart="8dp"
+            android:src="@drawable/ic_go" />
     </LinearLayout>
     <TextView
         style="@style/BodyText"
         android:id="@+id/itemSubtitle"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="8dp"
         android:lineSpacingExtra="4dp" />
     <LinearLayout
         style="@style/DashboardRow"
         android:id="@+id/itemActions"
-        android:layout_marginTop="12dp" />
+        android:layout_marginTop="8dp" />
 </LinearLayout>

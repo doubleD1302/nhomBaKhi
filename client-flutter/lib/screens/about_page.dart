@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/task_bar.dart';
 
 /// Màn hình giới thiệu thông tin ứng dụng và nhóm thực hiện (dùng named route).
 class AboutPage extends StatelessWidget {
@@ -14,6 +15,7 @@ class AboutPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      bottomNavigationBar: StudentTabs.forRoute(context),
       appBar: AppBar(title: const Text('Giới thiệu ứng dụng')),
       body: SafeArea(
         child: ListView(
@@ -47,7 +49,7 @@ class AboutPage extends StatelessWidget {
                   const ListTile(
                     leading: Icon(Icons.info_outline),
                     title: Text('Phiên bản ứng dụng'),
-                    subtitle: Text('1.2.0+3'),
+                    subtitle: Text('1.2.4+7'),
                   ),
                 ],
               ),

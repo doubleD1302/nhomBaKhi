@@ -73,7 +73,7 @@ async function checkOrServe(action) {
       const data = await res.json();
       console.log(endpoint, res.status, Array.isArray(data) ? 'rows=' + data.length : '');
       if (res.status !== status || (endpoint === '/ready' &&
-        (data.database !== 'ok' || data.environment !== 'production' || data.version !== '1.2.0'))
+        (data.database !== 'ok' || data.environment !== 'production' || data.version !== require('../package.json').version))
         || (endpoint.startsWith('/api/jobs') && !Array.isArray(data))) throw Error('HTTP check failed');
     }
     if (action === 'Serve') {

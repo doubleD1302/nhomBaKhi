@@ -1,6 +1,6 @@
 const express = require('express');
 const { truyVan } = require('../db');
-const { asyncHandler } = require('../utils');
+const { asyncHandler, isValidCoordinate } = require('../utils');
 const { xacThuc, choPhep } = require('../middleware/auth');
 
 const router = express.Router();
@@ -103,17 +103,11 @@ router.get('/:id', (req,res,next) => req.get('authorization') ? xacThuc(req,res,
 router.post('/', xacThuc, choPhep('NHA_TUYEN_DUNG'), asyncHandler(async (req, res) => {
   const { categoryId, title, description, location, latitude, longitude, hourlyWage, headcount } = req.body;
   if (req.body.acceptTerms !== true) return res.status(400).json({loi:'Cần đồng ý điều khoản đăng tin'});
-  const category = Number(categoryId);
-  const lat = Number(latitude);
-  const lon = Number(longitude);
-  const wage = Number(hourlyWage);
-  const count = Number(headcount);
+  const positiveInt = n => Number.isInteger(n) && n > 0 && n <= 2147483647;
   if (typeof title !== 'string' || !title.trim() || typeof description !== 'string'
       || !description.trim() || typeof location !== 'string' || !location.trim()
-      || !Number.isInteger(category) || category < 1
-      || !Number.isFinite(lat) || lat < -90 || lat > 90
-      || !Number.isFinite(lon) || lon < -180 || lon > 180
-      || !Number.isInteger(wage) || wage < 1 || !Number.isInteger(count) || count < 1) {
+      || !positiveInt(categoryId) || !isValidCoordinate(latitude, longitude)
+      || !positiveInt(hourlyWage) || !positiveInt(headcount)) {
     return res.status(400).json({ loi: 'Thông tin tin tuyển dụng không hợp lệ' });
   }
   const result = await truyVan(
@@ -124,7 +118,7 @@ router.post('/', xacThuc, choPhep('NHA_TUYEN_DUNG'), asyncHandler(async (req, re
      WHERE e.nguoi_dung_id = $1 AND e.trang_thai_duyet = 'DA_DUYET'
        AND e.da_xac_minh = TRUE
      RETURNING id, trang_thai_duyet AS status`,
-    [req.nguoiDung.id, category, title.trim(), description.trim(), location.trim(), lat, lon, wage, count],
+    [req.nguoiDung.id, categoryId, title.trim(), description.trim(), location.trim(), latitude, longitude, hourlyWage, headcount],
   );
   if (!result.rows[0]) return res.status(403).json({ loi: 'Nhà tuyển dụng cần được xác minh trước khi đăng tin' });
   res.status(201).json(result.rows[0]);
@@ -132,10 +126,11 @@ router.post('/', xacThuc, choPhep('NHA_TUYEN_DUNG'), asyncHandler(async (req, re
 
 router.post('/:jobId/shifts', xacThuc, choPhep('NHA_TUYEN_DUNG'), asyncHandler(async (req, res) => {
   const { workDate, startTime, endTime, neededWorkers } = req.body;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate || '')
+  if (typeof workDate !== 'string' || typeof startTime !== 'string' || typeof endTime !== 'string'
+      || !/^\d{4}-\d{2}-\d{2}$/.test(workDate || '')
       || !/^\d{2}:\d{2}$/.test(startTime || '')
       || !/^\d{2}:\d{2}$/.test(endTime || '')
-      || startTime >= endTime || !Number.isInteger(neededWorkers) || neededWorkers < 1) {
+      || startTime >= endTime || !Number.isInteger(neededWorkers) || neededWorkers < 1 || neededWorkers > 2147483647) {
     return res.status(400).json({ loi: 'Thông tin ca làm không hợp lệ' });
   }
   const date = new Date(workDate + 'T00:00:00Z');

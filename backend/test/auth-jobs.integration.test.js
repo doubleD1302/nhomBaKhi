@@ -48,7 +48,18 @@ test.after(async () => {
 });
 
 test('T002 readiness verifies the application users table', async () => {
-  assert.deepEqual(await request('GET', '/ready'), { status: 200, data: { status: 'ready', database: 'ok', environment: 'demo', version: '1.2.0', passwordRecovery: true } });
+  const previous = process.env.RENDER_GIT_COMMIT;
+  const expected = { status: 'ready', database: 'ok', environment: 'demo', version: require('../package.json').version, passwordRecovery: true };
+  try {
+    for (const commit of ['', 'invalid', 'a'.repeat(40)]) {
+      process.env.RENDER_GIT_COMMIT = commit;
+      const data = commit.length === 40 ? { ...expected, commit } : expected;
+      assert.deepEqual(await request('GET', '/ready'), { status: 200, data });
+    }
+  } finally {
+    if (previous === undefined) delete process.env.RENDER_GIT_COMMIT;
+    else process.env.RENDER_GIT_COMMIT = previous;
+  }
 });
 test('T002 registration creates student and employer profiles atomically', async () => {
   for (const [email, role] of [['student@example.test','SINH_VIEN'], ['employer@example.test','NHA_TUYEN_DUNG'], ['other@example.test','NHA_TUYEN_DUNG']]) {
@@ -121,6 +132,12 @@ test('T010 employer completes profile and unverified employer cannot post jobs',
 function jobPayload() {
   return { acceptTerms:true,categoryId,title:'Việc phục vụ',description:'Công việc phục vụ bán thời gian',location:'TP HCM',latitude:10.77,longitude:106.69,hourlyWage:30000,headcount:2 };
 }
+test('Employer profile rejects incomplete HTTPS links and malformed contacts', async () => {
+  const profile = {companyName:'HR',taxCode:'TEST0001',address:'HCM',contactName:'HR',licenseUrl:'https://example.test/license'};
+  for (const invalid of [{licenseUrl:'https://'}, {licenseUrl:'https://me:secret@example.test/'}, {phone:'12'}]) {
+    assert.equal((await request('PATCH','/api/employer/profile',{...profile,...invalid},employer)).status,400);
+  }
+});
 test('T010 rejection requires a reason and persists employer review reason', async () => {
   assert.equal((await request('PATCH', `/api/admin/employers/${employerId}/review`, { decision:'REJECT' }, admin)).status, 400);
   assert.equal((await request('PATCH', `/api/admin/employers/${employerId}/review`, { decision:'REJECT',reason:'Thiếu giấy phép hợp lệ' }, admin)).status, 200);
@@ -130,6 +147,9 @@ test('T010 rejection requires a reason and persists employer review reason', asy
 });
 test('T010 approved employer creates pending job hidden from public list', async () => {
   assert.equal((await request('PATCH', `/api/admin/employers/${employerId}/review`, { decision:'APPROVE' }, admin)).status, 200);
+  for (const invalid of [{latitude:null},{longitude:''},{latitude:91},{hourlyWage:2147483648},{headcount:0},{longitude:true}]) {
+    assert.equal((await request('POST','/api/jobs',{...jobPayload(),...invalid},employer)).status,400);
+  }
   const created = await request('POST', '/api/jobs', jobPayload(), employer);
   assert.equal(created.status, 201, JSON.stringify(created.data)); jobId=created.data.id;
   assert.equal(created.data.status, 'CHO_DUYET');

@@ -334,7 +334,14 @@ class ApplicationItem {
   }
 }
 
-class OpenShiftItem {
+abstract interface class ShiftSlot {
+ int get id;
+ String get workDate;
+ String get startTime;
+ String get endTime;
+}
+
+class OpenShiftItem implements ShiftSlot {
   const OpenShiftItem({
     required this.id,
     required this.jobId,
@@ -347,12 +354,16 @@ class OpenShiftItem {
     required this.claimedWorkers,
   });
 
+  @override
   final int id;
   final int jobId;
   final String title;
   final String location;
+  @override
   final String workDate;
+  @override
   final String startTime;
+  @override
   final String endTime;
   final int neededWorkers;
   final int claimedWorkers;
@@ -372,7 +383,7 @@ class OpenShiftItem {
   }
 }
 
-class MyShiftItem {
+class MyShiftItem implements ShiftSlot {
   const MyShiftItem({
     required this.id,
     required this.title,
@@ -389,10 +400,14 @@ class MyShiftItem {
     this.totalHours,
   });
 
+  @override
   final int id;
   final String title;
+  @override
   final String workDate;
+  @override
   final String startTime;
+  @override
   final String endTime;
   final String location;
   final double? latitude;

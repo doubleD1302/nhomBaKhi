@@ -37,7 +37,7 @@
         android:gravity="center_vertical">
         <com.google.android.material.textfield.TextInputLayout
             style="@style/FormField"
-            android:hint="Kỳ (YYYY-MM)"
+            android:hint="Kỳ lương (năm-tháng)"
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_marginTop="0dp">

@@ -1,6 +1,9 @@
 package com.nhomxx.parttime;
 
 import android.os.Bundle;
+import androidx.activity.OnBackPressedCallback;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import java.util.Arrays;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
@@ -40,6 +43,26 @@ public class EmployerProfileActivity extends ManagementActivity {
     private Button saveButton;
     private Call<JsonObject> activeCall;
     private boolean restoredFromState = false;
+    private String[] savedFields;
+
+    private String[] fields() {
+        return new String[]{textOf(companyNameInput), textOf(taxCodeInput), textOf(addressInput),
+                textOf(licenseUrlInput), textOf(contactNameInput), textOf(phoneInput)};
+    }
+
+    void beforeLeaving(Runnable navigate) {
+        if (!saveButton.isEnabled()) return;
+        if (Arrays.equals(savedFields, fields())) {
+            navigate.run();
+            return;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Bỏ thay đổi chưa lưu?")
+                .setMessage("Thông tin công ty vừa chỉnh sửa sẽ bị mất nếu bạn rời trang.")
+                .setNegativeButton("Ở lại", null)
+                .setPositiveButton("Rời trang", (dialog, which) -> navigate.run())
+                .show();
+    }
 
     @Override
     protected boolean canOpen(Session session) {
@@ -50,6 +73,14 @@ public class EmployerProfileActivity extends ManagementActivity {
     protected void onReady(Bundle savedInstanceState) {
         AppUi.showScreen(this, R.layout.activity_employer_profile);
 
+        android.widget.ImageView logo = findViewById(R.id.companyLogo);
+        Runnable render = () -> photos.bind(logo,logoKey(),R.drawable.storefront);
+        render.run();
+        View.OnClickListener choose = v -> photos.edit(logoKey(),"Logo doanh nghiệp",512,render);
+        logo.setOnClickListener(choose);
+        findViewById(R.id.editLogo).setOnClickListener(choose);
+        findViewById(R.id.privacyButton).setOnClickListener(v -> session.openPage(this, "/privacy"));
+        findViewById(R.id.deleteAccountButton).setOnClickListener(v -> session.openPage(this, "/delete-account"));
         statusBanner = findViewById(R.id.employerStatusBanner);
         companyNameInput = findViewById(R.id.companyNameInput);
         taxCodeInput = findViewById(R.id.taxCodeInput);
@@ -60,12 +91,19 @@ public class EmployerProfileActivity extends ManagementActivity {
         progressBar = findViewById(R.id.saveProfileProgress);
         errorView = findViewById(R.id.saveProfileError);
         saveButton = findViewById(R.id.saveProfileButton);
-        findViewById(R.id.employerProfileBackButton).setOnClickListener(v -> finish());
+        savedFields = fields();
+        findViewById(R.id.employerProfileBackButton).setOnClickListener(v -> beforeLeaving(this::finish));
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                beforeLeaving(EmployerProfileActivity.this::finish);
+            }
+        });
 
         saveButton.setOnClickListener(v -> saveProfile());
 
         if (savedInstanceState != null && savedInstanceState.getBoolean(STATE_LOADED, false)) {
             restoredFromState = true;
+            savedFields = savedInstanceState.getStringArray("saved_fields");
             statusBanner.setText(savedInstanceState.getString(STATE_BANNER, ""));
             companyNameInput.setText(savedInstanceState.getString(STATE_COMPANY, ""));
             taxCodeInput.setText(savedInstanceState.getString(STATE_TAX, ""));
@@ -82,6 +120,7 @@ public class EmployerProfileActivity extends ManagementActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putBoolean(STATE_LOADED, true);
+        outState.putStringArray("saved_fields", savedFields);
         outState.putString(STATE_BANNER, statusBanner.getText().toString());
         outState.putString(STATE_COMPANY, textOf(companyNameInput));
         outState.putString(STATE_TAX, textOf(taxCodeInput));
@@ -122,6 +161,7 @@ public class EmployerProfileActivity extends ManagementActivity {
                     licenseUrlInput.setText(lic.isEmpty() ? "https://" : lic);
                     contactNameInput.setText(str(p, "contactName"));
                     phoneInput.setText(str(p, "phone"));
+                    savedFields = fields();
                 }
                 String status = str(p, "status");
                 boolean verified = p.has("verified") && !p.get("verified").isJsonNull()
@@ -168,8 +208,20 @@ public class EmployerProfileActivity extends ManagementActivity {
             addressInput.setError("Bắt buộc nhập địa chỉ");
             return;
         }
-        if (!licenseUrl.toLowerCase().startsWith("https://")) {
-            licenseUrlInput.setError("URL giấy phép phải bắt đầu bằng https://");
+        if (!AppUi.validLicense(licenseUrl)) {
+            licenseUrlInput.setError("Nhập liên kết HTTPS đầy đủ, không chứa tài khoản");
+            return;
+        }
+        if (contactName.length()>150) {
+            contactNameInput.setError("Tối đa 150 ký tự");
+            return;
+        }
+        if (!phone.isEmpty() && !phone.matches("\\+?[0-9]{9,15}")) {
+            phoneInput.setError("Nhập 9–15 chữ số, có thể bắt đầu bằng +");
+            return;
+        }
+        if (Arrays.equals(savedFields,fields())) {
+            Toast.makeText(this,"Chưa có thay đổi",Toast.LENGTH_SHORT).show();
             return;
         }
         if (contactName.isEmpty()) {

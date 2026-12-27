@@ -30,7 +30,7 @@ public class JobsActivity extends ReviewActivity {
     protected void onReady(Bundle savedInstanceState) {
         super.onReady(savedInstanceState);
         if (getIntent().getBooleanExtra(SHOW_APPROVED, false)) currentStatus = "DA_DUYET";
-        titleView.setText("Duyệt tin tuyển dụng");
+        titleView.setText("Duyệt tin");
 
         String[][] statuses = {
                 {"CHO_DUYET", "Chờ duyệt"},
@@ -41,6 +41,7 @@ public class JobsActivity extends ReviewActivity {
         for (String[] pair : statuses) {
             String code = pair[0];
             MaterialButton btn = addFilterChip(pair[1], code.equals(currentStatus), v -> {
+                if (code.equals(currentStatus)) return;
                 currentStatus = code;
                 updateFilterStyles();
                 loadItems();
@@ -65,7 +66,7 @@ public class JobsActivity extends ReviewActivity {
         call.enqueue(new Callback<>() {
             @Override
             public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
-                if (response.code() == 401) return;
+                if (call.isCanceled() || isDestroyed() || isFinishing() || response.code() == 401) return;
                 if (!response.isSuccessful() || response.body() == null) {
                     showError(ApiClient.extractError(response));
                     return;
@@ -82,9 +83,9 @@ public class JobsActivity extends ReviewActivity {
                     String title = str(obj, "title");
 
                     StringBuilder sub = new StringBuilder();
-                    sub.append("Doanh nghiệp: ").append(str(obj, "company"));
+                    sub.append(str(obj, "company")).append(" · ")
+                            .append(formatVnd(numInt(obj, "hourlyWage"))).append("/giờ");
                     sub.append("\nĐịa điểm: ").append(str(obj, "location"));
-                    sub.append(" · Lương: ").append(formatVnd(numInt(obj, "hourlyWage"))).append("/giờ");
                     String desc = str(obj, "description");
                     if (!desc.isEmpty()) sub.append("\nMô tả: ").append(desc);
                     String reason = str(obj, "rejectionReason");
@@ -131,7 +132,10 @@ public class JobsActivity extends ReviewActivity {
         });
     }
 
+    private boolean submitting;
     private void submitReview(int id, String decision, String reason) {
+        if (submitting) return;
+        submitting=true;
         JsonObject body = new JsonObject();
         body.addProperty("decision", decision);
         if (!reason.isEmpty()) {
@@ -143,7 +147,8 @@ public class JobsActivity extends ReviewActivity {
         action.enqueue(new Callback<>() {
             @Override
             public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
-                if (response.code() == 401) return;
+                submitting=false;
+                if (call.isCanceled() || isDestroyed() || isFinishing() || response.code() == 401) return;
                 if (!response.isSuccessful()) {
                     showToast(ApiClient.extractError(response));
                     return;
@@ -154,6 +159,7 @@ public class JobsActivity extends ReviewActivity {
 
             @Override
             public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
+                submitting=false;
                 showToast("Không thể kết nối máy chủ.");
             }
         });

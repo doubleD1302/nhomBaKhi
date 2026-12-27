@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../api.dart';
 import '../api_config.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/task_bar.dart';
 
 Future<void> openPolicy(
     BuildContext context, ApiClient api, String path) async {
@@ -26,8 +27,20 @@ Future<void> openPolicy(
   }
 }
 
+const List<Destination> accountDestinations = [
+  ('Đăng nhập', Icons.login_rounded, Icons.login_rounded),
+  ('Đăng ký', Icons.person_add_alt_outlined, Icons.person_add_alt_1_rounded),
+  if (!cloudUsb && emailRecovery)
+    ('Quên mật khẩu', Icons.lock_reset_rounded, Icons.lock_reset_rounded),
+];
+
 class RecoveryPage extends StatefulWidget {
-  const RecoveryPage({super.key, required this.api, required this.email});
+  const RecoveryPage(
+      {super.key,
+      required this.api,
+      required this.email,
+      required this.onSelect});
+  final ValueChanged<int> onSelect;
   final ApiClient api;
   final String email;
   @override
@@ -73,16 +86,27 @@ class _RecoveryState extends State<RecoveryPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(title: const Text('Đặt lại mật khẩu')),
+      bottomNavigationBar: TaskBar(
+          items: accountDestinations,
+          selected: 2,
+          onSelect: busy
+              ? null
+              : (i) {
+                  if (i != 2) {
+                    Navigator.pop(context);
+                    widget.onSelect(i);
+                  }
+                }),
       body: SafeArea(
           child: ListView(padding: const EdgeInsets.all(22), children: [
         Icon(Icons.lock_reset_rounded,
-            size: 56, color: Theme.of(context).colorScheme.primary),
+            size: 44, color: Theme.of(context).colorScheme.primary),
         const SizedBox(height: 20),
         Text(sent
             ? (demoBuild
                 ? 'Xem mã trên cửa sổ máy chủ thử nghiệm. Mã có hiệu lực trong 10 phút.'
-                : 'Nếu email đã đăng ký, bạn sẽ nhận được mã có hiệu lực trong 10 phút. Kiểm tra cả thư rác.')
-            : 'Nhập email đã đăng ký để nhận mã xác nhận.'),
+                : 'Kiểm tra email. Mã có hiệu lực trong 10 phút.')
+            : 'Nhập email để nhận mã.'),
         const SizedBox(height: 18),
         TextField(
             controller: email,

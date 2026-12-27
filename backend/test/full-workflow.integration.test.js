@@ -254,6 +254,10 @@ test('WF03 student availability matches upcoming shift schedule filter', async (
   }, studentToken);
   assert.equal(matchPut.status, 200);
 
+  for (const availability of [[null], [{dayOfWeek:1,startTime:'09:70',endTime:'15:00'}],
+      [{dayOfWeek:2,startTime:'08:00',endTime:'11:00'},{dayOfWeek:2,startTime:'10:00',endTime:'12:00'}]]) {
+    assert.equal((await request('PUT','/api/students/availability',{availability},studentToken)).status,400);
+  }
   const availGet = await request('GET', '/api/students/availability', undefined, studentToken);
   assert.equal(availGet.status, 200);
   assert.equal(availGet.data.availability.length, 1);
@@ -548,6 +552,10 @@ test('WF13 rejected job application cannot claim shifts and removed job is hidde
     decision: 'TU_CHOI',
   }, employerToken);
   assert.equal(rejectRes.status, 200);
+  const repeat = await request('PATCH', '/api/employer/applications/' + appRes.data.id, {
+    decision:'DA_DUYET',
+  },employerToken);
+  assert.equal(repeat.status,409);
 
   const claimAfterReject = await request('POST', `/api/shifts/${shiftRes.data.id}/claim`, {}, studentToken);
   assert.equal(claimAfterReject.status, 403);

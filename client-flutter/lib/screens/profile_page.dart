@@ -1,9 +1,11 @@
+import '../widgets/loading_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../state/student_store.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/profile_photo.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({
@@ -32,6 +34,7 @@ class _ProfilePageState extends State<ProfilePage> {
   List<AvailabilitySlot> _availability = [];
   bool _loading = true;
   bool _savingProfile = false;
+  bool _editing = false;
   bool _savingAvailability = false;
   bool _hasUnsavedChanges = false;
   bool _hydratingForm = false;
@@ -56,6 +59,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _loadData() async {
+    if (_hasUnsavedChanges || _savingProfile) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -111,7 +115,11 @@ class _ProfilePageState extends State<ProfilePage> {
         bio: _bioController.text.trim(),
       );
       if (!mounted) return;
-      setState(() => _hasUnsavedChanges = false);
+      FocusManager.instance.primaryFocus?.unfocus();
+      setState(() {
+        _hasUnsavedChanges = false;
+        _editing = false;
+      });
       showAppSnackBar(context, 'Đã lưu hồ sơ sinh viên.');
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -225,6 +233,18 @@ class _ProfilePageState extends State<ProfilePage> {
                     if (startStr.compareTo(endStr) >= 0) {
                       setDialogState(() {
                         dialogError = 'Giờ kết thúc phải sau giờ bắt đầu';
+                      });
+                      return;
+                    }
+                    if (_availability.length >= 70 ||
+                        _availability.any((s) =>
+                            s.dayOfWeek == selectedDay &&
+                            s.startTime.compareTo(endStr) < 0 &&
+                            s.endTime.compareTo(startStr) > 0)) {
+                      setDialogState(() {
+                        dialogError = _availability.length >= 70
+                            ? 'Tối đa 70 khung giờ'
+                            : 'Bị trùng với giờ rảnh đã có';
                       });
                       return;
                     }
@@ -384,6 +404,56 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _buildProfileCard(ColorScheme scheme) {
+    if (!_editing) {
+      final name = _fullNameController.text.trim();
+      final email = widget.apiClient.currentUser?.email;
+      final userId = widget.apiClient.currentUser?.id ?? 0;
+      return Card(
+          child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      ProfilePhoto(
+                          key: ValueKey(userId),
+                          userId: userId,
+                          initial: name
+                                  .split(' ')
+                                  .last
+                                  .characters
+                                  .firstOrNull
+                                  ?.toUpperCase() ??
+                              'SV'),
+                      const SizedBox(width: 12),
+                      Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                            Text(name.isEmpty ? 'Thông tin sinh viên' : name,
+                                style: Theme.of(context).textTheme.titleMedium),
+                            if (email != null)
+                              Text(email,
+                                  style: Theme.of(context).textTheme.bodySmall),
+                          ])),
+                      IconButton(
+                          tooltip: 'Sửa hồ sơ',
+                          onPressed: () => setState(() => _editing = true),
+                          icon:
+                              Icon(Icons.edit_outlined, color: scheme.primary)),
+                    ]),
+                    if (_schoolController.text.isNotEmpty ||
+                        _majorController.text.isNotEmpty)
+                      const Divider(height: 28),
+                    if (_schoolController.text.isNotEmpty)
+                      InfoLine(Icons.school_outlined, _schoolController.text),
+                    if (_majorController.text.isNotEmpty)
+                      Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: InfoLine(Icons.auto_stories_outlined,
+                              _majorController.text)),
+                  ])));
+    }
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -400,7 +470,7 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               Row(
                 children: [
-                  const ColoredBoxWithIcon(child: Icon(Icons.school_outlined)),
+                  Icon(Icons.edit_outlined, color: scheme.primary),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -416,7 +486,8 @@ class _ProfilePageState extends State<ProfilePage> {
                         Text(
                           _hasUnsavedChanges
                               ? 'Có thay đổi chưa lưu'
-                              : 'Nhà tuyển dụng sẽ xem thông tin này.',
+                              : widget.apiClient.currentUser?.email ??
+                                  'Nhà tuyển dụng sẽ xem thông tin này.',
                           style: TextStyle(
                             fontSize: 12,
                             color: _hasUnsavedChanges
@@ -440,17 +511,17 @@ class _ProfilePageState extends State<ProfilePage> {
                   labelText: 'Họ và tên',
                   prefixIcon: Icon(Icons.person_outline_rounded),
                 ),
-                validator: (v) =>
-                    (v ?? '').trim().isEmpty ? 'Vui lòng nhập họ tên' : null,
+                validator: (v) {
+                  final name = (v ?? '').trim();
+                  if (name.isEmpty) return 'Vui lòng nhập họ tên';
+                  return name.length > 150 ? 'Tối đa 150 ký tự' : null;
+                },
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(15),
-                ],
+                validator: validatePhone,
                 decoration: const InputDecoration(
                   labelText: 'Số điện thoại',
                   prefixIcon: Icon(Icons.phone_outlined),
@@ -482,7 +553,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         FilteringTextInputFormatter.digitsOnly,
                         LengthLimitingTextInputFormatter(2),
                       ],
-                      decoration: const InputDecoration(labelText: 'Năm học'),
+                      decoration: const InputDecoration(labelText: 'Năm'),
                       validator: (v) {
                         final n = int.tryParse((v ?? '').trim());
                         if (n == null || n < 1 || n > 10) {
@@ -524,6 +595,37 @@ class _ProfilePageState extends State<ProfilePage> {
                     : const Icon(Icons.check_rounded),
                 label: const Text('Lưu hồ sơ'),
               ),
+              TextButton(
+                  onPressed: _savingProfile
+                      ? null
+                      : () async {
+                          if (_hasUnsavedChanges) {
+                            final discard = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                        title: const Text('Bỏ thay đổi?'),
+                                        actions: [
+                                          TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, false),
+                                              child:
+                                                  const Text('Tiếp tục sửa')),
+                                          TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, true),
+                                              child: const Text('Bỏ thay đổi')),
+                                        ]));
+                            if (!mounted || discard != true) return;
+                            setState(() {
+                              _editing = false;
+                              _hasUnsavedChanges = false;
+                            });
+                            await _loadData();
+                          } else {
+                            setState(() => _editing = false);
+                          }
+                        },
+                  child: const Text('Hủy')),
             ],
           ),
         ),
@@ -544,18 +646,18 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
-                    'Lịch rảnh hằng tuần',
+                    'Lịch rảnh',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
-                FilledButton.tonalIcon(
-                  onPressed: _savingAvailability ? null : _addAvailabilitySlot,
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Thêm'),
-                ),
+                IconButton.filledTonal(
+                    tooltip: 'Thêm giờ rảnh',
+                    onPressed:
+                        _savingAvailability ? null : _addAvailabilitySlot,
+                    icon: const Icon(Icons.add_rounded)),
               ],
             ),
             const SizedBox(height: 10),
@@ -563,7 +665,7 @@ class _ProfilePageState extends State<ProfilePage> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
-                  'Chưa có khung giờ rảnh nào. Hãy thêm lịch để lọc việc phù hợp.',
+                  'Chưa có giờ rảnh.',
                   style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
               )
@@ -651,7 +753,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const HakiLoading(label: 'Đang tải hồ sơ', compact: true);
     }
     if (_error != null) {
       return AppStateView(

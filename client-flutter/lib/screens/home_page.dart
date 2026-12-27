@@ -5,6 +5,7 @@ import '../api.dart';
 import 'account_tools.dart';
 import '../state/student_store.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/task_bar.dart';
 import 'about_page.dart';
 import 'applications_page.dart';
 import 'jobs_page.dart';
@@ -28,8 +29,18 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage>
+    with SingleTickerProviderStateMixin {
+  late final _enter = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 190), value: 1);
+  late final _fade = _enter
+      .drive(CurveTween(curve: Curves.easeOutCubic))
+      .drive(Tween(begin: .58, end: 1.0));
   int _selectedIndex = 0;
+  // The job feed also needs the next shift. Other tabs start on first use.
+  final _visited = <int>{0, 2};
+  MyShiftItem? _nextShift;
+  final _schedule = GlobalKey<ShiftsPageState>();
   late final StudentStore _store;
   late final bool _ownsStore;
 
@@ -50,6 +61,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    _enter.dispose();
     if (_ownsStore) {
       _store.dispose();
     }
@@ -88,7 +100,13 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _selectTab(int index) {
-    setState(() => _selectedIndex = index);
+    if (!mounted || _selectedIndex == index) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _visited.add(index);
+      _selectedIndex = index;
+    });
+    if (!MediaQuery.disableAnimationsOf(context)) _enter.forward(from: 0);
   }
 
   Future<void> _handleMenuAction(String value) async {
@@ -107,11 +125,14 @@ class _HomePageState extends State<HomePage> {
           _store.notifyShiftUpdated();
         });
       case 'about':
-        await Navigator.of(context).pushNamed(AboutPage.routeName);
+        await Navigator.of(context)
+            .pushNamed(AboutPage.routeName, arguments: _tabs);
       case 'logout':
         await _confirmLogout();
     }
   }
+
+  StudentTabs get _tabs => StudentTabs(_selectedIndex, _selectTab);
 
   @override
   Widget build(BuildContext context) {
@@ -120,9 +141,21 @@ class _HomePageState extends State<HomePage> {
     final name = user?.fullName.trim() ?? '';
 
     final pages = [
-      JobsPage(apiClient: widget.apiClient, store: _store),
-      ApplicationsPage(apiClient: widget.apiClient, store: _store),
-      ShiftsPage(apiClient: widget.apiClient, store: _store),
+      JobsPage(
+          apiClient: widget.apiClient,
+          store: _store,
+          tabs: _tabs,
+          nextShift: _nextShift,
+          openSchedule: () {
+            _selectTab(2);
+            _schedule.currentState?.showSchedule();
+          }),
+      ApplicationsPage(apiClient: widget.apiClient, store: _store, tabs: _tabs),
+      ShiftsPage(
+          key: _schedule,
+          apiClient: widget.apiClient,
+          store: _store,
+          onNextShift: (shift) => setState(() => _nextShift = shift)),
       PayrollPage(apiClient: widget.apiClient),
       ProfilePage(apiClient: widget.apiClient, store: _store),
     ];
@@ -196,7 +229,9 @@ class _HomePageState extends State<HomePage> {
                   backgroundColor: scheme.primary,
                   foregroundColor: scheme.onPrimary,
                   child: Text(
-                      name.isEmpty ? 'SV' : name.characters.first.toUpperCase(),
+                      name.isEmpty
+                          ? 'SV'
+                          : name.split(' ').last.characters.first.toUpperCase(),
                       style: const TextStyle(
                           fontSize: 22, fontWeight: FontWeight.bold))),
               const SizedBox(height: 14),
@@ -263,7 +298,8 @@ class _HomePageState extends State<HomePage> {
             title: const Text('Giới thiệu ứng dụng'),
             onTap: () {
               Navigator.of(context).pop();
-              Navigator.of(context).pushNamed(AboutPage.routeName);
+              Navigator.of(context)
+                  .pushNamed(AboutPage.routeName, arguments: _tabs);
             },
           ),
           ListTile(
@@ -286,46 +322,20 @@ class _HomePageState extends State<HomePage> {
               child: ConstrainedBox(
                   constraints: BoxConstraints(
                       maxWidth: _selectedIndex == 4 ? 1080 : 760),
-                  child: IndexedStack(
-                    index: _selectedIndex,
-                    children: pages,
-                  )))),
-      bottomNavigationBar: DecoratedBox(
-          decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: scheme.outlineVariant))),
-          child: Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: NavigationBar(
-                selectedIndex: _selectedIndex,
-                onDestinationSelected: _selectTab,
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.work_outline_rounded),
-                    selectedIcon: Icon(Icons.work_rounded),
-                    label: 'Việc làm',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.description_outlined),
-                    selectedIcon: Icon(Icons.description_rounded),
-                    label: 'Ứng tuyển',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.calendar_month_outlined),
-                    selectedIcon: Icon(Icons.calendar_month_rounded),
-                    label: 'Ca làm',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.account_balance_wallet_outlined),
-                    selectedIcon: Icon(Icons.account_balance_wallet_rounded),
-                    label: 'Lương',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.person_outline_rounded),
-                    selectedIcon: Icon(Icons.person_rounded),
-                    label: 'Hồ sơ',
-                  ),
-                ],
-              ))),
+                  child: FadeTransition(
+                      opacity: _fade,
+                      child: IndexedStack(index: _selectedIndex, children: [
+                        for (int i = 0; i < pages.length; i++)
+                          TickerMode(
+                              enabled: i == _selectedIndex,
+                              child: _visited.contains(i)
+                                  ? pages[i]
+                                  : const SizedBox.shrink())
+                      ]))))),
+      bottomNavigationBar: TaskBar(
+          items: StudentTabs.destinations,
+          selected: _selectedIndex,
+          onSelect: _selectTab),
     );
   }
 }

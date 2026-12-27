@@ -6,7 +6,6 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -26,7 +25,7 @@ import retrofit2.Call;
 public abstract class ReviewActivity extends ManagementActivity {
     protected TextView titleView;
     protected LinearLayout filterContainer;
-    protected ProgressBar progressBar;
+    protected View progressBar;
     protected TextView errorView;
     protected Button retryButton;
     protected TextView emptyText;
@@ -58,6 +57,7 @@ public abstract class ReviewActivity extends ManagementActivity {
         adapter = new ReviewAdapter(itemIcon());
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         recyclerView.setAdapter(adapter);
+        recyclerView.setItemAnimator(null);
 
         retryButton.setOnClickListener(v -> loadItems());
     }
@@ -114,10 +114,11 @@ public abstract class ReviewActivity extends ManagementActivity {
         MaterialButton button = new MaterialButton(this);
         button.setText(label);
         button.setAllCaps(false);
-        button.setTextSize(14);
+        button.setTextSize(13);
+        button.setMinHeight(Math.round(48 * getResources().getDisplayMetrics().density));
         button.setElevation(0);
         float density = getResources().getDisplayMetrics().density;
-        button.setCornerRadius(Math.round((session.isEmployer() ? 26 : 9) * density));
+        button.setCornerRadius(Math.round(10 * density));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -163,6 +164,10 @@ public abstract class ReviewActivity extends ManagementActivity {
 
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String reason = input.getText().toString().trim();
+            if (reason.length()>500) {
+                input.setError("Tối đa 500 ký tự");
+                return;
+            }
             if (reason.isEmpty()) {
                 input.setError("Vui lòng nhập lý do/kết luận");
                 return;

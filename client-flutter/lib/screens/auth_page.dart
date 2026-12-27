@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,8 @@ import '../api_config.dart';
 import 'account_tools.dart';
 import '../state/student_store.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/loading_view.dart';
+import '../widgets/task_bar.dart';
 
 class AuthPage extends StatefulWidget {
   const AuthPage({
@@ -28,8 +31,12 @@ class AuthPage extends StatefulWidget {
   State<AuthPage> createState() => _AuthPageState();
 }
 
-class _AuthPageState extends State<AuthPage> {
+class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
+  Timer? _keyboardRetry;
+  bool _openingLogin = true;
   final _formKey = GlobalKey<FormState>();
+  final _emailFocus = FocusNode();
+  final _passwordFocus = FocusNode();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _fullNameController = TextEditingController();
@@ -46,6 +53,47 @@ class _AuthPageState extends State<AuthPage> {
   void initState() {
     super.initState();
     _errorMessage = widget.initialNotice;
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scheduleKeyboard();
+    });
+  }
+
+  // On Android the initial autofocus can precede the window's IME connection.
+  // Retry once after resume, never on later app switches or after dismissal.
+  void _scheduleKeyboard() {
+    if (!_openingLogin ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    _keyboardRetry?.cancel();
+    _keyboardRetry = Timer(const Duration(milliseconds: 380), () {
+      if (!mounted ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
+      _openingLogin = false;
+      if (_emailFocus.hasPrimaryFocus &&
+          !_isRegister &&
+          !_loading &&
+          View.of(context).viewInsets.bottom == 0 &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _scheduleKeyboard();
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (_openingLogin && mounted && View.of(context).viewInsets.bottom > 0) {
+      _openingLogin = false;
+      _keyboardRetry?.cancel();
+    }
   }
 
   @override
@@ -59,6 +107,11 @@ class _AuthPageState extends State<AuthPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _keyboardRetry?.cancel();
+    _scroll.dispose();
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _fullNameController.dispose();
@@ -118,9 +171,46 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
+  final _scroll = ScrollController();
+
+  Future<void> _selectPage(int index) async {
+    if (_loading) return;
+    if (index == 2) {
+      final email = await Navigator.push<String>(
+          context,
+          MaterialPageRoute(
+              builder: (_) => RecoveryPage(
+                  api: widget.apiClient,
+                  email: _emailController.text,
+                  onSelect: _selectPage)));
+      if (!mounted || email == null) return;
+      await _selectPage(0);
+      if (!mounted) return;
+      _emailController.text = email;
+      _passwordController.clear();
+      _passwordFocus.requestFocus();
+      showAppSnackBar(context, 'Đã đổi mật khẩu. Vui lòng đăng nhập lại.');
+      return;
+    }
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    if (index == 0) {
+      _emailFocus.requestFocus();
+    } else {
+      FocusScope.of(context).unfocus();
+    }
+    if (_isRegister == (index == 1)) return;
+    _formKey.currentState?.reset();
+    setState(() {
+      _isRegister = index == 1;
+      _role = edition == 'admin' ? AccountRole.employer : AccountRole.student;
+      _errorMessage = null;
+      _obscurePassword = true;
+    });
+  }
+
   Widget _buildHeroBanner() => const CareerBanner(
-        title: 'Tìm việc và\ntuyển dụng',
-        subtitle: 'Kết nối sinh viên với nhà tuyển dụng.',
+        title: 'Việc làm\nbán thời gian',
+        subtitle: '',
       );
 
   Widget _roleChoice(AccountRole role, String label, IconData icon) {
@@ -134,7 +224,7 @@ class _AuthPageState extends State<AuthPage> {
     final tint = employer
         ? (dark ? const Color(0xFF123F36) : const Color(0xFFDBF6EA))
         : theme.colorScheme.primaryContainer;
-    final radius = BorderRadius.circular(17);
+    final radius = BorderRadius.circular(12);
     return Expanded(
       child: Semantics(
         selected: selected,
@@ -189,238 +279,185 @@ class _AuthPageState extends State<AuthPage> {
   }
 
   Widget _buildAuthFormSection(ThemeData theme) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(_isRegister ? 'Tạo tài khoản' : 'Chào bạn!',
-              style: theme.textTheme.titleLarge),
-          const SizedBox(height: 6),
-          Text(
-              edition == 'admin'
-                  ? 'Dành cho nhà tuyển dụng và quản trị viên.'
-                  : edition == 'client'
-                      ? 'Dành cho sinh viên.'
-                      : _isRegister
-                          ? 'Chọn vai trò của bạn khi dùng HakiJob.'
-                          : 'Dùng tài khoản sinh viên, nhà tuyển dụng hoặc quản trị viên.',
-              style: theme.textTheme.bodySmall),
-          if (_isRegister) ...[
-            const SizedBox(height: 14),
-            if (edition == 'all')
-              IntrinsicHeight(
-                  child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _roleChoice(
-                      AccountRole.student, 'Sinh viên', Icons.school_outlined),
-                  const SizedBox(width: 10),
-                  _roleChoice(AccountRole.employer, 'Nhà tuyển dụng',
-                      Icons.storefront_rounded),
-                ],
-              )),
-            const SizedBox(height: 10),
-            Text(
-                _role == AccountRole.student
-                    ? 'Tìm việc theo lịch học, ứng tuyển và nhận ca.'
-                    : 'Gửi hồ sơ doanh nghiệp để được duyệt đăng tin.',
-                style: theme.textTheme.bodySmall),
-          ],
-          const SizedBox(height: 20),
-          AutofillGroup(
-            child: Form(
-              key: _formKey,
-              autovalidateMode: AutovalidateMode.onUserInteraction,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_isRegister) ...[
-                    TextFormField(
-                      controller: _fullNameController,
-                      textInputAction: TextInputAction.next,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: InputDecoration(
-                        labelText: _role == AccountRole.employer
-                            ? 'Họ tên người đại diện'
-                            : 'Họ và tên sinh viên',
-                        prefixIcon: const Icon(Icons.person_outline_rounded),
-                      ),
-                      validator: (value) {
-                        if (!_isRegister) return null;
-                        final text = (value ?? '').trim();
-                        if (text.isEmpty) return 'Vui lòng nhập họ và tên';
-                        if (text.length > 150) {
-                          return 'Họ tên tối đa 150 ký tự';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _phoneController,
-                      textInputAction: TextInputAction.next,
-                      keyboardType: TextInputType.phone,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(15),
-                      ],
-                      decoration: const InputDecoration(
-                        labelText: 'Số điện thoại',
-                        prefixIcon: Icon(Icons.phone_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  TextFormField(
-                    controller: _emailController,
-                    autofillHints: const [AutofillHints.email],
-                    textInputAction: TextInputAction.next,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      hintText: 'ban@example.com',
-                      prefixIcon: Icon(Icons.alternate_email_rounded),
-                    ),
-                    validator: (value) {
-                      final text = (value ?? '').trim();
-                      if (text.isEmpty) return 'Vui lòng nhập email';
-                      if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                          .hasMatch(text)) {
-                        return 'Email không đúng định dạng';
-                      }
-                      return null;
-                    },
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_isRegister) Text('Chọn vai trò', style: theme.textTheme.titleLarge),
+      if (edition != 'all')
+        Text(
+            edition == 'admin'
+                ? 'Nhà tuyển dụng và quản trị viên'
+                : 'Sinh viên',
+            style: theme.textTheme.bodySmall),
+      if (_isRegister) ...[
+        const SizedBox(height: 14),
+        if (edition == 'all')
+          IntrinsicHeight(
+              child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _roleChoice(
+                  AccountRole.student, 'Sinh viên', Icons.school_outlined),
+              const SizedBox(width: 10),
+              _roleChoice(AccountRole.employer, 'Nhà tuyển dụng',
+                  Icons.storefront_rounded),
+            ],
+          )),
+      ],
+      SizedBox(height: _isRegister ? 20 : 8),
+      AutofillGroup(
+        child: Form(
+          key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_isRegister) ...[
+                TextFormField(
+                  controller: _fullNameController,
+                  textInputAction: TextInputAction.next,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: InputDecoration(
+                    labelText: _role == AccountRole.employer
+                        ? 'Họ tên người đại diện'
+                        : 'Họ và tên sinh viên',
+                    prefixIcon: const Icon(Icons.person_outline_rounded),
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _passwordController,
-                    autofillHints: [
-                      _isRegister
-                          ? AutofillHints.newPassword
-                          : AutofillHints.password
-                    ],
-                    obscureText: _obscurePassword,
-                    textInputAction: TextInputAction.done,
-                    onFieldSubmitted: (_) => _loading ? null : _submit(),
-                    decoration: InputDecoration(
-                      labelText: 'Mật khẩu',
-                      prefixIcon: const Icon(Icons.lock_outline_rounded),
-                      suffixIcon: IconButton(
-                        tooltip:
-                            _obscurePassword ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
-                        onPressed: () {
-                          setState(() => _obscurePassword = !_obscurePassword);
-                        },
-                        icon: Icon(_obscurePassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined),
-                      ),
-                    ),
-                    validator: (value) {
-                      final text = value ?? '';
-                      if (text.isEmpty) return 'Vui lòng nhập mật khẩu';
-                      if (text.length < 8) {
-                        return 'Mật khẩu phải có ít nhất 8 ký tự';
-                      }
-                      if (utf8.encode(text).length > 72) {
-                        return 'Mật khẩu vượt quá 72 byte UTF-8';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  if (_errorMessage != null)
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      margin: const EdgeInsets.only(bottom: 14),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        _errorMessage!,
-                        style: TextStyle(
-                          color: theme.colorScheme.onErrorContainer,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  FilledButton(
-                    onPressed: _loading ? null : _submit,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(50),
-                    ),
-                    child: _loading
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Text(_isRegister ? 'Tạo tài khoản' : 'Đăng nhập'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (!_isRegister && !cloudUsb && emailRecovery)
-            TextButton(
-                onPressed: _loading
-                    ? null
-                    : () async {
-                        final email = await Navigator.push<String>(
-                            context,
-                            MaterialPageRoute(
-                                builder: (_) => RecoveryPage(
-                                    api: widget.apiClient,
-                                    email: _emailController.text)));
-                        if (!mounted || email == null) return;
-                        _emailController.text = email;
-                        _passwordController.clear();
-                        showAppSnackBar(context,
-                            'Đã đổi mật khẩu. Vui lòng đăng nhập lại.');
-                      },
-                child: const Text('Quên mật khẩu?')),
-          TextButton(
-            onPressed: _loading
-                ? null
-                : () {
-                    _formKey.currentState?.reset();
-                    setState(() {
-                      _isRegister = !_isRegister;
-                      _role = edition == "admin"
-                          ? AccountRole.employer
-                          : AccountRole.student;
-                      _errorMessage = null;
-                      _obscurePassword = true;
-                    });
+                  validator: (value) {
+                    if (!_isRegister) return null;
+                    final text = (value ?? '').trim();
+                    if (text.isEmpty) return 'Vui lòng nhập họ và tên';
+                    if (text.length > 150) {
+                      return 'Họ tên tối đa 150 ký tự';
+                    }
+                    return null;
                   },
-            child: Text(_isRegister
-                ? 'Đã có tài khoản? Đăng nhập'
-                : 'Chưa có tài khoản? Đăng ký'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _phoneController,
+                  textInputAction: TextInputAction.next,
+                  keyboardType: TextInputType.phone,
+                  validator: validatePhone,
+                  decoration: const InputDecoration(
+                    labelText: 'Số điện thoại',
+                    prefixIcon: Icon(Icons.phone_outlined),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              TextFormField(
+                key: const ValueKey('account-email'),
+                controller: _emailController,
+                focusNode: _emailFocus,
+                autofocus: !_isRegister,
+                onEditingComplete: _passwordFocus.requestFocus,
+                autofillHints: const [AutofillHints.email],
+                textInputAction: TextInputAction.next,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  hintText: 'ban@example.com',
+                  prefixIcon: Icon(Icons.alternate_email_rounded),
+                ),
+                validator: (value) {
+                  final text = (value ?? '').trim();
+                  if (text.isEmpty) return 'Vui lòng nhập email';
+                  if (text.length > 254) return 'Email tối đa 254 ký tự';
+                  if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(text)) {
+                    return 'Email không đúng định dạng';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const ValueKey('account-password'),
+                controller: _passwordController,
+                focusNode: _passwordFocus,
+                autofillHints: [
+                  _isRegister
+                      ? AutofillHints.newPassword
+                      : AutofillHints.password
+                ],
+                obscureText: _obscurePassword,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _loading ? null : _submit(),
+                decoration: InputDecoration(
+                  labelText: 'Mật khẩu',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                  suffixIcon: IconButton(
+                    tooltip: _obscurePassword ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                    onPressed: () {
+                      setState(() => _obscurePassword = !_obscurePassword);
+                    },
+                    icon: Icon(_obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined),
+                  ),
+                ),
+                validator: (value) {
+                  final text = value ?? '';
+                  if (text.isEmpty) return 'Vui lòng nhập mật khẩu';
+                  if (text.length < 8) {
+                    return 'Mật khẩu phải có ít nhất 8 ký tự';
+                  }
+                  if (utf8.encode(text).length > 72) {
+                    return 'Mật khẩu vượt quá 72 byte UTF-8';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              if (_errorMessage != null)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    _errorMessage!,
+                    style: TextStyle(
+                      color: theme.colorScheme.onErrorContainer,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              FilledButton(
+                onPressed: _loading ? null : _submit,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                child: Text(_isRegister ? 'Tạo tài khoản' : 'Đăng nhập'),
+              ),
+            ],
           ),
-          Wrap(alignment: WrapAlignment.center, children: [
-            TextButton(
-                onPressed: () =>
-                    openPolicy(context, widget.apiClient, '/privacy'),
-                child: const Text('Quyền riêng tư')),
-            TextButton(
-                onPressed: () =>
-                    openPolicy(context, widget.apiClient, '/terms'),
-                child: const Text('Điều khoản')),
-          ]),
-        ]),
+        ),
       ),
-    );
+      const SizedBox(height: 6),
+      Wrap(alignment: WrapAlignment.center, children: [
+        TextButton(
+            onPressed: () => openPolicy(context, widget.apiClient, '/privacy'),
+            child: const Text('Quyền riêng tư')),
+        TextButton(
+            onPressed: () => openPolicy(context, widget.apiClient, '/terms'),
+            child: const Text('Điều khoản')),
+      ]),
+      if (demoBuild || cloudUsb || (onlineBuild && !emailRecovery))
+        Text(
+            demoBuild
+                ? 'Bản thử nghiệm · Chỉ dùng dữ liệu giả'
+                : 'Dữ liệu lưu trên Supabase. Chưa hỗ trợ khôi phục qua email.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final store = widget.store;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 20,
@@ -444,59 +481,54 @@ class _AuthPageState extends State<AuthPage> {
             ),
         ],
       ),
-      bottomNavigationBar: demoBuild ||
-              cloudUsb ||
-              (onlineBuild && !emailRecovery)
-          ? const SafeArea(
-              child: Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Text(
-                      cloudUsb
-                          ? 'SUPABASE · Dữ liệu thật qua USB\nChưa hỗ trợ khôi phục mật khẩu qua email'
-                          : onlineBuild
-                              ? 'Dữ liệu được lưu trên Supabase.\nChưa hỗ trợ khôi phục mật khẩu qua email.'
-                              : 'BẢN THỬ NGHIỆM · Chỉ dùng dữ liệu giả',
-                      textAlign: TextAlign.center)))
-          : null,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth >= 700 && !_isRegister) {
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 920),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(flex: 2, child: _buildHeroBanner()),
-                        const SizedBox(width: 20),
-                        Expanded(flex: 3, child: _buildAuthFormSection(theme)),
-                      ],
-                    ),
-                  ),
-                );
-              }
-              return Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (!_isRegister) ...[
-                        _buildHeroBanner(),
-                        const SizedBox(height: 16),
-                      ],
-                      _buildAuthFormSection(theme),
-                    ],
-                  ),
+      bottomNavigationBar: TaskBar(
+          items: accountDestinations,
+          selected: _isRegister ? 1 : 0,
+          onSelect: _loading ? null : _selectPage),
+      body: _loading
+          ? HakiLoading(
+              label: _isRegister ? 'Đang tạo tài khoản' : 'Đang đăng nhập')
+          : SafeArea(
+              child: SingleChildScrollView(
+                controller: _scroll,
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (constraints.maxWidth >= 700 && !_isRegister) {
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 920),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 2, child: _buildHeroBanner()),
+                              const SizedBox(width: 20),
+                              Expanded(
+                                  flex: 3, child: _buildAuthFormSection(theme)),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (!_isRegister && !keyboardOpen) ...[
+                              _buildHeroBanner(),
+                              const SizedBox(height: 16),
+                            ],
+                            _buildAuthFormSection(theme),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
-        ),
-      ),
+              ),
+            ),
     );
   }
 }

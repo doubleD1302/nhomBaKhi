@@ -88,12 +88,16 @@ public class TimeRecordsActivity extends ReviewActivity {
         });
     }
 
+    private boolean submitting;
     private void submitReview(int id, String decision) {
+        if (submitting) return;
+        submitting=true;
         JsonObject body = new JsonObject();
         body.addProperty("decision", decision);
         session.api.reviewTimeRecord(id, body).enqueue(new Callback<>() {
             @Override
             public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
+                submitting=false;
                 if (response.code() == 401) return;
                 if (!response.isSuccessful()) {
                     showToast(ApiClient.extractError(response));
@@ -105,6 +109,7 @@ public class TimeRecordsActivity extends ReviewActivity {
 
             @Override
             public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
+                submitting=false;
                 showToast("Không thể kết nối máy chủ.");
             }
         });

@@ -2,7 +2,7 @@ DỮ LIỆU THẬT TRÊN SUPABASE
 Xem docs/DU_LIEU_THAT.md và tools/HakiJob-Cloud.ps1. Cloud USB kết nối cổng 3310.
 Các bước Demo bên dưới dùng kho dữ liệu khác.
 
-HakiJob 1.2.0 · Đề 25 INT4211
+HakiJob 1.2.4 · Đề 25 INT4211
 
 1. Dùng Node.js 24 LTS, Android Platform Tools và điện thoại bật gỡ lỗi USB.
    Kết nối và xác nhận điện thoại trong adb devices. Máy ảo cũng dùng được.

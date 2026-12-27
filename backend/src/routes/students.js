@@ -1,3 +1,4 @@
+const { validAvailability, validPhone } = require('../utils');
 const express = require('express');
 const { truyVan, trongGiaoDich } = require('../db');
 const { asyncHandler } = require('../utils');
@@ -20,9 +21,9 @@ router.get('/profile', asyncHandler(async (req, res) => {
 
 router.patch('/profile', asyncHandler(async (req, res) => {
   const { fullName, phone, school, major, studyYear, skills, bio } = req.body;
-  if (typeof fullName !== 'string' || !fullName.trim()
+  if (typeof fullName !== 'string' || !fullName.trim() || fullName.trim().length > 150 || !validPhone(phone)
       || !Number.isInteger(studyYear) || studyYear < 1 || studyYear > 10) {
-    return res.status(400).json({ loi: 'Họ tên hoặc năm học không hợp lệ' });
+    return res.status(400).json({ loi: 'Họ tên, số điện thoại hoặc năm học không hợp lệ' });
   }
   const result = await trongGiaoDich(async (client) => {
     const user = await client.query(
@@ -55,12 +56,7 @@ router.get('/availability', asyncHandler(async (req, res) => {
 
 router.put('/availability', asyncHandler(async (req, res) => {
   const availability = req.body.availability;
-  if (!Array.isArray(availability) || availability.length > 70
-      || availability.some((item) => !Number.isInteger(item.dayOfWeek)
-        || item.dayOfWeek < 1 || item.dayOfWeek > 7
-        || !/^\d{2}:\d{2}$/.test(item.startTime || '')
-        || !/^\d{2}:\d{2}$/.test(item.endTime || '')
-        || item.startTime >= item.endTime)) {
+  if (!validAvailability(availability)) {
     return res.status(400).json({ loi: 'Danh sách khung giờ không hợp lệ' });
   }
   await trongGiaoDich(async (client) => {

@@ -78,9 +78,8 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
         if (!demo && !cloudUsb) {
             val api = URI(dartFlags["API_BASE_URL"].orEmpty())
             require(api.scheme == "https" && !api.host.isNullOrBlank() && api.path == "/api" &&
-                api.userInfo == null && api.query == null && api.fragment == null &&
-                api.host != "nhombakhi-backend.onrender.com") {
-                "Set API_BASE_URL to the dedicated HTTPS production API ending in /api."
+                api.userInfo == null && api.query == null && api.fragment == null) {
+                "Set API_BASE_URL to the HTTPS production API ending in /api."
             }
         }
     }

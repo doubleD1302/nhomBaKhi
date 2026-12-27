@@ -10,6 +10,12 @@ Lỗi được trả về theo dạng `{ "loi": "..." }`. Các mã trạng thái
 403 (không đủ quyền), 404 (không tìm thấy dữ liệu), 409 (trùng lặp hoặc
 xung đột thao tác) và 500 (lỗi máy chủ/cơ sở dữ liệu).
 
+## Thay đổi ở 1.2.4
+
+- `GET /ready` trả về phiên bản trong `package.json` và mã commit khi chạy trên Render.
+- Máy chủ kiểm tra lịch rảnh chồng nhau, tọa độ, số điện thoại và liên kết giấy phép.
+- Khi đơn ứng tuyển đã được xử lý hoặc tin không còn đủ điều kiện tuyển dụng, API duyệt đơn trả về HTTP 409.
+
 ## Thay đổi ở 1.2.0
 
 | Phương thức | Đường dẫn | Chức năng |

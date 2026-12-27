@@ -1,6 +1,6 @@
 const express = require('express');
 const { truyVan, trongGiaoDich } = require('../db');
-const { asyncHandler } = require('../utils');
+const { asyncHandler, validLicense } = require('../utils');
 const { xacThuc, choPhep } = require('../middleware/auth');
 
 const router = express.Router();
@@ -43,7 +43,7 @@ router.get('/employers', asyncHandler(async (req, res) => {
 router.patch('/employers/:id/review', asyncHandler(async (req, res) => {
   const { decision, reason = '' } = req.body;
   if (!['APPROVE', 'REJECT', 'BLOCK'].includes(decision)
-      || (decision !== 'APPROVE' && !String(reason).trim())) {
+      || (decision !== 'APPROVE' && (typeof reason !== 'string' || !reason.trim() || reason.trim().length > 500))) {
     return res.status(400).json({ loi: 'Quyết định hoặc lý do xử lý không hợp lệ' });
   }
   const result = await trongGiaoDich(async (client) => {
@@ -53,15 +53,14 @@ router.patch('/employers/:id/review', asyncHandler(async (req, res) => {
         `SELECT ten_cong_ty, ma_so_thue, dia_chi, giay_phep_url
          FROM nha_tuyen_dung WHERE id = $1 FOR UPDATE`, [req.params.id]);
       if (!profile) return false;
-      let license;
-      try { license = new URL(profile.giay_phep_url); } catch { return 'incomplete'; }
       if (!profile.ten_cong_ty.trim() || !profile.ma_so_thue?.trim() || !profile.dia_chi.trim()
-          || license.protocol !== 'https:' || license.username || license.password) return 'incomplete';
+          || !validLicense(profile.giay_phep_url)) return 'incomplete';
     }
     const updated = await client.query(
       `UPDATE nha_tuyen_dung SET trang_thai_duyet = $2,
        da_xac_minh = ($2 = 'DA_DUYET'), ly_do_tu_choi = $3
-       WHERE id = $1 RETURNING nguoi_dung_id`,
+       WHERE id = $1 AND trang_thai_duyet <> 'BI_KHOA' AND trang_thai_duyet <> $2
+         AND ($2 <> 'TU_CHOI' OR trang_thai_duyet = 'CHO_DUYET') RETURNING nguoi_dung_id`,
       [req.params.id, decision === 'APPROVE' ? 'DA_DUYET' : decision === 'BLOCK' ? 'BI_KHOA' : 'TU_CHOI',
         decision === 'APPROVE' ? null : String(reason).trim()],
     );
@@ -95,14 +94,18 @@ router.get('/jobs', asyncHandler(async (req, res) => {
 router.patch('/jobs/:id/review', asyncHandler(async (req, res) => {
   const { decision, reason = '' } = req.body;
   if (!['APPROVE', 'REJECT', 'REMOVE'].includes(decision)
-      || (decision !== 'APPROVE' && !String(reason).trim())) {
+      || (decision !== 'APPROVE' && (typeof reason !== 'string' || !reason.trim() || reason.trim().length > 500))) {
     return res.status(400).json({ loi: 'Quyết định hoặc lý do xử lý không hợp lệ' });
   }
   const status = decision === 'APPROVE' ? 'DA_DUYET'
     : decision === 'REJECT' ? 'TU_CHOI' : 'DA_GO';
   const result = await truyVan(
     `UPDATE tin_tuyen_dung SET trang_thai_duyet = $2, ly_do_tu_choi = $3
-     WHERE id = $1 RETURNING id, trang_thai_duyet AS status`,
+     WHERE id = $1 AND trang_thai_duyet <> $2
+       AND ($2 <> 'TU_CHOI' OR trang_thai_duyet = 'CHO_DUYET')
+       AND ($2 <> 'DA_DUYET' OR EXISTS (SELECT 1 FROM nha_tuyen_dung e
+            WHERE e.id = tin_tuyen_dung.ntd_id AND e.trang_thai_duyet='DA_DUYET' AND e.da_xac_minh))
+     RETURNING id, trang_thai_duyet AS status`,
     [req.params.id, status, decision === 'APPROVE' ? null : String(reason).trim()],
   );
   if (!result.rows[0]) return res.status(404).json({ loi: 'Không tìm thấy tin tuyển dụng' });
@@ -125,12 +128,12 @@ router.get('/reports', asyncHandler(async (req, res) => {
 router.patch('/reports/:id/review', asyncHandler(async (req, res) => {
   const { decision, conclusion } = req.body;
   if (!['CONFIRMED', 'DISMISSED'].includes(decision)
-      || typeof conclusion !== 'string' || !conclusion.trim()) {
+      || typeof conclusion !== 'string' || !conclusion.trim() || conclusion.trim().length > 500) {
     return res.status(400).json({ loi: 'Kết luận xử lý không hợp lệ' });
   }
   const result = await truyVan(
     `UPDATE bao_cao_lua_dao SET trang_thai = $2, ket_luan = $3
-     WHERE id = $1 RETURNING id, trang_thai AS status`,
+     WHERE id = $1 AND trang_thai = 'CHO_XU_LY' RETURNING id, trang_thai AS status`,
     [req.params.id, decision, conclusion.trim()],
   );
   if (!result.rows[0]) return res.status(404).json({ loi: 'Không tìm thấy báo cáo' });

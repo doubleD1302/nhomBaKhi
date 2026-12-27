@@ -27,6 +27,28 @@
                 android:layout_weight="1"
                 android:layout_marginStart="6dp" />
         </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="12dp">
+            <ImageView
+                android:id="@+id/companyLogo"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:background="@drawable/tile_sage"
+                android:padding="4dp"
+                android:clipToOutline="true"
+                android:contentDescription="Logo doanh nghiệp" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/editLogo"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:textAllCaps="false"
+                android:text="Chọn logo" />
+        </LinearLayout>
         <TextView
             style="@style/BodyText"
             android:text="Đang tải trạng thái xác minh…"
@@ -40,7 +62,7 @@
             android:layout_marginTop="16dp">
             <TextView
                 style="@style/Heading"
-                android:text="Thông tin xác minh"
+                android:text="Thông tin công ty"
                 android:textSize="18sp" />
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FormField"
@@ -110,6 +132,12 @@
                 style="@style/PrimaryButton"
                 android:text="Lưu và gửi xác minh"
                 android:layout_marginTop="16dp" />
+        </LinearLayout>
+        <TextView style="@style/ConsoleSection" android:text="Tài khoản" />
+        <LinearLayout style="@style/Panel" android:padding="0dp">
+            <TextView android:id="@+id/privacyButton" style="@style/ConsoleLink" android:text="Quyền riêng tư" />
+            <View style="@style/ConsoleLine" />
+            <TextView android:id="@+id/deleteAccountButton" android:textColor="@color/danger" style="@style/ConsoleLink" android:text="Xóa tài khoản" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

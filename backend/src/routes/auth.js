@@ -2,7 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { truyVan, trongGiaoDich } = require('../db');
-const { asyncHandler } = require('../utils');
+const { asyncHandler, validPhone } = require('../utils');
 const { xacThuc } = require('../middleware/auth');
 
 const router = express.Router();
@@ -17,7 +17,7 @@ router.post('/register', asyncHandler(async (req, res) => {
       || typeof password !== 'string' || password.length < 8
       || Buffer.byteLength(password, 'utf8') > 72
       || typeof fullName !== 'string' || !fullName.trim()
-      || fullName.trim().length > 150
+      || fullName.trim().length > 150 || !validPhone(phone)
       || !['SINH_VIEN', 'NHA_TUYEN_DUNG'].includes(role)) {
     return res.status(400).json({ loi: 'Thông tin đăng ký không hợp lệ' });
   }

@@ -1,6 +1,5 @@
 package com.nhomxx.parttime;
 
-import android.app.Activity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.EditText;
@@ -23,9 +22,16 @@ import java.util.TimeZone;
 final class AppUi {
     private AppUi() {}
 
-    static void showScreen(Activity activity, int layout) {
+    static void showScreen(ManagementActivity activity, int layout) {
         WindowCompat.setDecorFitsSystemWindows(activity.getWindow(), false);
-        activity.setContentView(layout);
+        LinearLayout frame = new LinearLayout(activity);
+        frame.setOrientation(LinearLayout.VERTICAL);
+        View page = activity.getLayoutInflater().inflate(layout, frame, false);
+        frame.addView(page, new LinearLayout.LayoutParams(-1, 0, 1));
+        frame.addView(new TaskBar(activity), new LinearLayout.LayoutParams(-1, -2));
+        activity.setContentView(frame);
+        page.setAlpha(0.7f);
+        page.animate().alpha(1f).setDuration(160).start();
         View content = activity.findViewById(android.R.id.content);
         ViewCompat.setOnApplyWindowInsetsListener(content, (view, window) -> {
             Insets bars = window.getInsets(WindowInsetsCompat.Type.systemBars()
@@ -55,6 +61,14 @@ final class AppUi {
         } catch (ParseException ignored) {
             return raw;
         }
+    }
+
+    static boolean validLicense(String raw) {
+        try {
+            java.net.URI url=new java.net.URI(raw);
+            return "https".equalsIgnoreCase(url.getScheme()) && url.getHost()!=null
+                    && url.getRawUserInfo()==null && url.getPort()<=65535;
+        } catch (java.net.URISyntaxException bad) { return false; }
     }
 
     static String shiftDate(String raw) {

@@ -1,8 +1,10 @@
+import '../widgets/loading_view.dart';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../state/student_store.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/task_bar.dart';
 import 'job_detail_page.dart';
 
 class ApplicationsPage extends StatefulWidget {
@@ -10,10 +12,12 @@ class ApplicationsPage extends StatefulWidget {
     super.key,
     required this.apiClient,
     this.store,
+    this.tabs,
   });
 
   final ApiClient apiClient;
   final StudentStore? store;
+  final StudentTabs? tabs;
 
   @override
   State<ApplicationsPage> createState() => _ApplicationsPageState();
@@ -48,26 +52,28 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
     }
   }
 
+  int _request = 0;
   Future<void> _loadApplications() async {
+    final request = ++_request;
     setState(() {
-      _loading = true;
+      _loading = _items.isEmpty;
       _error = null;
     });
     try {
       final list = await widget.apiClient.getApplications();
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
         _items = list;
         _loading = false;
       });
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
         _error = e.message;
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
         _error = 'Không thể tải danh sách ứng tuyển.';
         _loading = false;
@@ -78,6 +84,7 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
   Future<void> _openJobDetail(ApplicationItem item) async {
     final result = await Navigator.of(context).push<JobDetailAction>(
       MaterialPageRoute(
+        settings: RouteSettings(arguments: widget.tabs),
         builder: (_) => JobDetailPage(
           apiClient: widget.apiClient,
           jobId: item.jobId,
@@ -114,7 +121,7 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const HakiLoading(label: 'Đang tải đơn ứng tuyển', compact: true);
     }
     if (_error != null) {
       return AppStateView(
@@ -134,8 +141,7 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
             AppStateView(
               icon: Icons.inbox_outlined,
               title: 'Chưa có đơn ứng tuyển',
-              subtitle:
-                  'Hãy chọn việc làm phù hợp ở tab Việc làm và nhấn Ứng tuyển ngay.',
+              subtitle: '',
             ),
           ],
         ),
@@ -153,10 +159,27 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
         itemBuilder: (context, index) {
           if (index == 0) {
             return Padding(
-                padding: const EdgeInsets.only(bottom: 18),
-                child: Text(
-                    '${_items.length} đơn đã gửi  ·  $approved đã duyệt',
-                    style: theme.textTheme.titleMedium));
+              padding: const EdgeInsets.only(bottom: 18),
+              child: Row(children: [
+                for (final entry in [
+                  ('Đã gửi', _items.length),
+                  ('Đã duyệt', approved),
+                  (
+                    'Chờ duyệt',
+                    _items.where((i) => i.status == 'CHO_DUYET').length
+                  ),
+                ])
+                  Expanded(
+                      child: Column(children: [
+                    Text('${entry.$2}',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                            color: theme.colorScheme.primary, fontSize: 28)),
+                    Text(entry.$1,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall),
+                  ])),
+              ]),
+            );
           }
           final item = _items[index - 1];
           final (label, bg, fg) = _statusBadge(item.status);
@@ -171,15 +194,15 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(children: [
-                        const ColoredBoxWithIcon(
-                            child: Icon(Icons.description_outlined)),
-                        const SizedBox(width: 12),
                         Expanded(
                             child: Text(item.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.titleMedium)),
-                        const Icon(Icons.chevron_right_rounded),
+                        Icon(Icons.chevron_right_rounded,
+                            color: theme.colorScheme.onSurfaceVariant),
                       ]),
-                      const Divider(height: 24),
+                      const SizedBox(height: 12),
                       Wrap(
                           spacing: 12,
                           runSpacing: 8,
@@ -189,8 +212,13 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
                                 label: label,
                                 backgroundColor: bg,
                                 textColor: fg),
-                            InfoLine(Icons.schedule_rounded,
-                                formatDateTimeLabel(item.appliedAt)),
+                            Tooltip(
+                                message: formatDateTimeLabel(item.appliedAt),
+                                child: Text(
+                                    formatDateTimeLabel(item.appliedAt)
+                                        .split(' ')
+                                        .last,
+                                    style: theme.textTheme.bodySmall)),
                           ]),
                     ]),
               ),

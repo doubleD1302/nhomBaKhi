@@ -10,6 +10,9 @@
         android:padding="16dp">
 
         <include layout="@layout/dashboard_toolbar" />
+        <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:id="@+id/overviewProgress"
+            android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginBottom="6dp"
+            android:indeterminate="true" android:indeterminateTint="?attr/colorPrimary" android:visibility="invisible" />
 
         <TextView
             style="@style/Caption"
@@ -21,7 +24,7 @@
         <TextView
             style="@style/Heading"
             android:id="@+id/dashboardHeading"
-            android:textSize="24sp"
+            android:textSize="21sp"
             android:layout_marginTop="4dp"
             android:layout_marginBottom="16dp" />
 
@@ -67,6 +70,7 @@
                     android:layout_weight="1"
                     android:maxHeight="156dp"
                     android:adjustViewBounds="true"
+                    android:id="@+id/companyLogo"
                     android:src="@drawable/storefront"
                     android:importantForAccessibility="no" />
             </LinearLayout>
@@ -127,67 +131,16 @@
             </LinearLayout>
         </LinearLayout>
 
-        <TextView
-            style="@style/Section"
-            android:text="Quản lý tuyển dụng" />
-        <LinearLayout
-            style="@style/DashboardRow"
-            android:layout_marginStart="-5dp"
-            android:layout_marginEnd="-5dp">
-            <LinearLayout
-                android:id="@+id/employerJobsButton"
-                style="@style/BusinessTile">
-                <ImageView
-                    style="@style/TileIcon"
-                    android:background="@drawable/tile_sage"
-                    android:src="@drawable/ic_admin_jobs" />
-                <TextView
-                    style="@style/TileLabel"
-                    android:text="Tin tuyển dụng" />
-            </LinearLayout>
-            <LinearLayout
-                android:id="@+id/employerApplicationsButton"
-                style="@style/BusinessTile">
-                <ImageView
-                    style="@style/TileIcon"
-                    android:background="@drawable/tile_sand"
-                    android:src="@drawable/ic_emp_apps" />
-                <TextView
-                    style="@style/TileLabel"
-                    android:text="Hồ sơ ứng viên" />
-            </LinearLayout>
-        </LinearLayout>
-        <LinearLayout
-            style="@style/DashboardRow"
-            android:layout_marginStart="-5dp"
-            android:layout_marginEnd="-5dp">
-            <LinearLayout
-                android:id="@+id/employerShiftsButton"
-                style="@style/BusinessTile">
-                <ImageView
-                    style="@style/TileIcon"
-                    android:background="@drawable/tile_sand"
-                    android:src="@drawable/ic_emp_shifts" />
-                <TextView
-                    style="@style/TileLabel"
-                    android:text="Ca làm việc" />
-            </LinearLayout>
-            <LinearLayout
-                android:id="@+id/employerProfileButton"
-                style="@style/BusinessTile">
-                <ImageView
-                    style="@style/TileIcon"
-                    android:background="@drawable/tile_sage"
-                    android:src="@drawable/ic_emp_profile" />
-                <TextView
-                    style="@style/TileLabel"
-                    android:text="Hồ sơ công ty" />
-            </LinearLayout>
-        </LinearLayout>
-        <LinearLayout style="@style/Panel" android:padding="0dp" android:layout_marginTop="16dp">
-            <TextView android:id="@+id/privacyButton" style="@style/ConsoleLink" android:text="Quyền riêng tư" />
+        <TextView style="@style/ConsoleSection" android:text="Tuyển dụng" />
+        <LinearLayout style="@style/Panel" android:padding="0dp">
+            <TextView android:id="@+id/reviewApplicants" style="@style/ConsoleLink"
+                android:drawableStart="@drawable/ic_emp_apps" android:text="Xem đơn chờ duyệt" />
             <View style="@style/ConsoleLine" />
-            <TextView android:id="@+id/deleteAccountButton" style="@style/ConsoleLink" android:text="Xóa tài khoản" />
+            <TextView android:id="@+id/composeJob" style="@style/ConsoleLink"
+                android:drawableStart="@drawable/ic_admin_jobs" android:text="Đăng tin mới" />
+            <View style="@style/ConsoleLine" />
+            <TextView android:id="@+id/newShift" style="@style/ConsoleLink"
+                android:drawableStart="@drawable/ic_emp_shifts" android:text="Tạo ca làm" />
         </LinearLayout>
         <TextView
             android:id="@+id/dashboardStats"

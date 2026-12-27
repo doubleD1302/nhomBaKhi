@@ -16,4 +16,26 @@ function isValidCoordinate(latitude, longitude) {
     && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180;
 }
 
-module.exports = { asyncHandler, haversineMeters, isValidCoordinate };
+function validPhone(value = '') {
+  return typeof value === 'string' && (!value.trim() || /^\+?[0-9]{9,15}$/.test(value.trim()));
+}
+
+function validLicense(value) {
+  if (typeof value !== 'string' || !/^https:\/\/[^\s/\\]+/i.test(value.trim()) || /[\s\\]/.test(value.trim())) return false;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' && !!url.hostname && !url.username && !url.password;
+  } catch { return false; }
+}
+
+function validAvailability(slots) {
+  const time = (t) => typeof t === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t);
+  if (!Array.isArray(slots) || slots.length > 70) return false;
+  return slots.every((entry, index) => entry && Number.isInteger(entry.dayOfWeek)
+    && entry.dayOfWeek >= 1 && entry.dayOfWeek <= 7
+    && time(entry.startTime) && time(entry.endTime) && entry.startTime < entry.endTime
+    && !slots.slice(0, index).some(prev => prev.dayOfWeek === entry.dayOfWeek
+      && prev.startTime < entry.endTime && prev.endTime > entry.startTime));
+}
+
+module.exports = { asyncHandler, haversineMeters, isValidCoordinate, validPhone, validLicense, validAvailability };

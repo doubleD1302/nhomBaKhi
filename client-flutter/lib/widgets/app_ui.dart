@@ -2,6 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../theme/app_theme.dart';
+import 'skyline.dart';
+
+String? validatePhone(String? value) {
+  final text = (value ?? '').trim();
+  if (text.isEmpty || RegExp(r'^\+?[0-9]{9,15}$').hasMatch(text)) return null;
+  return 'Nhập 9–15 chữ số, có thể bắt đầu bằng +';
+}
+
+String formatHours(double value) => value
+    .toStringAsFixed(2)
+    .replaceFirst(RegExp(r'\.?0+$'), '')
+    .replaceFirst('.', ',');
 
 /// Hiển thị thông báo SnackBar mới sau khi ẩn thông báo cũ để tránh chồng chất.
 void showAppSnackBar(
@@ -165,7 +177,7 @@ class _HakiMark extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 32, size.height / 32);
-    final paint = Paint()..color = const Color(0xFF6338DB);
+    final paint = Paint()..color = AppTheme.brand;
     canvas.drawRRect(
         RRect.fromRectAndRadius(
             const Rect.fromLTWH(0, 0, 32, 32), const Radius.circular(9)),
@@ -204,59 +216,64 @@ class _HakiMark extends CustomPainter {
 }
 
 class CareerBanner extends StatelessWidget {
-  const CareerBanner({super.key, required this.title, required this.subtitle});
+  const CareerBanner({
+    super.key,
+    required this.title,
+    required this.subtitle,
+  });
 
   final String title;
   final String subtitle;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-          gradient: AppTheme.banner, borderRadius: BorderRadius.circular(28)),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(alignment: Alignment.centerRight, children: [
-        for (final diameter in [258.0, 188.0, 128.0])
-          Positioned(
-              right: 67 - diameter / 2,
-              child: Container(
-                  width: diameter,
-                  height: diameter,
-                  decoration: const BoxDecoration(
-                      shape: BoxShape.circle, color: Color(0x11FFFFFF)))),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(21, 15, 8, 15),
-          child: LayoutBuilder(builder: (context, constraints) {
-            final compact = constraints.maxWidth < 275 ||
-                MediaQuery.textScalerOf(context).scale(14) > 19;
-            return Row(children: [
-              Expanded(
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: ColoredBox(
+        color: dark ? AppTheme.navy : const Color(0xFFE0EBFF),
+        child: LayoutBuilder(builder: (context, bounds) {
+          final compact = bounds.maxWidth < 320 ||
+              MediaQuery.textScalerOf(context).scale(14) > 18;
+          final art =
+              (bounds.maxWidth * (compact ? .33 : .40)).clamp(68.0, 146.0);
+          return ConstrainedBox(
+              constraints: BoxConstraints(
+                  minWidth: bounds.maxWidth, minHeight: art * .95),
+              child: Stack(children: [
+                Positioned(
+                    right: 0,
+                    bottom: 0,
+                    width: art,
+                    height: art * .95,
+                    child: const CustomPaint(painter: Skyline())),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(18, 20, art + 8, 22),
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
                       children: [
-                    Text(title,
-                        style: const TextStyle(
-                            fontSize: 25,
-                            height: 1.16,
-                            letterSpacing: -0.7,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white)),
-                    const SizedBox(height: 9),
-                    Text(subtitle,
-                        style: const TextStyle(
-                            fontSize: 14,
-                            height: 1.4,
-                            color: Color(0xFFF5EFFF))),
-                  ])),
-              if (!compact)
-                Image.asset('assets/images/career.png',
-                    width: (constraints.maxWidth * 0.38).clamp(96, 144),
-                    excludeFromSemantics: true),
-            ]);
-          }),
-        ),
-      ]),
+                        Text(title,
+                            style: TextStyle(
+                                fontSize: compact ? 22 : 26,
+                                height: 1.15,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -.8,
+                                color: dark ? Colors.white : AppTheme.navy)),
+                        if (subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(subtitle,
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  height: 1.45,
+                                  color: dark
+                                      ? const Color(0xffd6e4ff)
+                                      : const Color(0xff314C77))),
+                        ]
+                      ]),
+                ),
+              ]));
+        }),
+      ),
     );
   }
 }
@@ -268,21 +285,20 @@ class JobAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final company = job.company.replaceFirst(RegExp(r'^\[MẪU\]\s*'), '').trim();
     final tint = const [
       Color(0xFFE5EDFF),
       Color(0xFFFFEAD2),
       Color(0xFFD1F6E9),
-      Color(0xFFF4E4FF)
-    ][job.id % 4];
+      Color(0xFFFFECD9)
+    ][company.runes.fold<int>(0, (sum, c) => sum + c) % 4];
     return ColoredBoxWithIcon(
       size: size,
       color: tint,
       child: Text(
-          job.company.trim().isEmpty
-              ? '–'
-              : job.company.trim().characters.first.toUpperCase(),
+          company.isEmpty ? '–' : company.characters.first.toUpperCase(),
           style: const TextStyle(
-              color: Color(0xFF282653),
+              color: Color(0xFF162C52),
               fontSize: 22,
               fontWeight: FontWeight.w800)),
     );
@@ -304,7 +320,7 @@ class ColoredBoxWithIcon extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
             color: color ?? scheme.primaryContainer,
-            borderRadius: BorderRadius.circular(15)),
+            borderRadius: BorderRadius.circular(12)),
         child: IconTheme(
             data: IconThemeData(color: scheme.primary, size: 23),
             child: child));
@@ -343,10 +359,10 @@ class AppStatusPill extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final fg = dark ? Color.lerp(textColor, Colors.white, 0.66)! : textColor;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
         color: dark ? textColor.withValues(alpha: 0.28) : backgroundColor,
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(7),
       ),
       child: Text(label,
           style:
@@ -378,16 +394,18 @@ class AppStateView extends StatelessWidget {
         child: SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        ColoredBoxWithIcon(size: 72, child: Icon(icon, size: 32)),
+        Icon(icon, size: 42, color: theme.colorScheme.primary),
         const SizedBox(height: 18),
         Text(title,
             textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
-        const SizedBox(height: 6),
-        Text(subtitle,
-            textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+        if (subtitle.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(subtitle,
+              textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+        ],
         if (actionLabel != null && onAction != null) ...[
           const SizedBox(height: 18),
-          FilledButton.tonalIcon(
+          OutlinedButton.icon(
               onPressed: onAction,
               icon: const Icon(Icons.refresh_rounded),
               label: Text(actionLabel!)),

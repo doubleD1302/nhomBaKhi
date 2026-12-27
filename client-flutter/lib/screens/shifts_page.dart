@@ -1,8 +1,10 @@
+import '../widgets/loading_view.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../api.dart';
+import '../widgets/week_calendar.dart';
 import '../api_config.dart';
 import '../state/student_store.dart';
 import '../widgets/app_ui.dart';
@@ -12,16 +14,43 @@ class ShiftsPage extends StatefulWidget {
     super.key,
     required this.apiClient,
     this.store,
+    this.onNextShift,
   });
 
   final ApiClient apiClient;
   final StudentStore? store;
+  final ValueChanged<MyShiftItem?>? onNextShift;
 
   @override
-  State<ShiftsPage> createState() => _ShiftsPageState();
+  State<ShiftsPage> createState() => ShiftsPageState();
 }
 
-class _ShiftsPageState extends State<ShiftsPage> {
+class ShiftsPageState extends State<ShiftsPage>
+    with SingleTickerProviderStateMixin {
+  late final _tabs = TabController(length: 2, vsync: this);
+
+  DateTime _monday = mondayOf(vietnamToday());
+  String? _selected;
+  MyShiftItem? _next;
+  void _change(DateTime monday, String? selected) => setState(() {
+        _monday = monday;
+        _selected = selected;
+      });
+
+  void showSchedule() {
+    _tabs.index = 0;
+    final next = _next;
+    if (next != null) {
+      _change(mondayOf(DateTime.parse(next.workDate)), next.workDate);
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
   List<OpenShiftItem> _openShifts = [];
   List<MyShiftItem> _myShifts = [];
   bool _loading = true;
@@ -31,7 +60,39 @@ class _ShiftsPageState extends State<ShiftsPage> {
   @override
   void initState() {
     super.initState();
+    _tabs.addListener(_openWhenNeeded);
     _loadAll();
+  }
+
+  bool _hasOpen = false;
+  bool _loadingOpen = false;
+  String? _openError;
+  void _openWhenNeeded() {
+    if (_tabs.index == 1 && !_hasOpen && !_loadingOpen && _openError == null) {
+      _loadOpen();
+    }
+  }
+
+  Future<void> _loadOpen() async {
+    if (_loadingOpen) return;
+    setState(() {
+      _loadingOpen = true;
+      _openError = null;
+    });
+    try {
+      final shifts =
+          List<OpenShiftItem>.of(await widget.apiClient.getOpenShifts())
+            ..sort(compareSlots);
+      if (!mounted) return;
+      setState(() {
+        _openShifts = shifts;
+        _hasOpen = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _openError = 'Không tải được ca đang mở.');
+    } finally {
+      if (mounted) setState(() => _loadingOpen = false);
+    }
   }
 
   Future<void> _loadAll() async {
@@ -40,14 +101,18 @@ class _ShiftsPageState extends State<ShiftsPage> {
       _error = null;
     });
     try {
-      final results = await Future.wait([
-        widget.apiClient.getOpenShifts(),
-        widget.apiClient.getMyShifts(),
-      ]);
+      final mine = List<MyShiftItem>.of(await widget.apiClient.getMyShifts())
+        ..sort(compareSlots);
       if (!mounted) return;
+      final now = DateTime.now();
+      _next = mine.where((shift) {
+        final end =
+            DateTime.tryParse('${shift.workDate}T${shift.endTime}:00+07:00');
+        return shift.checkOutAt == null && end != null && now.isBefore(end);
+      }).firstOrNull;
+      widget.onNextShift?.call(_next);
       setState(() {
-        _openShifts = results[0] as List<OpenShiftItem>;
-        _myShifts = results[1] as List<MyShiftItem>;
+        _myShifts = mine;
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -93,6 +158,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
       await widget.apiClient.claimShift(shift.id);
       if (!mounted) return;
       showAppSnackBar(context, 'Nhận ca thành công!');
+      _loadOpen();
       widget.store?.notifyShiftUpdated();
       await _loadAll();
     } on ApiException catch (e) {
@@ -144,7 +210,8 @@ class _ShiftsPageState extends State<ShiftsPage> {
   ) async {
     if (!mounted) return null;
     if (!kDebugMode && !demoBuild) {
-      showAppSnackBar(context, '$reason Hãy bật vị trí và thử lại để chấm công.');
+      showAppSnackBar(
+          context, '$reason Hãy bật vị trí và thử lại để chấm công.');
       return null;
     }
     var latitude = (shift.latitude ?? 10.7769).toStringAsFixed(6);
@@ -277,7 +344,7 @@ class _ShiftsPageState extends State<ShiftsPage> {
         );
       case 'CAN_DUYET_THU_CONG':
         return (
-          'Ngoài 200m · Chờ duyệt tay',
+          'Cần kiểm tra',
           const Color(0xFFFFF7ED),
           const Color(0xFFC2410C),
         );
@@ -302,81 +369,61 @@ class _ShiftsPageState extends State<ShiftsPage> {
     }
   }
 
-  String _weekdayFromWorkDate(String raw) {
-    final parsed = DateTime.tryParse(raw.trim());
-    if (parsed == null) return '';
-    return dayOfWeekLabel(parsed.toLocal().weekday);
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return DefaultTabController(
-      length: 2,
-      child: Column(
-        children: [
-          Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Material(
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(16),
-                child: TabBar(
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  indicatorPadding: const EdgeInsets.all(4),
-                  indicator: BoxDecoration(
-                      color: scheme.surface,
-                      borderRadius: BorderRadius.circular(13)),
-                  labelColor: scheme.primary,
-                  unselectedLabelColor: scheme.onSurfaceVariant,
-                  dividerColor: Colors.transparent,
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  tabs: const [
-                    Tab(text: 'Ca đang mở'),
-                    Tab(text: 'Lịch ca của tôi'),
-                  ],
-                ),
-              )),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _error != null
-                    ? AppStateView(
-                        icon: Icons.cloud_off_outlined,
-                        title: 'Không tải được lịch ca',
-                        subtitle: _error!,
-                        actionLabel: 'Thử lại',
-                        onAction: _loadAll,
-                      )
-                    : TabBarView(
-                        children: [
-                          _buildOpenShiftsTab(scheme),
-                          _buildMyShiftsTab(scheme),
-                        ],
-                      ),
-          ),
-        ],
-      ),
+    return Column(
+      children: [
+        TabBar(
+          controller: _tabs,
+          indicatorSize: TabBarIndicatorSize.tab,
+          indicatorWeight: 3,
+          labelColor: scheme.primary,
+          labelStyle:
+              const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          unselectedLabelColor: scheme.onSurfaceVariant,
+          dividerColor: scheme.outlineVariant,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+          tabs: const [Tab(text: 'Lịch ca của tôi'), Tab(text: 'Ca đang mở')],
+        ),
+        Expanded(
+          child: _loading
+              ? const HakiLoading(label: 'Đang tải lịch ca', compact: true)
+              : _error != null
+                  ? AppStateView(
+                      icon: Icons.cloud_off_outlined,
+                      title: 'Không tải được lịch ca',
+                      subtitle: _error!,
+                      actionLabel: 'Thử lại',
+                      onAction: _loadAll,
+                    )
+                  : TabBarView(
+                      controller: _tabs,
+                      children: [
+                        _buildMyShiftsTab(scheme),
+                        _buildOpenShiftsTab(scheme),
+                      ],
+                    ),
+        ),
+      ],
     );
   }
 
-  Widget _shiftHeader(
-      String date, String start, String end, String title, String location) {
+  Widget _shiftHeader(String start, String end, String title, String location) {
     final theme = Theme.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        const ColoredBoxWithIcon(child: Icon(Icons.calendar_month_rounded)),
-        const SizedBox(width: 12),
+        Icon(Icons.schedule_rounded,
+            size: 20, color: theme.colorScheme.primary),
+        const SizedBox(width: 8),
         Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('$start – $end',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(color: theme.colorScheme.primary)),
-          Text('${_weekdayFromWorkDate(date)}, ${formatDateLabel(date)}',
-              style: theme.textTheme.bodySmall),
-        ])),
+            child: Text('$start – $end',
+                style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 19,
+                    letterSpacing: -.4,
+                    color: theme.colorScheme.primary)))
       ]),
-      const SizedBox(height: 16),
+      const SizedBox(height: 5),
       Text(title, style: theme.textTheme.titleMedium),
       const SizedBox(height: 6),
       InfoLine(Icons.place_outlined, location),
@@ -384,44 +431,38 @@ class _ShiftsPageState extends State<ShiftsPage> {
   }
 
   Widget _buildOpenShiftsTab(ColorScheme scheme) {
-    if (_openShifts.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: _loadAll,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: const [
-            SizedBox(height: 48),
-            AppStateView(
-              icon: Icons.inbox_outlined,
-              title: 'Chưa có ca làm mở mới',
-              subtitle:
-                  'Các ca làm khả dụng từ tin tuyển dụng sẽ hiển thị tại đây.',
-            ),
-          ],
-        ),
-      );
+    if (_loadingOpen && !_hasOpen) {
+      return const HakiLoading(label: 'Đang tải ca trống', compact: true);
     }
-    return RefreshIndicator(
-      onRefresh: _loadAll,
-      child: ListView.builder(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        itemCount: _openShifts.length,
-        itemBuilder: (context, index) {
-          final shift = _openShifts[index];
+    if (_openError != null) {
+      return AppStateView(
+          icon: Icons.cloud_off_outlined,
+          title: _openError!,
+          subtitle: '',
+          actionLabel: 'Thử lại',
+          onAction: _loadOpen);
+    }
+
+    return WeekCalendar<OpenShiftItem>(
+        items: _openShifts,
+        monday: _monday,
+        selected: _selected,
+        onChange: _change,
+        refresh: _loadOpen,
+        empty: 'Chưa có ca trống',
+        itemBuilder: (shift) {
           final progress = shift.neededWorkers > 0
               ? (shift.claimedWorkers / shift.neededWorkers).clamp(0.0, 1.0)
               : 0.0;
           return Card(
             margin: const EdgeInsets.only(bottom: 12),
             child: Padding(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _shiftHeader(shift.workDate, shift.startTime, shift.endTime,
-                      shift.title, shift.location),
-                  const Divider(height: 26),
+                  _shiftHeader(shift.startTime, shift.endTime, shift.title,
+                      shift.location),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -459,37 +500,18 @@ class _ShiftsPageState extends State<ShiftsPage> {
               ),
             ),
           );
-        },
-      ),
-    );
+        });
   }
 
   Widget _buildMyShiftsTab(ColorScheme scheme) {
-    if (_myShifts.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: _loadAll,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: const [
-            SizedBox(height: 48),
-            AppStateView(
-              icon: Icons.inbox_outlined,
-              title: 'Bạn chưa nhận ca làm nào',
-              subtitle:
-                  'Sau khi đơn ứng tuyển được duyệt, bạn có thể nhận ca ở tab Ca đang mở.',
-            ),
-          ],
-        ),
-      );
-    }
-    return RefreshIndicator(
-      onRefresh: _loadAll,
-      child: ListView.builder(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        itemCount: _myShifts.length,
-        itemBuilder: (context, index) {
-          final shift = _myShifts[index];
+    return WeekCalendar<MyShiftItem>(
+        items: _myShifts,
+        monday: _monday,
+        selected: _selected,
+        onChange: _change,
+        refresh: _loadAll,
+        empty: 'Không có ca làm',
+        itemBuilder: (shift) {
           final (statusLabel, bgColor, fgColor) =
               _attendanceBadge(shift.timeRecordStatus);
           final hasCheckedIn = shift.checkInAt != null;
@@ -498,57 +520,57 @@ class _ShiftsPageState extends State<ShiftsPage> {
           return Card(
             margin: const EdgeInsets.only(bottom: 12),
             child: Padding(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _shiftHeader(shift.workDate, shift.startTime, shift.endTime,
-                      shift.title, shift.location),
+                  _shiftHeader(shift.startTime, shift.endTime, shift.title,
+                      shift.location),
                   if (shift.hourlyWage != null) ...[
                     const SizedBox(height: 8),
                     InfoLine(Icons.payments_outlined,
                         '${formatVnd(shift.hourlyWage!)}/giờ'),
                   ],
-                  const Divider(height: 24),
-                  AppStatusPill(
-                      label: statusLabel,
-                      backgroundColor: bgColor,
-                      textColor: fgColor),
-                  if (hasCheckedIn || hasCheckedOut || shift.totalHours != null)
-                    Container(
-                      width: double.infinity,
-                      margin: const EdgeInsets.only(top: 10),
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  if (hasCheckedIn ||
+                      hasCheckedOut ||
+                      shift.totalHours != null ||
+                      shift.timeRecordStatus != null) ...[
+                    const Divider(height: 22),
+                    Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          if (hasCheckedIn)
-                            Text(
-                              'Check-in: ${formatDateTimeLabel(shift.checkInAt)}',
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          if (hasCheckedOut)
-                            Text(
-                              'Check-out: ${formatDateTimeLabel(shift.checkOutAt)}',
-                              style: const TextStyle(fontSize: 12),
-                            ),
+                          AppStatusPill(
+                              label: statusLabel,
+                              backgroundColor: bgColor,
+                              textColor: fgColor),
                           if (shift.totalHours != null)
-                            Text(
-                              'Tổng giờ ghi nhận: ${shift.totalHours!.toStringAsFixed(2)} giờ',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: scheme.primary,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: 10),
+                            Text('${formatHours(shift.totalHours!)} giờ',
+                                style: TextStyle(
+                                    color: scheme.primary,
+                                    fontWeight: FontWeight.w700)),
+                        ]),
+                    if (hasCheckedIn || hasCheckedOut)
+                      Theme(
+                          data: Theme.of(context)
+                              .copyWith(dividerColor: Colors.transparent),
+                          child: ExpansionTile(
+                              tilePadding: EdgeInsets.zero,
+                              dense: true,
+                              title: const Text('Chi tiết chấm công'),
+                              expandedCrossAxisAlignment:
+                                  CrossAxisAlignment.start,
+                              children: [
+                                if (hasCheckedIn)
+                                  InfoLine(Icons.login_rounded,
+                                      formatDateTimeLabel(shift.checkInAt)),
+                                if (hasCheckedOut)
+                                  InfoLine(Icons.logout_rounded,
+                                      formatDateTimeLabel(shift.checkOutAt)),
+                              ])),
+                  ],
+                  if (!hasCheckedOut) const SizedBox(height: 12),
                   Wrap(
                     children: [
                       if (!hasCheckedIn)
@@ -556,14 +578,14 @@ class _ShiftsPageState extends State<ShiftsPage> {
                           onPressed:
                               _submitting ? null : () => _handleCheckIn(shift),
                           icon: const Icon(Icons.my_location_rounded),
-                          label: const Text('Check-in GPS'),
+                          label: const Text('Vào ca'),
                         ),
                       if (hasCheckedIn && !hasCheckedOut)
                         FilledButton.tonalIcon(
                           onPressed:
                               _submitting ? null : () => _handleCheckOut(shift),
                           icon: const Icon(Icons.my_location_rounded),
-                          label: const Text('Check-out GPS'),
+                          label: const Text('Tan ca'),
                         ),
                     ],
                   ),
@@ -571,8 +593,6 @@ class _ShiftsPageState extends State<ShiftsPage> {
               ),
             ),
           );
-        },
-      ),
-    );
+        });
   }
 }

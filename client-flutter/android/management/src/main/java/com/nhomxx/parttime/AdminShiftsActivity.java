@@ -10,10 +10,10 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
-public class AdminShiftsActivity extends ReviewActivity {
+public class AdminShiftsActivity extends WeeklyShiftsActivity {
     @Override protected void onReady(Bundle state) {
         super.onReady(state);
-        titleView.setText("Quản lý ca làm");
+        titleView.setText("Ca làm việc");
         loadItems();
     }
 
@@ -35,7 +35,7 @@ public class AdminShiftsActivity extends ReviewActivity {
                     loadItems();
                     return;
                 }
-                List<ReviewAdapter.ReviewRow> rows = new ArrayList<>();
+                List<Slot> rows = new ArrayList<>();
                 for (JsonElement elem : response.body().getAsJsonArray("shifts")) {
                     JsonObject item = elem.getAsJsonObject();
                     int id = numInt(item, "id");
@@ -43,9 +43,7 @@ public class AdminShiftsActivity extends ReviewActivity {
                     boolean ended = item.get("ended").getAsBoolean();
                     int claimed = numInt(item, "claimedWorkers");
                     int needed = numInt(item, "neededWorkers");
-                    String subtitle = str(item, "company") + "\n" + str(item, "workDate")
-                            + " · " + str(item, "startTime") + " – " + str(item, "endTime")
-                            + "\nĐã nhận " + claimed + " / " + needed + " người";
+                    String subtitle = str(item, "company") + "\nĐã nhận " + claimed + " / " + needed + " người";
                     List<ReviewAdapter.ActionSpec> actions = new ArrayList<>();
                     if (!ended) {
                         String label = closed ? "Mở nhận ca" : "Dừng nhận ca";
@@ -57,9 +55,9 @@ public class AdminShiftsActivity extends ReviewActivity {
                             })));
                     }
                     String status = ended ? "Đã kết thúc" : closed ? "Tạm dừng" : claimed >= needed ? "Đủ người" : "Đang mở";
-                    rows.add(new ReviewAdapter.ReviewRow(id, str(item, "title"), subtitle, status, actions));
+                    rows.add(new Slot(item, subtitle, status, actions));
                 }
-                showRows(rows);
+                showSlots(rows);
             }
 
             @Override public void onFailure(@NonNull Call<JsonObject> task, @NonNull Throwable error) {

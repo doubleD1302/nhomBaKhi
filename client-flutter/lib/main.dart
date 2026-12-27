@@ -9,9 +9,12 @@ import 'screens/home_page.dart';
 import 'state/student_store.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_ui.dart';
+import 'widgets/loading_view.dart';
+import 'widgets/task_bar.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final store = StudentStore();
   await store.loadPreferences();
   runApp(
@@ -183,34 +186,29 @@ class _AuthGateState extends State<AuthGate> {
   Widget build(BuildContext context) {
     if (_problem != null) {
       return Scaffold(
-          body: SafeArea(
-              child: Center(
-                  child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        const HakiWordmark(),
-                        const SizedBox(height: 22),
-                        Text(_problem!, textAlign: TextAlign.center),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                            onPressed: _restoreSession,
-                            child: const Text('Thử lại')),
-                        TextButton(
-                            onPressed: _onLogout,
-                            child: const Text('Đăng nhập lại')),
-                      ])))));
+        bottomNavigationBar: TaskBar(
+            items: const [
+              ('Thử lại', Icons.refresh_rounded, Icons.refresh_rounded),
+              ('Đăng nhập lại', Icons.login_rounded, Icons.login_rounded),
+            ],
+            selected: -1,
+            onSelect: (i) => i == 0 ? _restoreSession() : _onLogout()),
+        body: SafeArea(
+            child: AppStateView(
+                icon: Icons.cloud_off_outlined,
+                title: 'Chưa mở được HakiJob',
+                subtitle: _problem!)),
+      );
     }
     if (_checking) {
-      return const Scaffold(
-          body: Center(
-              child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          HakiWordmark(),
-          SizedBox(height: 22),
-          CircularProgressIndicator()
-        ],
-      )));
+      final role = widget.apiClient.currentUser?.role;
+      return Scaffold(
+          body: HakiLoading(
+              label: role == AccountRole.employer
+                  ? 'Đang mở trang tuyển dụng'
+                  : role == AccountRole.admin
+                      ? 'Đang mở trang quản trị'
+                      : 'Đang mở HakiJob'));
     }
     if (_studentHome) {
       return HomePage(

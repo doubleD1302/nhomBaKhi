@@ -38,6 +38,7 @@ public class ReportsActivity extends ReviewActivity {
         for (String[] pair : statuses) {
             String code = pair[0];
             MaterialButton btn = addFilterChip(pair[1], code.equals(currentStatus), v -> {
+                if (code.equals(currentStatus)) return;
                 currentStatus = code;
                 updateFilterStyles();
                 loadItems();
@@ -62,7 +63,7 @@ public class ReportsActivity extends ReviewActivity {
         call.enqueue(new Callback<>() {
             @Override
             public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
-                if (response.code() == 401) return;
+                if (call.isCanceled() || isDestroyed() || isFinishing() || response.code() == 401) return;
                 if (!response.isSuccessful() || response.body() == null) {
                     showError(ApiClient.extractError(response));
                     return;
@@ -108,14 +109,18 @@ public class ReportsActivity extends ReviewActivity {
         });
     }
 
+    private boolean submitting;
     private void submitReview(int id, String decision, String conclusion) {
+        if (submitting) return;
+        submitting=true;
         JsonObject body = new JsonObject();
         body.addProperty("decision", decision);
         body.addProperty("conclusion", conclusion);
         session.api.reviewReport(id, body).enqueue(new Callback<>() {
             @Override
             public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
-                if (response.code() == 401) return;
+                submitting=false;
+                if (call.isCanceled() || isDestroyed() || isFinishing() || response.code() == 401) return;
                 if (!response.isSuccessful()) {
                     showToast(ApiClient.extractError(response));
                     return;
@@ -126,6 +131,7 @@ public class ReportsActivity extends ReviewActivity {
 
             @Override
             public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
+                submitting=false;
                 showToast("Không thể kết nối máy chủ.");
             }
         });

@@ -18,23 +18,19 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
+import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
-public class EmployerShiftsActivity extends ReviewActivity {
+public class EmployerShiftsActivity extends WeeklyShiftsActivity {
     private static final String TAG = "NHOMXX_EmployerShifts";
-
-    @Override
-    protected int itemIcon() {
-        return R.drawable.ic_emp_shifts;
-    }
 
     @Override
     protected boolean canOpen(Session session) {
@@ -44,9 +40,10 @@ public class EmployerShiftsActivity extends ReviewActivity {
     @Override
     protected void onReady(Bundle savedInstanceState) {
         super.onReady(savedInstanceState);
-        titleView.setText("Quản lý ca làm việc");
+        titleView.setText("Ca làm việc");
         addFilterChip("＋  Tạo ca làm", true, v -> openCreateShiftFlow());
         loadItems();
+        if (savedInstanceState==null && getIntent().getBooleanExtra("compose",false)) openCreateShiftFlow();
     }
 
     @Override
@@ -62,23 +59,17 @@ public class EmployerShiftsActivity extends ReviewActivity {
                     showError(ApiClient.extractError(response));
                     return;
                 }
-                List<ReviewAdapter.ReviewRow> rows = new ArrayList<>();
+                List<Slot> rows = new ArrayList<>();
                 for (JsonElement elem : response.body()) {
                     if (!elem.isJsonObject()) continue;
                     JsonObject obj = elem.getAsJsonObject();
-                    int id = numInt(obj, "id");
-                    String title = str(obj, "title");
-                    String workDate = AppUi.shiftDate(str(obj, "workDate"));
-                    String startTime = AppUi.shiftTime(str(obj, "startTime"));
-                    String endTime = AppUi.shiftTime(str(obj, "endTime"));
                     int needed = numInt(obj, "neededWorkers");
                     int claimed = numInt(obj, "claimedWorkers");
 
-                    String sub = workDate + "  ·  " + startTime + " – " + endTime
-                            + "\nĐã nhận: " + claimed + " / " + needed + " người";
-                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub, "", java.util.Collections.emptyList()));
+                    String staffing = claimed + " / " + needed + " người";
+                    rows.add(new Slot(obj, "Đã nhận " + staffing, staffing, java.util.Collections.emptyList()));
                 }
-                showRows(rows);
+                showSlots(rows);
             }
 
             @Override
@@ -90,10 +81,15 @@ public class EmployerShiftsActivity extends ReviewActivity {
         });
     }
 
+    private boolean opening;
     private void openCreateShiftFlow() {
+        if (opening) return;
+        opening=true;
         session.api.getMyJobs().enqueue(new Callback<>() {
             @Override
             public void onResponse(@NonNull Call<JsonArray> call, @NonNull Response<JsonArray> response) {
+                opening=false;
+                if (isFinishing() || isDestroyed()) return;
                 if (!response.isSuccessful() || response.body() == null) {
                     showToast(ApiClient.extractError(response));
                     return;
@@ -117,9 +113,24 @@ public class EmployerShiftsActivity extends ReviewActivity {
 
             @Override
             public void onFailure(@NonNull Call<JsonArray> call, @NonNull Throwable t) {
-                showToast("Không thể tải danh sách tin tuyển dụng.");
+                opening=false;
+                if (!isDestroyed()) showToast("Không thể tải danh sách tin tuyển dụng.");
             }
         });
+    }
+
+    private EditText timeField(LinearLayout box, String label, String value) {
+        EditText field = AppUi.addField(box, label);
+        field.setText(value);
+        field.setFocusable(false);
+        field.setOnClickListener(v -> {
+            String[] time = field.getText().toString().split(":");
+            new TimePickerDialog(this, (picker,h,m) -> {
+                field.setText(String.format(Locale.US,"%02d:%02d", h, m));
+                field.setError(null);
+            }, Integer.parseInt(time[0]),Integer.parseInt(time[1]),true).show();
+        });
+        return field;
     }
 
     private void showCreateShiftDialog(List<Integer> jobIds, List<String> jobTitles) {
@@ -137,18 +148,17 @@ public class EmployerShiftsActivity extends ReviewActivity {
         jobSpinner.setAdapter(spinnerAdapter);
         box.addView(jobSpinner);
 
-        Calendar cal = Calendar.getInstance();
-        cal.add(Calendar.DAY_OF_MONTH, 1);
-        String tomorrow = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.getTime());
+        Calendar cal = suggestedDate();
+        EditText dateEt = AppUi.addField(box, "Ngày làm");
+        dateEt.setText(AppUi.shiftDate(iso(cal)));
+        dateEt.setFocusable(false);
+        dateEt.setOnClickListener(v -> new DatePickerDialog(this, (picker,year,month,day) -> {
+            cal.set(year,month,day);
+            dateEt.setText(AppUi.shiftDate(iso(cal)));
+        },cal.get(Calendar.YEAR),cal.get(Calendar.MONTH),cal.get(Calendar.DATE)).show());
 
-        EditText dateEt = AppUi.addField(box, "Ngày làm (YYYY-MM-DD)");
-        dateEt.setText(tomorrow);
-
-        EditText startEt = AppUi.addField(box, "Giờ bắt đầu (HH:mm)");
-        startEt.setText("08:00");
-
-        EditText endEt = AppUi.addField(box, "Giờ kết thúc (HH:mm)");
-        endEt.setText("12:00");
+        EditText startEt = timeField(box, "Bắt đầu", "08:00");
+        EditText endEt = timeField(box, "Kết thúc", "12:00");
 
         EditText neededEt = AppUi.addField(box, "Số người cần");
         neededEt.setText("2");
@@ -164,7 +174,7 @@ public class EmployerShiftsActivity extends ReviewActivity {
         dialog.setOnShowListener(d -> {
             Button btn = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
             btn.setOnClickListener(v -> {
-                String workDate = dateEt.getText().toString().trim();
+                String workDate = iso(cal);
                 String startTime = startEt.getText().toString().trim();
                 String endTime = endEt.getText().toString().trim();
                 int needed;
@@ -174,13 +184,18 @@ public class EmployerShiftsActivity extends ReviewActivity {
                     neededEt.setError("Nhập số nguyên dương");
                     return;
                 }
-                if (!workDate.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
-                    dateEt.setError("Định dạng YYYY-MM-DD");
-                    return;
-                }
                 if (!startTime.matches("^\\d{2}:\\d{2}$") || !endTime.matches("^\\d{2}:\\d{2}$")
                         || startTime.compareTo(endTime) >= 0) {
                     endEt.setError("Giờ kết thúc phải sau giờ bắt đầu (HH:mm)");
+                    return;
+                }
+                Calendar end=(Calendar)cal.clone();
+                end.set(Calendar.HOUR_OF_DAY,Integer.parseInt(endTime.substring(0,2)));
+                end.set(Calendar.MINUTE,Integer.parseInt(endTime.substring(3)));
+                end.set(Calendar.SECOND,0);
+                end.set(Calendar.MILLISECOND,0);
+                if (end.getTimeInMillis()<=System.currentTimeMillis()) {
+                    showToast("Chọn một ca chưa kết thúc");
                     return;
                 }
                 if (needed < 1) {
@@ -209,6 +224,7 @@ public class EmployerShiftsActivity extends ReviewActivity {
                             return;
                         }
                         dialog.dismiss();
+                        focusDay(cal);
                         showToast("Đã tạo ca làm thành công.");
                         loadItems();
                     }

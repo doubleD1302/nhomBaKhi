@@ -8,6 +8,13 @@ import androidx.appcompat.app.AppCompatDelegate;
 /** Only create role-specific views once Flutter has supplied a verified session. */
 abstract class ManagementActivity extends AppCompatActivity {
     protected Session session;
+    protected final PhotoStore photos = new PhotoStore(this);
+
+    protected String logoKey() { return "logo:" + session.getEmail(); }
+
+    @Override protected void onActivityResult(int request, int status, android.content.Intent data) {
+        if (!photos.result(request, status, data)) super.onActivityResult(request, status, data);
+    }
 
     @Override
     protected final void onCreate(Bundle savedInstanceState) {

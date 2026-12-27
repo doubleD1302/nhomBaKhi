@@ -1,7 +1,10 @@
+import '../widgets/loading_view.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/task_bar.dart';
 
 enum JobDetailAction { applied, reported, blocked }
 
@@ -219,41 +222,47 @@ class _JobDetailPageState extends State<JobDetailPage> {
         constraints: const BoxConstraints(maxWidth: 740),
         child: _buildBody(theme),
       ))),
-      bottomNavigationBar: _job == null
-          ? null
-          : Material(
-              color: theme.colorScheme.surface,
-              child: SafeArea(
-                minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: Row(children: [
-                  IconButton.outlined(
-                      tooltip: 'Báo cáo lừa đảo',
-                      icon: const Icon(Icons.flag_outlined),
-                      style: IconButton.styleFrom(
-                          foregroundColor: theme.colorScheme.error,
-                          minimumSize: const Size.square(50),
-                          side: BorderSide(
-                              color: theme.colorScheme.outlineVariant)),
-                      onPressed: _submitting ? null : _openReportDialog),
-                  const SizedBox(width: 12),
-                  Expanded(
-                      child: FilledButton.icon(
-                    onPressed: _submitting ? null : _applyJob,
-                    icon: _submitting
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.send_rounded, size: 19),
-                    label: const Text('Ứng tuyển ngay'),
-                  )),
-                ]),
-              ),
+      bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (_job != null)
+          Material(
+            color: theme.colorScheme.surface,
+            child: SafeArea(
+              top: false,
+              bottom: false,
+              minimum: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(children: [
+                IconButton.outlined(
+                    tooltip: 'Báo cáo lừa đảo',
+                    icon: const Icon(Icons.flag_outlined),
+                    style: IconButton.styleFrom(
+                        foregroundColor: theme.colorScheme.error,
+                        minimumSize: const Size.square(50),
+                        side: BorderSide(
+                            color: theme.colorScheme.outlineVariant)),
+                    onPressed: _submitting ? null : _openReportDialog),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: FilledButton.icon(
+                  onPressed: _submitting ? null : _applyJob,
+                  icon: _submitting
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.send_rounded, size: 19),
+                  label: const Text('Ứng tuyển ngay'),
+                )),
+              ]),
             ),
+          ),
+        StudentTabs.forRoute(context),
+      ]),
     );
   }
 
   Widget _buildBody(ThemeData theme) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) {
+      return const HakiLoading(label: 'Đang tải công việc', compact: true);
+    }
     if (_job == null) {
       return AppStateView(
         icon: Icons.cloud_off_outlined,
@@ -297,9 +306,35 @@ class _JobDetailPageState extends State<JobDetailPage> {
           const SizedBox(height: 12),
           InfoLine(
               Icons.people_alt_outlined, 'Tuyển ${job.headcount} sinh viên'),
-          const SizedBox(height: 12),
-          InfoLine(Icons.my_location_rounded,
-              'GPS chấm công  ·  ${job.latitude.toStringAsFixed(5)}, ${job.longitude.toStringAsFixed(5)}'),
+          TextButton.icon(
+            icon: const Icon(Icons.map_outlined),
+            label: const Text('Mở Google Maps'),
+            onPressed: () async {
+              try {
+                await const MethodChannel('hakijob/workspace')
+                    .invokeMethod<void>(
+                        'map', {'lat': job.latitude, 'lon': job.longitude});
+              } on PlatformException {
+                if (mounted) {
+                  showAppSnackBar(context, 'Không thể mở Google Maps.');
+                }
+              } on MissingPluginException {
+                if (mounted) {
+                  showAppSnackBar(context, 'Hãy mở bản đồ trên Android.');
+                }
+              }
+            },
+          ),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            dense: true,
+            leading: const Icon(Icons.my_location_rounded, size: 18),
+            title: const Text('Điểm chấm công'),
+            children: [
+              SelectableText(
+                  '${job.latitude.toStringAsFixed(5)}, ${job.longitude.toStringAsFixed(5)}')
+            ],
+          ),
         ]),
       )),
       const SizedBox(height: 14),
@@ -314,11 +349,6 @@ class _JobDetailPageState extends State<JobDetailPage> {
         ]),
       )),
       const SizedBox(height: 12),
-      TextButton.icon(
-          onPressed: _submitting ? null : _openReportDialog,
-          style: TextButton.styleFrom(foregroundColor: scheme.error),
-          icon: const Icon(Icons.flag_outlined),
-          label: const Text('Báo cáo tin hoặc người đăng')),
       TextButton.icon(
           onPressed: _submitting ? null : _blockCompany,
           icon: const Icon(Icons.block),

@@ -1,16 +1,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <activity android:name=".AdminShiftsActivity" android:theme="@style/AppTheme" android:exported="false" />
-        <activity android:name=".EmployerApplicationsActivity" android:theme="@style/AppTheme.Employer" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
-        <activity android:name=".EmployerShiftsActivity" android:theme="@style/AppTheme.Employer" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
-        <activity android:name=".EmployerJobsActivity" android:theme="@style/AppTheme.Employer" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
-        <activity android:name=".EmployerProfileActivity" android:theme="@style/AppTheme.Employer" android:exported="false" />
-        <activity android:name=".AnalyticsActivity" android:theme="@style/AppTheme" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
-        <activity android:name=".PayrollActivity" android:theme="@style/AppTheme" android:exported="false" />
-        <activity android:name=".TimeRecordsActivity" android:theme="@style/AppTheme" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
-        <activity android:name=".ReportsActivity" android:theme="@style/AppTheme" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
-        <activity android:name=".JobsActivity" android:theme="@style/AppTheme" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
-        <activity android:name=".EmployersActivity" android:theme="@style/AppTheme" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
-        <activity android:name=".DashboardActivity" android:theme="@style/AppTheme" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:screenOrientation="portrait" android:name=".AdminShiftsActivity" android:theme="@style/AppTheme" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".EmployerApplicationsActivity" android:theme="@style/AppTheme.Employer" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:screenOrientation="portrait" android:name=".EmployerShiftsActivity" android:theme="@style/AppTheme.Employer" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:screenOrientation="portrait" android:name=".EmployerJobsActivity" android:theme="@style/AppTheme.Employer" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:screenOrientation="portrait" android:name=".EmployerProfileActivity" android:theme="@style/AppTheme.Employer" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".AnalyticsActivity" android:theme="@style/AppTheme" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:screenOrientation="portrait" android:name=".PayrollActivity" android:theme="@style/AppTheme" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".TimeRecordsActivity" android:theme="@style/AppTheme" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:screenOrientation="portrait" android:name=".ReportsActivity" android:theme="@style/AppTheme" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:screenOrientation="portrait" android:name=".JobsActivity" android:theme="@style/AppTheme" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:screenOrientation="portrait" android:name=".EmployersActivity" android:theme="@style/AppTheme" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:screenOrientation="portrait" android:name=".DashboardActivity" android:theme="@style/AppTheme" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
     </application>
 </manifest>

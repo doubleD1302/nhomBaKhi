@@ -28,7 +28,7 @@ public class EmployersActivity extends ReviewActivity {
     @Override
     protected void onReady(Bundle savedInstanceState) {
         super.onReady(savedInstanceState);
-        titleView.setText("Duyệt nhà tuyển dụng");
+        titleView.setText("Duyệt công ty");
 
         String[][] statuses = {
                 {"CHO_DUYET", "Chờ duyệt"},
@@ -39,6 +39,7 @@ public class EmployersActivity extends ReviewActivity {
         for (String[] pair : statuses) {
             String code = pair[0];
             MaterialButton btn = addFilterChip(pair[1], code.equals(currentStatus), v -> {
+                if (code.equals(currentStatus)) return;
                 currentStatus = code;
                 updateFilterStyles();
                 loadItems();
@@ -63,7 +64,7 @@ public class EmployersActivity extends ReviewActivity {
         call.enqueue(new Callback<>() {
             @Override
             public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
-                if (response.code() == 401) return;
+                if (call.isCanceled() || isDestroyed() || isFinishing() || response.code() == 401) return;
                 if (!response.isSuccessful() || response.body() == null) {
                     showError(ApiClient.extractError(response));
                     return;
@@ -93,7 +94,10 @@ public class EmployersActivity extends ReviewActivity {
                     if (!reason.isEmpty()) sub.append("\nLý do: ").append(reason);
 
                     List<ReviewAdapter.ActionSpec> actions = new ArrayList<>();
-                    if (!"DA_DUYET".equals(currentStatus) && !"BI_KHOA".equals(currentStatus)) {
+                    boolean complete=!company.trim().isEmpty() && !str(obj,"taxCode").trim().isEmpty()
+                            && !str(obj,"address").trim().isEmpty() && AppUi.validLicense(licenseUrl);
+                    if (!complete && "CHO_DUYET".equals(currentStatus)) sub.append("\nHồ sơ chưa đủ điều kiện xác minh.");
+                    if (complete && !"DA_DUYET".equals(currentStatus) && !"BI_KHOA".equals(currentStatus)) {
                         actions.add(new ReviewAdapter.ActionSpec("Duyệt", false, () ->
                                 showConfirmDialog("Duyệt nhà tuyển dụng",
                                         "Xác nhận duyệt và xác minh \"" + title + "\"?",
@@ -124,7 +128,10 @@ public class EmployersActivity extends ReviewActivity {
         });
     }
 
+    private boolean submitting;
     private void submitReview(int id, String decision, String reason) {
+        if (submitting) return;
+        submitting=true;
         JsonObject body = new JsonObject();
         body.addProperty("decision", decision);
         if (!reason.isEmpty()) {
@@ -133,7 +140,8 @@ public class EmployersActivity extends ReviewActivity {
         session.api.reviewEmployer(id, body).enqueue(new Callback<>() {
             @Override
             public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
-                if (response.code() == 401) return;
+                submitting=false;
+                if (call.isCanceled() || isDestroyed() || isFinishing() || response.code() == 401) return;
                 if (!response.isSuccessful()) {
                     showToast(ApiClient.extractError(response));
                     return;
@@ -144,6 +152,7 @@ public class EmployersActivity extends ReviewActivity {
 
             @Override
             public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
+                submitting=false;
                 showToast("Không thể kết nối máy chủ.");
             }
         });

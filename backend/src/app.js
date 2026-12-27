@@ -42,7 +42,8 @@ app.get('/ready', async (req, res) => {
   try {
     const { environment, checkDatabase } = require('./environment');
     await checkDatabase();
-    res.json({ status: 'ready', database: 'ok', environment: environment(), version: '1.2.0',
+    res.json({ status: 'ready', database: 'ok', environment: environment(), version: require('../package.json').version,
+      ...(/^[a-f0-9]{40}$/.test(process.env.RENDER_GIT_COMMIT || '') ? { commit: process.env.RENDER_GIT_COMMIT } : {}),
       passwordRecovery: recoveryEnabled() });
   } catch {
     res.status(503).json({ status: 'not_ready', database: 'unavailable' });

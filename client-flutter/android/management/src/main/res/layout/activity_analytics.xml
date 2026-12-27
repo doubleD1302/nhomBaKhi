@@ -32,7 +32,7 @@
             android:background="@drawable/hero_gradient">
             <TextView
                 style="@style/BodyText"
-                android:text="Lương trung bình các nhóm / giờ"
+                android:text="Lương trung bình theo giờ"
                 android:textColor="#D5EBFF" />
             <TextView
                 style="@style/Heading"
