@@ -85,138 +85,100 @@ void main() {
     expect(restoredClient.token, 'jwt-secret-token');
   });
 
-  for (final role in [AccountRole.student, AccountRole.employer]) {
-    testWidgets('Register and sign in as ${role.code} on a small phone',
-        (tester) async {
-      await tester.binding.setSurfaceSize(const Size(320, 640));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      final calls = <String>[];
-      final client = ApiClient(
-        client: MockClient((req) async {
-          final payload = jsonDecode(req.body) as Map;
-          calls.add(req.url.path);
-          if (req.url.path.endsWith('/register')) {
-            expect(payload['role'], role.code);
-          } else {
-            expect(payload.containsKey('role'), isFalse);
-          }
-          return jsonResponse({
-            'token': 'sample-token',
-            'user': {
-              'id': 5,
-              'email': payload['email'],
-              'fullName': 'An',
-              'role': role.code
-            }
-          });
-        }),
-        tokenStorage: InMemoryTokenStorage(),
-      );
-      var signedIn = false;
-      await tester.pumpWidget(MaterialApp(
-        theme: AppTheme.light(),
-        home:
-            AuthPage(apiClient: client, onAuthenticated: () => signedIn = true),
-      ));
-      final register = find.text('Đăng ký');
-      await tester.ensureVisible(register);
-      await tester.tap(register);
-      await tester.pumpAndSettle();
-      expect(find.text('Quản trị viên'), findsNothing);
-      expect(find.text('Sinh viên'), findsOneWidget);
-      final employer = find.text('Nhà tuyển dụng');
-      expect(employer, findsOneWidget);
-      if (role == AccountRole.employer) {
-        await tester.ensureVisible(employer);
-        await tester.tap(employer);
-        await tester.pumpAndSettle();
-        expect(find.text('Họ tên người đại diện'), findsOneWidget);
-      }
-      for (final (index, text)
-          in ['An', '0900000000', 'an@example.test', 'Sample123'].indexed) {
-        await tester.enterText(find.byType(TextFormField).at(index), text);
-      }
-      final submit = find.widgetWithText(FilledButton, 'Tạo tài khoản');
-      await tester.ensureVisible(submit);
-      await tester.pumpAndSettle();
-      await tester.tap(submit);
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(calls, ['/api/auth/register', '/api/auth/login']);
-      expect(signedIn, isTrue);
-      expect(client.currentUser?.role, role);
-    });
-  }
-
-  test('Admin registration and unknown login roles are rejected', () async {
-    final storage = InMemoryTokenStorage();
+  testWidgets('Register and sign in as a student on a small phone',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final calls = <String>[];
     final client = ApiClient(
       client: MockClient((req) async {
-        expect(req.url.path, endsWith('/login'));
+        final payload = jsonDecode(req.body) as Map;
+        calls.add(req.url.path);
+        if (req.url.path.endsWith('/register')) {
+          expect(payload['role'], studentRole);
+        } else {
+          expect(payload.containsKey('role'), isFalse);
+        }
         return jsonResponse({
-          'token': 'invalid',
-          'user': {'role': 'OTHER'}
+          'token': 'sample-token',
+          'user': {
+            'id': 5,
+            'email': payload['email'],
+            'fullName': 'An',
+            'role': studentRole
+          }
         });
       }),
-      tokenStorage: storage,
+      tokenStorage: InMemoryTokenStorage(),
     );
-    await expectLater(
-        client.register(
-            email: 'an@example.test',
-            password: 'Sample123',
-            fullName: 'An',
-            role: AccountRole.admin),
-        throwsA(isA<ApiException>()));
-    await expectLater(client.login('an@example.test', 'Sample123'),
-        throwsA(isA<ApiException>()));
-    expect(storage.value, isNull);
+    var signedIn = false;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      home: AuthPage(apiClient: client, onAuthenticated: () => signedIn = true),
+    ));
+    final register = find.text('Đăng ký');
+    await tester.ensureVisible(register);
+    await tester.tap(register);
+    await tester.pumpAndSettle();
+    expect(find.text('Quản trị viên'), findsNothing);
+    expect(find.text('Nhà tuyển dụng'), findsNothing);
+    expect(find.text('Tạo tài khoản sinh viên'), findsOneWidget);
+    for (final (index, text)
+        in ['An', '0900000000', 'an@example.test', 'Sample123'].indexed) {
+      await tester.enterText(find.byType(TextFormField).at(index), text);
+    }
+    final submit = find.widgetWithText(FilledButton, 'Tạo tài khoản');
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(calls, ['/api/auth/register', '/api/auth/login']);
+    expect(signedIn, isTrue);
+    expect(client.currentUser?.fullName, 'An');
+  });
+  test('Accounts of other roles cannot sign in to the student app', () async {
+    final storage = InMemoryTokenStorage();
+    for (final role in ['QUAN_TRI', 'NHA_TUYEN_DUNG', 'OTHER', null]) {
+      final client = ApiClient(
+        client: MockClient((req) async => jsonResponse({
+              'token': 'invalid',
+              'user': {'role': role}
+            })),
+        tokenStorage: storage,
+      );
+      await expectLater(client.login('an@example.test', 'Sample123'),
+          throwsA(isA<WrongAppException>()));
+      expect(storage.value, isNull);
+      expect(client.currentUser, isNull);
+    }
   });
 
-  for (final role in [AccountRole.employer, AccountRole.admin]) {
-    testWidgets('Restore ${role.code} from server and end the shared session',
-        (tester) async {
-      const channel = MethodChannel('hakijob/workspace');
-      final messenger = tester.binding.defaultBinaryMessenger;
-      final calls = <MethodCall>[];
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        calls.add(call);
-        return role == AccountRole.admin ? 'expired' : 'logout';
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      SharedPreferences.setMockInitialValues({
-        'auth_user': jsonEncode({'role': 'SINH_VIEN'}),
-        'custom_api_url': 'http://10.0.2.2:3000/api',
-      });
-      final storage = InMemoryTokenStorage()..value = 'example';
-      final client = ApiClient(
-        tokenStorage: storage,
-        client: MockClient((req) async {
-          expect(req.url.path, '/api/auth/me');
-          expect(req.headers['Authorization'], 'Bearer example');
-          return jsonResponse({
-            'user': {
-              'role': role.code,
-              'id': 4,
-              'email': 'demo@example.test',
-              'fullName': 'An'
-            }
-          });
-        }),
-      );
-      await tester.pumpWidget(StudentJobsApp(apiClient: client));
-      await tester.pumpAndSettle();
-      expect(calls.single.method, 'open');
-      expect(calls.single.arguments['role'], role.code);
-      expect(calls.single.arguments['baseUrl'], 'http://10.0.2.2:3000/api');
-      expect(storage.value, isNull);
-      expect(find.byType(AuthPage), findsOneWidget);
-      expect(find.byType(HomePage), findsNothing);
-      if (role == AccountRole.admin) {
-        expect(
-            find.textContaining('Phiên đăng nhập đã hết hạn'), findsOneWidget);
-      }
-    });
-  }
+  testWidgets('A saved employer session from the combined app returns to login',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = InMemoryTokenStorage()..value = 'example';
+    final client = ApiClient(
+      tokenStorage: storage,
+      client: MockClient((req) async {
+        expect(req.url.path, '/api/auth/me');
+        return jsonResponse({
+          'user': {
+            'role': 'NHA_TUYEN_DUNG',
+            'id': 4,
+            'email': 'demo@example.test',
+            'fullName': 'An'
+          }
+        });
+      }),
+    );
+    await tester.pumpWidget(StudentJobsApp(apiClient: client));
+    await tester.pumpAndSettle();
+    expect(storage.value, isNull);
+    expect(find.byType(AuthPage), findsOneWidget);
+    expect(find.byType(HomePage), findsNothing);
+    expect(find.textContaining('HakiJob Admin'), findsOneWidget);
+  });
 
   testWidgets('A rejected session never opens a privileged screen',
       (tester) async {
@@ -264,7 +226,7 @@ void main() {
     expect(tester.getBottomLeft(find.byType(TaskBar)).dy, 640);
     await tester.tap(find.text('Đăng ký'));
     await tester.pumpAndSettle();
-    expect(find.text('Sinh viên'), findsOneWidget);
+    expect(find.text('Tạo tài khoản sinh viên'), findsOneWidget);
     await tester.tap(find.descendant(
         of: find.byType(TaskBar), matching: find.text('Đăng nhập')));
     await tester.pumpAndSettle();

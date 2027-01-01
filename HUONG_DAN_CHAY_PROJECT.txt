@@ -2,19 +2,26 @@ DỮ LIỆU THẬT TRÊN SUPABASE
 Xem docs/DU_LIEU_THAT.md và tools/HakiJob-Cloud.ps1. Cloud USB kết nối cổng 3310.
 Các bước Demo bên dưới dùng kho dữ liệu khác.
 
-HakiJob 1.3.0 · Đề 25 INT4211
+HakiJob 1.4.0 (API 1.3.0) · Đề 25 INT4211
 
 1. Dùng Node.js 24 LTS, Android Platform Tools và điện thoại bật gỡ lỗi USB.
    Kết nối và xác nhận điện thoại trong adb devices. Máy ảo cũng dùng được.
 2. Mở PowerShell tại thư mục dự án, chạy .\tools\Start-Demo.ps1
    Lần đầu cần mạng để npm tải thư viện. Giữ cửa sổ này mở khi trình diễn.
    Cửa sổ hiển thị các tài khoản mẫu. Dữ liệu nằm riêng trên máy phát triển.
-3. Cài HakiJob Demo để dùng cả ba vai trò. Nếu cần hai ứng dụng cho bài nộp,
-   cài HakiJob Admin (quản trị và nhà tuyển dụng) và HakiJob Client (sinh viên).
-   Cả hai kết nối cùng máy chủ qua adb reverse tcp:3000 tcp:3000.
+3. Cài hai ứng dụng demo. HakiJob Admin Demo dành cho quản trị viên và nhà tuyển dụng,
+   HakiJob Demo dành cho sinh viên. Cả hai kết nối cùng máy chủ qua
+   adb reverse tcp:3000 tcp:3000.
 4. Bản 1.1 cũ có mã gói khác. Có thể giữ nguyên khi thử.
 5. Khi thay điện thoại, chạy lại lệnh adb reverse trên đúng thiết bị.
    Không sử dụng dữ liệu hoặc mật khẩu thật trong bản demo.
+
+MỞ MÃ NGUỒN
+- App Admin: mở thư mục admin-android bằng Android Studio, chọn Build Variant onlineDebug
+  (máy chủ Render) hoặc demoDebug (máy tính), rồi bấm Run.
+- App Client: trong client-flutter chạy
+  flutter run --dart-define=API_BASE_URL=https://nhombakhi-backend.onrender.com/api
+- Tạo hai APK release: .\tools\Build-HakiJob.ps1 -Online. Kết quả nằm trong thư mục release.
 
 Chi tiết đóng gói và triển khai trong docs/PHAT_HANH_1.2.md.
 Tài liệu API trong backend/api.md. Báo cáo trong docs/Bao-cao-1.2.html.

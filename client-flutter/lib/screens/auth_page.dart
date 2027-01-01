@@ -42,8 +42,6 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
   final _fullNameController = TextEditingController();
   final _phoneController = TextEditingController();
 
-  AccountRole _role =
-      edition == "admin" ? AccountRole.employer : AccountRole.student;
   bool _isRegister = false;
   bool _loading = false;
   bool _obscurePassword = true;
@@ -145,7 +143,6 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
           password: password,
           fullName: _fullNameController.text.trim(),
           phone: _phoneController.text.trim(),
-          role: _role,
         );
         created = true;
       }
@@ -202,7 +199,6 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
     _formKey.currentState?.reset();
     setState(() {
       _isRegister = index == 1;
-      _role = edition == 'admin' ? AccountRole.employer : AccountRole.student;
       _errorMessage = null;
       _obscurePassword = true;
     });
@@ -213,82 +209,6 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         subtitle: '',
       );
 
-  Widget _roleChoice(AccountRole role, String label, IconData icon) {
-    final theme = Theme.of(context);
-    final selected = _role == role;
-    final employer = role == AccountRole.employer;
-    final dark = theme.brightness == Brightness.dark;
-    final accent = employer
-        ? (dark ? const Color(0xFF6FE0C5) : const Color(0xFF066B54))
-        : theme.colorScheme.primary;
-    final tint = employer
-        ? (dark ? const Color(0xFF123B35) : const Color(0xFFDFF5ED))
-        : theme.colorScheme.primaryContainer;
-    final radius = BorderRadius.circular(16);
-    return Expanded(
-      child: Semantics(
-        selected: selected,
-        button: true,
-        inMutuallyExclusiveGroup: true,
-        child: Material(
-          color: selected ? tint : theme.colorScheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
-              borderRadius: radius,
-              side: BorderSide(
-                  color: selected ? accent : theme.colorScheme.outlineVariant,
-                  width: selected ? 1.8 : 1)),
-          child: InkWell(
-            borderRadius: radius,
-            onTap: _loading
-                ? null
-                : () => setState(() {
-                      _role = role;
-                      _errorMessage = null;
-                    }),
-            child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: selected
-                                    ? accent.withValues(
-                                        alpha: dark ? 0.25 : 0.14)
-                                    : theme.colorScheme.surface,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(icon, size: 21, color: accent),
-                            ),
-                            Icon(
-                                selected
-                                    ? Icons.check_circle_rounded
-                                    : Icons.radio_button_unchecked_rounded,
-                                size: 20,
-                                color: selected
-                                    ? accent
-                                    : theme.colorScheme.outline),
-                          ]),
-                      const SizedBox(height: 10),
-                      Text(label,
-                          style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: selected
-                                  ? accent
-                                  : theme.colorScheme.onSurface)),
-                    ])),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildAuthFormSection(ThemeData theme) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Card(
@@ -298,35 +218,16 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                _isRegister ? 'Chọn vai trò' : 'Chào mừng trở lại',
+                _isRegister ? 'Tạo tài khoản sinh viên' : 'Chào mừng trở lại',
                 style: theme.textTheme.titleLarge,
               ),
               const SizedBox(height: 4),
               Text(
-                edition != 'all'
-                    ? (edition == 'admin'
-                        ? 'Nhà tuyển dụng và quản trị viên'
-                        : 'Sinh viên')
-                    : (_isRegister
-                        ? 'Tạo tài khoản mới để bắt đầu trên HakiJob'
-                        : 'Đăng nhập để tiếp tục tìm việc và quản lý ca làm'),
+                _isRegister
+                    ? 'Nhà tuyển dụng đăng ký trên ứng dụng HakiJob Admin'
+                    : 'Đăng nhập để tiếp tục tìm việc và quản lý ca làm',
                 style: theme.textTheme.bodySmall,
               ),
-              if (_isRegister) ...[
-                const SizedBox(height: 14),
-                if (edition == 'all')
-                  IntrinsicHeight(
-                      child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _roleChoice(AccountRole.student, 'Sinh viên',
-                          Icons.school_outlined),
-                      const SizedBox(width: 10),
-                      _roleChoice(AccountRole.employer, 'Nhà tuyển dụng',
-                          Icons.storefront_rounded),
-                    ],
-                  )),
-              ],
               SizedBox(height: _isRegister ? 18 : 16),
               AutofillGroup(
                 child: Form(
@@ -340,12 +241,9 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                           controller: _fullNameController,
                           textInputAction: TextInputAction.next,
                           textCapitalization: TextCapitalization.words,
-                          decoration: InputDecoration(
-                            labelText: _role == AccountRole.employer
-                                ? 'Họ tên người đại diện'
-                                : 'Họ và tên sinh viên',
-                            prefixIcon:
-                                const Icon(Icons.person_outline_rounded),
+                          decoration: const InputDecoration(
+                            labelText: 'Họ và tên sinh viên',
+                            prefixIcon: Icon(Icons.person_outline_rounded),
                           ),
                           validator: (value) {
                             if (!_isRegister) return null;
@@ -387,8 +285,9 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                         validator: (value) {
                           final text = (value ?? '').trim();
                           if (text.isEmpty) return 'Vui lòng nhập email';
-                          if (text.length > 254)
+                          if (text.length > 254) {
                             return 'Email tối đa 254 ký tự';
+                          }
                           if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
                               .hasMatch(text)) {
                             return 'Email không đúng định dạng';

@@ -39,7 +39,7 @@ $owner = 'D:\Duong-dan-rieng\owner.env'
 .\tools\Start-CloudUsb.ps1 -ProjectRef $ref
 ```
 
-Để tự build, dùng Flutter và Android SDK của dự án với `.\tools\Build-HakiJob.ps1 -CloudUsb`. APK mang mã gói `com.nhombakhi.studentjobs.cloudusb`. Khóa ký thử nội bộ được tạo riêng trong hồ sơ Windows.
+Để tự build, dùng Flutter và Android SDK của dự án với `.\tools\Build-HakiJob.ps1 -CloudUsb`. Hai APK mang mã gói `com.nhombakhi.studentjobs.cloudusb` và `com.nhombakhi.hakijob.admin.cloudusb`. Khóa ký thử nội bộ được tạo riêng trong hồ sơ Windows.
 
 ## Khởi tạo một lần trên dự án Supabase khác
 

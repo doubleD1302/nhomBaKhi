@@ -1,0 +1,92 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:scrollbars="none">
+    <LinearLayout style="@style/AccountPage">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/backButton"
+                style="@style/IconButton"
+                android:layout_marginStart="-8dp"
+                android:layout_marginEnd="6dp"
+                android:contentDescription="Quay lại"
+                app:icon="@drawable/ic_back" />
+            <TextView style="@style/Heading" android:text="Đăng ký nhà tuyển dụng" />
+        </LinearLayout>
+        <LinearLayout style="@style/Panel" android:padding="18dp">
+            <TextView
+                style="@style/BodyText"
+                android:text="Sau khi tạo tài khoản, bạn điền hồ sơ công ty để quản trị viên xác minh." />
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/nameField"
+                style="@style/FormField"
+                android:hint="Họ tên người đại diện"
+                app:startIconDrawable="@drawable/ic_person">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/nameInput"
+                    style="@style/AccountInput"
+                    android:autofillHints="name"
+                    android:imeOptions="actionNext"
+                    android:inputType="textPersonName|textCapWords"
+                    android:maxLength="150" />
+            </com.google.android.material.textfield.TextInputLayout>
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/phoneField"
+                style="@style/FormField"
+                android:hint="Số điện thoại (không bắt buộc)"
+                app:startIconDrawable="@drawable/ic_phone">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/phoneInput"
+                    style="@style/AccountInput"
+                    android:autofillHints="phone"
+                    android:imeOptions="actionNext"
+                    android:inputType="phone" />
+            </com.google.android.material.textfield.TextInputLayout>
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/emailField"
+                style="@style/FormField"
+                android:hint="Email"
+                app:startIconDrawable="@drawable/ic_mail">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/emailInput"
+                    style="@style/AccountInput"
+                    android:autofillHints="emailAddress"
+                    android:imeOptions="actionNext"
+                    android:inputType="textEmailAddress"
+                    android:maxLength="254" />
+            </com.google.android.material.textfield.TextInputLayout>
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/passwordField"
+                style="@style/FormField"
+                android:hint="Mật khẩu, từ 8 ký tự"
+                app:endIconContentDescription="Hiện hoặc ẩn mật khẩu"
+    app:endIconMode="password_toggle"
+                app:startIconDrawable="@drawable/ic_lock">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/passwordInput"
+                    style="@style/AccountInput"
+                    android:autofillHints="newPassword"
+                    android:imeOptions="actionDone"
+                    android:inputType="textPassword" />
+            </com.google.android.material.textfield.TextInputLayout>
+            <TextView android:id="@+id/registerNotice" style="@style/AccountNotice" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/registerSubmit"
+                style="@style/PrimaryButton"
+                android:layout_marginTop="14dp"
+                android:text="Tạo tài khoản" />
+            <TextView
+                android:id="@+id/termsLink"
+                style="@style/TextLink"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginBottom="-10dp"
+                android:text="Xem điều khoản sử dụng"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

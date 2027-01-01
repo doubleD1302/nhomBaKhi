@@ -157,19 +157,13 @@ String timeAgo(String raw, {DateTime? now}) {
   return formatDateLabel(at.toLocal().toIso8601String());
 }
 
-enum AccountRole {
-  student('SINH_VIEN'),
-  employer('NHA_TUYEN_DUNG'),
-  admin('QUAN_TRI');
+/// Ứng dụng này chỉ dành cho sinh viên. Nhà tuyển dụng và quản trị viên dùng
+/// ứng dụng Android riêng trong thư mục admin-android.
+const studentRole = 'SINH_VIEN';
 
-  const AccountRole(this.code);
-  final String code;
-
-  static AccountRole parse(Object? code) => values.firstWhere(
-        (role) => role.code == code,
-        orElse: () =>
-            throw ApiException('Vai trò tài khoản không được hỗ trợ.'),
-      );
+class WrongAppException extends ApiException {
+  WrongAppException()
+      : super('Tài khoản này dùng trên ứng dụng HakiJob Admin.');
 }
 
 class UserInfo {
@@ -177,20 +171,18 @@ class UserInfo {
     required this.id,
     required this.email,
     required this.fullName,
-    required this.role,
   });
 
   final int id;
   final String email;
   final String fullName;
-  final AccountRole role;
 
   factory UserInfo.fromJson(Map<String, dynamic> json) {
+    if (json['role'] != studentRole) throw WrongAppException();
     return UserInfo(
       id: _toInt(json['id']),
       email: (json['email'] ?? '').toString(),
       fullName: (json['fullName'] ?? '').toString(),
-      role: AccountRole.parse(json['role']),
     );
   }
 }
@@ -1127,15 +1119,6 @@ class ApiClient {
     await _send('DELETE', '/students/blocked/$id');
   }
 
-  void _checkEdition(AccountRole role) {
-    if (edition == 'admin' && role == AccountRole.student) {
-      throw ApiException('Hãy đăng nhập bằng HakiJob Client.');
-    }
-    if (edition == 'client' && role != AccountRole.student) {
-      throw ApiException('Hãy đăng nhập bằng HakiJob Admin.');
-    }
-  }
-
   Future<UserInfo> login(String email, String password) async {
     final data = await _send(
       'POST',
@@ -1150,7 +1133,6 @@ class ApiClient {
       throw ApiException('Phản hồi đăng nhập không hợp lệ.');
     }
     final user = UserInfo.fromJson(data['user'] as Map<String, dynamic>);
-    _checkEdition(user.role);
     await _saveSession(data['token'] as String, user);
     return user;
   }
@@ -1160,11 +1142,7 @@ class ApiClient {
     required String password,
     required String fullName,
     String phone = '',
-    required AccountRole role,
   }) async {
-    if (role == AccountRole.admin) {
-      throw ApiException('Tài khoản quản trị do hệ thống cấp.');
-    }
     final data = await _send(
       'POST',
       '/auth/register',
@@ -1173,7 +1151,7 @@ class ApiClient {
         'password': password,
         'fullName': fullName.trim(),
         'phone': phone.trim(),
-        'role': role.code,
+        'role': studentRole,
       },
       auth: false,
     );
@@ -1192,7 +1170,6 @@ class ApiClient {
           'Không xác minh được tài khoản. Vui lòng đăng nhập lại.');
     }
     final user = UserInfo.fromJson(data['user'] as Map<String, dynamic>);
-    _checkEdition(user.role);
     _user = user;
     return user;
   }
@@ -1288,7 +1265,6 @@ class ApiClient {
         id: _user!.id,
         email: _user!.email,
         fullName: profile.fullName.trim(),
-        role: _user!.role,
       );
       _user = updated;
     }

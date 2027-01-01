@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 
-const edition = String.fromEnvironment('HAKI_EDITION', defaultValue: 'all');
 const demoBuild = bool.fromEnvironment('HAKI_DEMO');
 const cloudUsb = bool.fromEnvironment('HAKI_CLOUD_USB');
 const onlineBuild = bool.fromEnvironment('HAKI_ONLINE');

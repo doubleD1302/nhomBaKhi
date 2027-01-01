@@ -1,24 +1,30 @@
-# HakiJob cho Android
+# HakiJob cho sinh viên
 
-Chạy các lệnh sau từ thư mục `client-flutter`. Flutter tự biên dịch cả phần Java/XML trong `android/management`.
+Ứng dụng Flutter để tìm việc, ứng tuyển, xem lịch làm và chấm công. Ứng dụng quản lý nằm ở [`admin-android`](../admin-android).
+
+Chạy các lệnh sau từ thư mục `client-flutter`.
 
 ```powershell
 flutter pub get
-flutter run
+flutter run --dart-define=API_BASE_URL=https://nhombakhi-backend.onrender.com/api
 flutter analyze
 flutter test
-flutter build apk --debug
 ```
 
-Cài tệp `build/app/outputs/flutter-apk/app-debug.apk` cho cả ba vai trò. Mã ứng dụng Android vẫn là `com.nhombakhi.studentjobs` để hỗ trợ cập nhật từ phiên bản sinh viên được ký cùng khóa.
+Tạo APK phát hành đã ký từ thư mục gốc của dự án:
 
-## Tài khoản và điều hướng
+```powershell
+.\tools\Build-HakiJob.ps1 -App client -Online
+```
 
-- Chọn **Sinh viên** hoặc **Nhà tuyển dụng** khi đăng ký. Quản trị viên đăng nhập bằng tài khoản được cấp.
-- `AuthGate` lấy vai trò từ phản hồi đăng nhập hoặc từ `GET /auth/me` khi khôi phục phiên.
-- Sinh viên dùng các màn hình Flutter. Hai vai trò quản lý mở các Activity nội bộ qua kênh `hakijob/workspace`. Các Activity này chỉ nhận phiên trong bộ nhớ. Flutter quản lý việc lưu token và đăng xuất.
-- Máy chủ kiểm tra quyền cho từng yêu cầu. Khi nhận HTTP 401, ứng dụng đóng các màn hình đang mở và yêu cầu đăng nhập lại.
+Mã gói của bản online là `com.nhombakhi.studentjobs.online`, ký cùng khóa với bản 1.3.0 nên cài đè được.
 
-## API thử nghiệm
+## Tài khoản
 
-Để dùng máy chủ cục bộ, chạy `npm run dev:local` ở thư mục `backend` sau khi đã cài phụ thuộc. Trong HakiJob, mở cài đặt ở màn hình đăng nhập và nhập `http://10.0.2.2:3000/api` trên Android Emulator. Có thể đặt địa chỉ lúc chạy bằng `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api`. Địa chỉ lưu trong cài đặt được ưu tiên. Khi thay đổi máy chủ, ứng dụng yêu cầu đăng nhập lại.
+- Đăng ký trên ứng dụng này luôn tạo tài khoản sinh viên.
+- `AuthGate` khôi phục phiên bằng `GET /auth/me`. Tài khoản nhà tuyển dụng hoặc quản trị viên bị từ chối kèm lời nhắc dùng HakiJob Admin.
+- Máy chủ kiểm tra quyền cho từng yêu cầu. Khi nhận HTTP 401, ứng dụng yêu cầu đăng nhập lại.
+
+## Máy chủ trên máy tính
+
+Chạy `tools/Start-Demo.ps1` rồi cài bản demo tạo bằng `.\tools\Build-HakiJob.ps1 -App client`. Trên Android Emulator có thể chạy `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api`.

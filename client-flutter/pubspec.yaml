@@ -1,7 +1,7 @@
 name: nhomxx_student_jobs
-description: HakiJob for students, employers and administrators.
+description: HakiJob for students.
 publish_to: none
-version: 1.3.0+10
+version: 1.4.0+11
 
 environment:
   sdk: ">=3.5.0 <4.0.0"

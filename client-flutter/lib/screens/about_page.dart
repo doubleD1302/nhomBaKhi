@@ -49,7 +49,7 @@ class AboutPage extends StatelessWidget {
                   const ListTile(
                     leading: Icon(Icons.info_outline),
                     title: Text('Phiên bản ứng dụng'),
-                    subtitle: Text('1.3.0+10'),
+                    subtitle: Text('1.4.0+11'),
                   ),
                 ],
               ),

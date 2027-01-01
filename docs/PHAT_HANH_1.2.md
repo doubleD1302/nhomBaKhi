@@ -1,4 +1,4 @@
-# HakiJob 1.3.0 · Chạy thử và phát hành
+# HakiJob 1.4.0 · Chạy thử và phát hành
 
 Bản dùng thử sử dụng dữ liệu giả trên máy tính và mã gói Android riêng. Phiên bản chính thức cần URL HTTPS, email và khóa sản xuất. Không tải AAB demo lên Google Play.
 
@@ -6,7 +6,7 @@ Bản dùng thử sử dụng dữ liệu giả trên máy tính và mã gói An
 
 1. Cài Node.js 24 LTS, Android Platform Tools và trình điều khiển USB phù hợp. Cho phép gỡ lỗi USB trên điện thoại thử nghiệm. Kiểm tra đúng thiết bị bằng `adb devices`.
 2. Trong PowerShell tại thư mục dự án hoặc gói bàn giao, chạy `.\tools\Start-Demo.ps1`. Nếu có nhiều thiết bị, thêm `-Serial MA_THIET_BI`. Script kết nối cổng 3000, cài thư viện khi còn thiếu, tạo cơ sở dữ liệu mẫu riêng và hiển thị ba tài khoản ở cửa sổ máy chủ. Giữ cửa sổ mở.
-3. Cài HakiJob Demo cho cả ba vai trò. Hai APK Admin và Client phục vụ yêu cầu nộp riêng. Admin nhận tài khoản quản trị hoặc nhà tuyển dụng. Client nhận tài khoản sinh viên. Không cần gỡ phiên bản trước.
+3. Cài cả hai ứng dụng. **HakiJob Admin Demo** nhận tài khoản quản trị hoặc nhà tuyển dụng. **HakiJob Demo** nhận tài khoản sinh viên. Không cần gỡ phiên bản trước.
 4. Mở `http://127.0.0.1:3000/ready` trên máy tính. Cần thấy demo, 1.3.0 và database ok. Nếu máy chủ đang chạy và vừa cắm lại USB, chỉ cần chạy `adb reverse tcp:3000 tcp:3000`. Khi kết thúc, nhấn Ctrl+C trong cửa sổ chạy máy chủ và dùng `adb reverse --remove tcp:3000` trên đúng thiết bị.
 5. Quên mật khẩu trên bản cục bộ dùng mã hiện tại cửa sổ máy chủ. Không dùng địa chỉ cá nhân thật. Nút xóa tài khoản mở trang xác nhận, yêu cầu lại mật khẩu. Để thử xóa, hãy đăng ký tài khoản giả dùng riêng.
 
@@ -15,13 +15,23 @@ Bản dùng thử sử dụng dữ liệu giả trên máy tính và mã gói An
 Tại thư mục dự án đặt JAVA_HOME trỏ tới JDK tương thích với Android Gradle Plugin. Cài Flutter và Android SDK rồi chạy trong PowerShell.
 
 ```powershell
-.\tools\Build-HakiJob.ps1
-.\tools\Build-HakiJob.ps1 -Bundle
-.\tools\Build-HakiJob.ps1 -Edition admin
-.\tools\Build-HakiJob.ps1 -Edition client
+.\tools\Build-HakiJob.ps1 -Online       # hai APK dùng máy chủ thật, để nộp
+.\tools\Build-HakiJob.ps1               # hai APK demo
+.\tools\Build-HakiJob.ps1 -App admin    # chỉ HakiJob Admin
+.\tools\Build-HakiJob.ps1 -App client   # chỉ HakiJob cho sinh viên
 ```
 
-Các lệnh cùng ghi vào thư mục build. Sao chép mỗi kết quả trước lần build sau. APK ở `client-flutter/build/app/outputs/flutter-apk/app-release.apk`. AAB ở `client-flutter/build/app/outputs/bundle/release/app-release.aab`. Mã phiên bản là 3.
+Kết quả nằm trong thư mục `release`, tên dạng `HakiJob-Admin-1.4.0-online.apk` và `HakiJob-Client-1.4.0-online.apk`, kèm mã SHA-256 in ra màn hình. Mã phiên bản là 11. Máy chủ vẫn là API 1.3.0, không cần triển khai lại.
+
+| Bản | Mã gói Admin | Mã gói Client |
+| --- | --- | --- |
+| online | `com.nhombakhi.hakijob.admin` | `com.nhombakhi.studentjobs.online` |
+| demo | `com.nhombakhi.hakijob.admin.demo` | `com.nhombakhi.studentjobs.demo` |
+| cloudusb | `com.nhombakhi.hakijob.admin.cloudusb` | `com.nhombakhi.studentjobs.cloudusb` |
+
+Bản Client online cài đè lên HakiJob Online 1.3.0. Nhà tuyển dụng và quản trị viên đang dùng bản gộp cần cài thêm HakiJob Admin rồi đăng nhập lại, dữ liệu trên máy chủ giữ nguyên. Logo công ty đã chọn ở bản cũ chỉ lưu trên máy nên phải chọn lại.
+
+Kiểm thử app Admin bằng `.\gradlew.bat testDemoDebugUnitTest` trong `admin-android`, app Client bằng `flutter test` trong `client-flutter`.
 
 Khóa ký demo ở `%LOCALAPPDATA%\HakiJob\signing`. Mật khẩu được Windows DPAPI bảo vệ theo tài khoản người dùng. Giữ khóa ngoài Git. Không dùng khóa demo để ký production. Nếu chuyển máy, tệp DPAPI riêng lẻ không đủ để khôi phục.
 

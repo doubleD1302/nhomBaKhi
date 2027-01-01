@@ -50,7 +50,7 @@ if ($LASTEXITCODE) { throw 'Kiểm tra lại máy chủ trước khi build' }
 .\tools\Build-HakiJob.ps1 -Online -ApiUrl "$base/api"
 ```
 
-- APK nằm ở `client-flutter/build/app/outputs/flutter-apk/app-release.apk`. Mã gói `com.nhombakhi.studentjobs.online` dùng khóa nội bộ riêng. Bản đồ án đọc trạng thái email lúc build. Nếu APK được tạo khi email còn tắt, cần build và cài đè bản Online sau khi bật để thấy nút **Quên mật khẩu**.
+- Hai APK nằm trong thư mục `release`. Bản sinh viên có mã gói `com.nhombakhi.studentjobs.online` dùng khóa nội bộ riêng. Bản đồ án đọc trạng thái email lúc build. Nếu APK được tạo khi email còn tắt, cần build và cài đè bản Online sau khi bật để thấy nút **Quên mật khẩu**.
 - Kiểm tra `/ready` có `passwordRecovery: true`. Trạng thái này chỉ xác nhận đã cấu hình. Đăng ký một tài khoản kiểm thử bằng hộp thư do bạn kiểm soát, đăng xuất, chọn **Quên mật khẩu**, yêu cầu mã, kiểm tra [Resend Emails](https://resend.com/emails) và hộp thư. Mã gồm 8 chữ số, dùng một lần trong 10 phút. Đổi mật khẩu, đăng nhập bằng mật khẩu mới và xác minh phiên cũ đã hết hiệu lực.
 - Nếu API trả 202 nhưng không có thư, hãy kiểm tra địa chỉ đã đăng ký, chờ ít nhất một phút giữa hai yêu cầu, xem trạng thái gửi và thư rác. 503 ở bước xin mã thường báo chức năng đang tắt. Lỗi 403 từ Resend cần kiểm tra miền gửi, quyền khóa và giới hạn địa chỉ thử. Không gửi mã OTP cho người khác.
 - APK Cloud USB cũ vẫn phụ thuộc cáp. Bản Online dùng API HTTPS. Khi phát hành công khai, xem thêm [các bước ký chính thức và vận hành](PHAT_HANH_1.2.md).

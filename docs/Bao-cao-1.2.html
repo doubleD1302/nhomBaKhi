@@ -114,7 +114,7 @@ th{background:#2e2c65;color:white;font-weight:600}td:first-child{font-weight:600
 <footer><span>NHÓM BÁ KHÍ &nbsp; · &nbsp; ĐỀ 25</span><span>08 / 20</span></footer></section>
 <section class="">
 <header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 04</span></header>
-<h1>Giao tiếp với máy chủ</h1><p class="lead">Ứng dụng Flutter dùng HTTP client. Màn hình Java dùng Retrofit và OkHttp. Cả hai gửi JSON đến cùng API và dùng chung phiên do Flutter quản lý.</p>
+<h1>Giao tiếp với máy chủ</h1><p class="lead">Ứng dụng Flutter dùng HTTP client. Màn hình Java dùng Retrofit và OkHttp. Hai ứng dụng độc lập, mỗi ứng dụng tự đăng nhập và lưu token, cùng gửi JSON đến một API.</p>
 <table><tr><th>Nhóm</th><th>Đường dẫn tiêu biểu</th><th>Quyền và kết quả</th></tr>
 <tr><td>Sẵn sàng</td><td>GET /ready</td><td>Xác nhận kết nối cơ sở dữ liệu, phiên bản và môi trường.</td></tr>
 <tr><td>Xác thực</td><td>POST /api/auth/login</td><td>Nhận mã phiên và vai trò sau khi kiểm tra mật khẩu.</td></tr>
@@ -158,7 +158,7 @@ th{background:#2e2c65;color:white;font-weight:600}td:first-child{font-weight:600
 <header><span>HAKIJOB &nbsp; / &nbsp; 1.2.0</span><span>PHẦN 06</span></header>
 <h1>Kiến trúc triển khai</h1><p class="lead">Một backend Express phục vụ ba vai trò. Môi trường cục bộ dùng PGlite. Bản chính thức yêu cầu cơ sở dữ liệu PostgreSQL riêng và máy chủ có HTTPS.</p><div class="flows"><b>Android</b> → HTTP qua USB → Express → PGlite<br><b>Phát hành</b> → HTTPS → Express → TLS → PostgreSQL</div>
 <table><tr><th>Thành phần</th><th>Demo tại lớp</th><th>Triển khai chính thức</th></tr>
-<tr><td>Android</td><td>HakiJob Demo hoặc hai gói Admin, Client</td><td>Ứng dụng thống nhất ký bằng khóa phát hành</td></tr>
+<tr><td>Android</td><td>Hai ứng dụng HakiJob Admin và HakiJob</td><td>Hai ứng dụng ký bằng khóa phát hành</td></tr>
 <tr><td>Kết nối</td><td>127.0.0.1 qua cổng USB 3000</td><td>API HTTPS cố định khi build</td></tr>
 <tr><td>Dữ liệu</td><td>PGlite với bộ dữ liệu giả</td><td>PostgreSQL xác minh chứng thư</td></tr>
 <tr><td>Mật khẩu</td><td>Mã thử nghiệm tại máy chủ</td><td>Email gửi qua miền đã xác minh</td></tr>
@@ -172,7 +172,7 @@ th{background:#2e2c65;color:white;font-weight:600}td:first-child{font-weight:600
 <tr><td>01</td><td>Kết nối thiết bị Android, kiểm tra adb devices.</td><td>Thiết bị được ủy quyền và ở trạng thái device.</td></tr>
 <tr><td>02</td><td>Chạy tools/Start-Demo.ps1.</td><td>Cổng 3000 được chuyển tiếp, máy chủ in tài khoản và địa chỉ.</td></tr>
 <tr><td>03</td><td>Kiểm tra /ready trên máy tính.</td><td>Môi trường demo, phiên bản 1.2.0 và database ok.</td></tr>
-<tr><td>04</td><td>Cài bản gộp hoặc hai APK riêng.</td><td>Biểu tượng mới xuất hiện. Mã gói không trùng bản cũ.</td></tr>
+<tr><td>04</td><td>Cài hai APK riêng.</td><td>Biểu tượng mới xuất hiện. Mã gói không trùng bản cũ.</td></tr>
 <tr><td>05</td><td>Thử ba vai trò, đối chiếu tin và ca.</td><td>Dữ liệu cập nhật qua cùng một máy chủ sau khi tải lại.</td></tr>
 <tr><td>06</td><td>Thử đăng xuất và mở lại.</td><td>Không xem được dữ liệu của tài khoản cũ.</td></tr></table>
 <div class="note">Nếu đổi điện thoại hoặc rút cáp, cần thiết lập lại chuyển tiếp cổng. Nếu muốn dữ liệu ca gần ngày trình diễn, tạo cơ sở dữ liệu demo mới bằng script thay vì nạp bản SQL đã xuất trước đó.</div>

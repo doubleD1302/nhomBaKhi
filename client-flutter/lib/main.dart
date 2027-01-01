@@ -80,10 +80,9 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
-  static const _workspace = MethodChannel('hakijob/workspace');
   static const _expired = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
   bool _checking = true;
-  bool _studentHome = false;
+  bool _signedIn = false;
   String? _notice;
   String? _problem;
 
@@ -110,7 +109,7 @@ class _AuthGateState extends State<AuthGate> {
     widget.store.resetSessionRevisions();
     setState(() {
       _checking = false;
-      _studentHome = false;
+      _signedIn = false;
       _problem = null;
       _notice = notice;
     });
@@ -126,6 +125,9 @@ class _AuthGateState extends State<AuthGate> {
       } else {
         setState(() => _checking = false);
       }
+    } on WrongAppException catch (error) {
+      // Bản trước dùng chung cho ba vai trò nên máy có thể còn phiên cũ.
+      await _onLogout(error.message);
     } on ApiException catch (error) {
       if (mounted) setState(() => _problem = error.message);
     } catch (_) {
@@ -143,38 +145,11 @@ class _AuthGateState extends State<AuthGate> {
     }
     widget.store.resetSessionRevisions();
     setState(() {
-      _studentHome = user.role == AccountRole.student;
-      _checking = !_studentHome;
+      _signedIn = true;
+      _checking = false;
       _notice = null;
       _problem = null;
     });
-    if (!_studentHome) _openManagement(user);
-  }
-
-  Future<void> _openManagement(UserInfo user) async {
-    try {
-      final result = await _workspace.invokeMethod<String>('open', {
-        'role': user.role.code,
-        'token': widget.apiClient.token,
-        'email': user.email,
-        'fullName': user.fullName,
-        'baseUrl': widget.apiClient.effectiveBaseUrl,
-        'dark': widget.store.isDarkMode,
-      });
-      if (!mounted) return;
-      if (result == 'logout' || result == 'expired') {
-        await _onLogout(result == 'expired' ? _expired : null);
-      } else {
-        setState(() => _problem = 'Trang quản lý đã đóng.');
-      }
-    } on PlatformException {
-      if (mounted) setState(() => _problem = 'Không mở được trang quản lý.');
-    } on MissingPluginException {
-      if (mounted) {
-        setState(() =>
-            _problem = 'Hãy sử dụng HakiJob trên Android để mở trang quản lý.');
-      }
-    }
   }
 
   Future<void> _onLogout([String? notice]) async {
@@ -201,16 +176,9 @@ class _AuthGateState extends State<AuthGate> {
       );
     }
     if (_checking) {
-      final role = widget.apiClient.currentUser?.role;
-      return Scaffold(
-          body: HakiLoading(
-              label: role == AccountRole.employer
-                  ? 'Đang mở trang tuyển dụng'
-                  : role == AccountRole.admin
-                      ? 'Đang mở trang quản trị'
-                      : 'Đang mở HakiJob'));
+      return const Scaffold(body: HakiLoading(label: 'Đang mở HakiJob'));
     }
-    if (_studentHome) {
+    if (_signedIn) {
       return HomePage(
         apiClient: widget.apiClient,
         store: widget.store,

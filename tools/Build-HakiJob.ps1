@@ -1,38 +1,67 @@
+# Build hai ứng dụng: HakiJob Admin (admin-android, Java) và HakiJob cho sinh viên (client-flutter).
+# Kết quả được chép vào thư mục release, mỗi ứng dụng một tệp.
+#   .\tools\Build-HakiJob.ps1 -Online       Hai APK dùng máy chủ thật, để nộp và phát hành
+#   .\tools\Build-HakiJob.ps1               Hai APK demo, dữ liệu mẫu trên máy tính
+#   .\tools\Build-HakiJob.ps1 -App admin    Chỉ build một ứng dụng
 [CmdletBinding()]
 param(
-  [ValidateSet('all','client','admin')][string]$Edition = 'all',
-  [switch]$CloudUsb, [switch]$Online, [switch]$Production, [string]$ApiUrl, [switch]$Bundle
+  [ValidateSet('all','admin','client')][string]$App = 'all',
+  [switch]$CloudUsb, [switch]$Online, [switch]$Production,
+  [string]$ApiUrl = 'https://nhombakhi-backend.onrender.com/api',
+  [switch]$Bundle
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$flags = @('--release','--no-pub')
-if ($CloudUsb) {
-  if ($Production -or $Online -or $Bundle -or $Edition -ne 'all' -or $ApiUrl) { throw 'Cloud USB is a local, combined APK only.' }
-  $flags += '--dart-define=HAKI_CLOUD_USB=true'
-} elseif ($Production -or $Online) {
-  if ($Online -and ($Production -or $Bundle)) { throw 'Online classroom builds are APK only.' }
-  if ($Edition -ne 'all' -or $ApiUrl -notmatch '^https://[a-zA-Z0-9.-]+(:[0-9]+)?/api$') { throw 'Production needs a separate HTTPS API.' }
+$version = '1.4.0'
+# Phiên bản API mà hai ứng dụng cần. Chỉ đổi khi máy chủ đổi.
+$apiVersion = '1.3.0'
+if (@($CloudUsb, $Online, $Production | Where-Object { $_ }).Count -gt 1) { throw 'Choose one of -CloudUsb, -Online, -Production.' }
+if ($Bundle -and ($CloudUsb -or $Online)) { throw 'Bundles are for production or demo checks only.' }
+
+$mode = if ($Production) { 'production' } elseif ($Online) { 'online' } elseif ($CloudUsb) { 'cloudusb' } else { 'demo' }
+$flavor = if ($Production -or $Online) { 'online' } else { $mode }
+$flags = @('--release', '--no-pub')
+if ($Production -or $Online) {
+  if ($ApiUrl -notmatch '^https://[a-zA-Z0-9.-]+(:[0-9]+)?/api$') { throw 'ApiUrl must be HTTPS and end with /api.' }
   $ready = Invoke-RestMethod -Uri ($ApiUrl -replace '/api$', '/ready') -TimeoutSec 90 -MaximumRedirection 0
-  if ($ready.status -ne 'ready' -or $ready.environment -ne 'production' -or $ready.version -ne '1.3.0' -or $ready.database -ne 'ok') { throw 'Server is not ready for production.' }
+  if ($ready.status -ne 'ready' -or $ready.environment -ne 'production' -or $ready.version -ne $apiVersion -or $ready.database -ne 'ok') { throw 'Server is not ready for production.' }
+  if ($ready.passwordRecovery -isnot [bool]) { throw 'Missing HakiJob password recovery setting.' }
   $flags += "--dart-define=API_BASE_URL=$ApiUrl"
   if ($Online) {
-    if ($ready.passwordRecovery -isnot [bool]) { throw 'Missing HakiJob password recovery setting.' }
     $flags += '--dart-define=HAKI_ONLINE=true'
     if (!$ready.passwordRecovery) { $flags += '--dart-define=HAKI_EMAIL_RECOVERY=false' }
-  } elseif ($ready.passwordRecovery -ne $true) { throw 'Production requires working email recovery.' }
-  if ($Production -and (!$env:HAKI_KEY_FILE -or !$env:HAKI_KEY_PASSWORD)) { throw 'Supply the production signing key through HAKI_KEY_FILE and HAKI_KEY_PASSWORD.' }
+  } else {
+    if (!$ready.passwordRecovery) { throw 'Production requires working email recovery.' }
+    if (!$env:HAKI_KEY_FILE -or !$env:HAKI_KEY_PASSWORD) { throw 'Supply the production signing key through HAKI_KEY_FILE and HAKI_KEY_PASSWORD.' }
+  }
+} elseif ($CloudUsb) {
+  $flags += '--dart-define=HAKI_CLOUD_USB=true'
 } else {
   $flags += '--dart-define=HAKI_DEMO=true'
-  $flags += "--dart-define=HAKI_EDITION=$Edition"
 }
-$oldKey = $env:HAKI_KEY_FILE
-$oldPassword = $env:HAKI_KEY_PASSWORD
-$oldAlias = $env:HAKI_KEY_ALIAS
-$oldAliasPass = $env:HAKI_ALIAS_PASSWORD
-Push-Location (Join-Path $root 'client-flutter')
+
+$saved = @{}
+foreach ($name in 'HAKI_KEY_FILE','HAKI_KEY_PASSWORD','HAKI_KEY_ALIAS','HAKI_ALIAS_PASSWORD','JAVA_HOME') {
+  $saved[$name] = [Environment]::GetEnvironmentVariable($name)
+}
+$out = Join-Path $root 'release'
+[void](New-Item -ItemType Directory -Path $out -Force)
+$kind = if ($Bundle) { 'aab' } else { 'apk' }
+
+function Save-Build([string]$Source, [string]$Name) {
+  $target = Join-Path $out "$Name-$version-$mode.$kind"
+  Copy-Item -LiteralPath $Source -Destination $target -Force
+  Write-Host ('{0}  {1}' -f (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant(), $target)
+}
+
 try {
+  if (!$env:JAVA_HOME) {
+    $studio = Join-Path $env:ProgramFiles 'Android\Android Studio\jbr'
+    if (!(Test-Path -LiteralPath $studio)) { throw 'Set JAVA_HOME to JDK 17 or newer, or install Android Studio.' }
+    $env:JAVA_HOME = $studio
+  }
   if (!$Production) {
-    if (!$IsWindows -and $env:OS -ne 'Windows_NT') { throw 'Local demo signing uses Windows DPAPI.' }
+    if ($env:OS -ne 'Windows_NT') { throw 'Local demo signing uses Windows DPAPI.' }
     $keyDir = Join-Path $env:LOCALAPPDATA 'HakiJob\signing'
     [void](New-Item -ItemType Directory -Path $keyDir -Force)
     $target = if ($Online) { 'online-classroom' } elseif ($CloudUsb) { 'cloud-usb' } else { 'demo-release' }
@@ -54,16 +83,38 @@ try {
       if ($LASTEXITCODE) { throw 'Could not generate demo key' }
     }
   }
-  & flutter.bat pub get --offline
-  if ($LASTEXITCODE) { & flutter.bat pub get }
-  if ($LASTEXITCODE) { throw 'Flutter packages unavailable' }
-  $kind = if ($Bundle) { 'appbundle' } else { 'apk' }
-  & flutter.bat build $kind @flags
-  if ($LASTEXITCODE) { throw "Build failed for $kind" }
+
+  if ($App -in 'all','admin') {
+    Push-Location (Join-Path $root 'admin-android')
+    try {
+      if (!$env:ANDROID_HOME -and !(Test-Path -LiteralPath 'local.properties')) {
+        $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+        if (!(Test-Path -LiteralPath $sdk)) { throw 'Set ANDROID_HOME to the Android SDK folder.' }
+        "sdk.dir=$($sdk -replace '\\', '/')" | Set-Content -LiteralPath 'local.properties' -Encoding ascii
+      }
+      $name = $flavor.Substring(0, 1).ToUpperInvariant() + $flavor.Substring(1)
+      $task = if ($Bundle) { "bundle${name}Release" } else { "assemble${name}Release" }
+      # Dùng daemon một lần để mật khẩu khóa ký không nằm lại trong tiến trình nền.
+      & .\gradlew.bat --console=plain --no-daemon "-PhakiApi=$ApiUrl" $task
+      if ($LASTEXITCODE) { throw 'Admin build failed.' }
+      $built = if ($Bundle) { "app\build\outputs\bundle\${flavor}Release\app-$flavor-release.aab" }
+        else { "app\build\outputs\apk\$flavor\release\app-$flavor-release.apk" }
+      Save-Build $built 'HakiJob-Admin'
+    } finally { Pop-Location }
+  }
+
+  if ($App -in 'all','client') {
+    Push-Location (Join-Path $root 'client-flutter')
+    try {
+      & flutter.bat pub get --offline
+      if ($LASTEXITCODE) { & flutter.bat pub get }
+      if ($LASTEXITCODE) { throw 'Flutter packages unavailable' }
+      & flutter.bat build $(if ($Bundle) { 'appbundle' } else { 'apk' }) @flags
+      if ($LASTEXITCODE) { throw 'Client build failed.' }
+      $built = if ($Bundle) { 'build\app\outputs\bundle\release\app-release.aab' } else { 'build\app\outputs\flutter-apk\app-release.apk' }
+      Save-Build $built 'HakiJob-Client'
+    } finally { Pop-Location }
+  }
 } finally {
-  $env:HAKI_KEY_FILE = $oldKey
-  $env:HAKI_KEY_PASSWORD = $oldPassword
-  $env:HAKI_KEY_ALIAS = $oldAlias
-  $env:HAKI_ALIAS_PASSWORD = $oldAliasPass
-  Pop-Location
+  foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
 }

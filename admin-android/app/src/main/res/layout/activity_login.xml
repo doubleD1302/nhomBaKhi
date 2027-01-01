@@ -1,0 +1,219 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ScrollView
+        android:id="@+id/loginForm"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scrollbars="none"
+        android:visibility="gone">
+        <LinearLayout style="@style/AccountPage">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="60dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <ImageView
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_brand_logo" />
+                <TextView
+                    style="@style/Heading"
+                    android:layout_width="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:text="HakiJob" />
+                <TextView
+                    style="@style/Pill"
+                    android:layout_marginStart="8dp"
+                    android:text="Admin" />
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/themeButton"
+                    style="@style/IconButton"
+                    android:layout_marginEnd="-8dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/hero_gradient"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="18dp"
+                android:paddingTop="20dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="20dp">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView
+                        style="@style/Heading"
+                        android:text="Trang quản lý"
+                        android:textColor="#FFFFFF"
+                        android:textSize="23sp" />
+                    <TextView
+                        style="@style/BodyText"
+                        android:layout_marginTop="4dp"
+                        android:text="Dành cho quản trị viên và nhà tuyển dụng"
+                        android:textColor="#D5E0FF"
+                        android:textSize="14sp" />
+                </LinearLayout>
+                <ImageView
+                    android:layout_width="84dp"
+                    android:layout_height="70dp"
+                    android:layout_marginStart="12dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/admin_shield" />
+            </LinearLayout>
+
+            <LinearLayout
+                style="@style/Panel"
+                android:layout_marginTop="14dp"
+                android:padding="18dp">
+                <TextView style="@style/Heading" android:text="Đăng nhập" />
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/emailField"
+                    style="@style/FormField"
+                    android:hint="Email"
+                    app:startIconDrawable="@drawable/ic_mail">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/emailInput"
+                        style="@style/AccountInput"
+                        android:autofillHints="emailAddress"
+                        android:imeOptions="actionNext"
+                        android:inputType="textEmailAddress"
+                        android:maxLength="254" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/passwordField"
+                    style="@style/FormField"
+                    android:hint="Mật khẩu"
+                    app:endIconContentDescription="Hiện hoặc ẩn mật khẩu"
+    app:endIconMode="password_toggle"
+                    app:startIconDrawable="@drawable/ic_lock">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/passwordInput"
+                        style="@style/AccountInput"
+                        android:autofillHints="password"
+                        android:imeOptions="actionDone"
+                        android:inputType="textPassword" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <TextView android:id="@+id/loginNotice" style="@style/AccountNotice" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/loginButton"
+                    style="@style/PrimaryButton"
+                    android:layout_marginTop="14dp"
+                    android:text="Đăng nhập" />
+                <TextView
+                    android:id="@+id/forgotButton"
+                    style="@style/TextLink"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginBottom="-10dp"
+                    android:text="Quên mật khẩu?" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/registerButton"
+                style="@style/Panel"
+                android:layout_marginTop="12dp"
+                android:foreground="?attr/selectableItemBackground"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="18dp">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView style="@style/CardTitle" android:text="Nhà tuyển dụng mới?" />
+                    <TextView
+                        style="@style/BodyText"
+                        android:layout_marginTop="2dp"
+                        android:text="Tạo tài khoản để đăng tin và tuyển người" />
+                </LinearLayout>
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="10dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_go" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/privacyLink"
+                    style="@style/TextLink"
+                    android:text="Quyền riêng tư&#160;"
+                    android:textSize="13sp" />
+                <TextView
+                    android:id="@+id/termsLink"
+                    style="@style/TextLink"
+                    android:text="Điều khoản"
+                    android:textSize="13sp" />
+            </LinearLayout>
+            <TextView
+                android:id="@+id/versionText"
+                style="@style/Caption"
+                android:gravity="center" />
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:id="@+id/openingPanel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="32dp">
+        <ImageView
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_brand_logo" />
+        <TextView
+            android:id="@+id/openingText"
+            style="@style/BodyText"
+            android:layout_marginTop="20dp"
+            android:accessibilityLiveRegion="polite"
+            android:gravity="center"
+            android:text="Đang mở trang quản lý…"
+            android:textSize="15sp" />
+        <ProgressBar
+            android:id="@+id/openingProgress"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginTop="18dp" />
+        <LinearLayout
+            android:id="@+id/openingActions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/openingRetry"
+                style="@style/PrimaryButton"
+                android:text="Thử lại" />
+            <TextView
+                android:id="@+id/openingSwitch"
+                style="@style/TextLink"
+                android:layout_marginTop="4dp"
+                android:text="Đăng nhập tài khoản khác" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

@@ -14,8 +14,8 @@ if ($InstallApk) {
   & $adb -s $Serial install -r (Resolve-Path -LiteralPath $InstallApk).Path
   if ($LASTEXITCODE) { throw 'APK installation failed.' }
 }
-$package = & $adb -s $Serial shell pm path com.nhombakhi.studentjobs.cloudusb
-if (!$package) { throw 'Install HakiJob Cloud USB on this device first.' }
+$installed = @('com.nhombakhi.studentjobs.cloudusb','com.nhombakhi.hakijob.admin.cloudusb') | Where-Object { & $adb -s $Serial shell pm path $_ }
+if (!$installed) { throw 'Install HakiJob Cloud USB or HakiJob Admin USB on this device first.' }
 if (Get-NetTCPConnection -State Listen -LocalPort 3310 -ErrorAction SilentlyContinue) {
   throw 'Port 3310 is in use. Stop the previous local Cloud USB session before reconnecting.'
 }

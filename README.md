@@ -15,15 +15,22 @@ Dự án xây dựng ứng dụng tìm việc bán thời gian cho sinh viên. S
 | ![Tìm việc làm trên HakiJob](docs/HakiJob/sinh-vien.png) | ![Trang doanh nghiệp](docs/HakiJob/nha-tuyen-dung.png) | ![Tổng quan hệ thống](docs/HakiJob/quan-tri.png) |
 | Tìm việc theo lịch học, ứng tuyển và theo dõi ca làm. | Quản lý tin đăng, hồ sơ ứng viên và lịch tuyển dụng. | Kiểm duyệt hồ sơ, tin đăng, báo cáo và bảng lương. |
 
-**Một ứng dụng, ba giao diện.** Mở HakiJob và chọn **Đăng ký** để tạo tài khoản **Sinh viên** hoặc **Nhà tuyển dụng**. Quản trị viên dùng tài khoản được cấp riêng. Mọi người đăng nhập bằng email và mật khẩu trên cùng một màn hình. HakiJob mở đúng giao diện theo vai trò máy chủ trả về.
+**Hai ứng dụng, một hệ thống.** Cả hai gọi chung API và cơ sở dữ liệu.
 
-| Đăng nhập chung | Đăng ký sinh viên | Đăng ký nhà tuyển dụng |
-| --- | --- | --- |
-| ![Đăng nhập HakiJob](docs/HakiJob/dang-nhap.png) | ![Chọn Sinh viên](docs/HakiJob/dang-ky-sv.png) | ![Chọn Nhà tuyển dụng](docs/HakiJob/dang-ky-ntd.png) |
+| Ứng dụng | Thư mục | Công nghệ | Người dùng |
+| --- | --- | --- | --- |
+| **HakiJob Admin** | [`admin-android`](admin-android) | Android, Java + XML | Quản trị viên, nhà tuyển dụng |
+| **HakiJob** | [`client-flutter`](client-flutter) | Flutter, Dart | Sinh viên |
+
+Nhà tuyển dụng tự đăng ký trên HakiJob Admin. Quản trị viên dùng tài khoản được cấp riêng. Sinh viên đăng ký trên HakiJob. Đăng nhập nhầm ứng dụng sẽ có lời nhắn chỉ sang ứng dụng còn lại.
+
+| Đăng nhập HakiJob Admin | Đăng ký nhà tuyển dụng |
+| --- | --- |
+| ![Đăng nhập HakiJob Admin](docs/HakiJob/dang-nhap-admin.png) | ![Đăng ký nhà tuyển dụng](docs/HakiJob/dang-ky-ntd.png) |
 
 Ảnh chụp trên Android 14 với dữ liệu mẫu. Xem [hướng dẫn chạy và tạo APK](HUONG_DAN_CHAY_PROJECT.txt).
 
-**[Tải APK bản 1.3.0](https://github.com/doubleD1302/nhomBaKhi/releases/tag/v1.3.0)** · Bản này có lịch làm ngay khi đăng tin, thông báo, hỏi đáp, gắn cờ, chấm công tự phát hiện vi phạm, gợi ý việc, cảnh báo cho sinh viên và trả lương bằng mã VietQR. Bản này gồm một ứng dụng chung và hai lựa chọn đóng gói riêng cho đồ án. [Hướng dẫn chạy, ký và nâng cấp](docs/PHAT_HANH_1.2.md) · [Báo cáo đồ án](docs/Bao-cao-1.2.html) · [Tài liệu API](backend/api.md).
+**[Tải hai APK bản 1.4.0](https://github.com/doubleD1302/nhomBaKhi/releases/tag/v1.4.0)** · Bản này tách HakiJob Admin thành ứng dụng Android riêng. [Hướng dẫn chạy, ký và nâng cấp](docs/PHAT_HANH_1.2.md) · [Báo cáo đồ án](docs/Bao-cao-1.2.html) · [Tài liệu API](backend/api.md).
 
 Máy chủ demo trên máy tính dùng `http://127.0.0.1:3000/api` qua USB. Chạy `tools/Start-Demo.ps1` với Node.js 24 và Android Platform Tools. Máy chủ hiển thị tài khoản mẫu cho cả ba vai trò trong cửa sổ chạy. Không dùng các tài khoản này ở máy chủ chính thức.
 
@@ -53,7 +60,7 @@ Từ những vấn đề đó, nhóm xây dựng một nơi để tìm việc, �
 
 
 - Giúp sinh viên tìm việc theo khu vực, loại công việc, mức lương và thời gian có thể đi làm.
-- Giúp nhà tuyển dụng quản lý tin đăng, hồ sơ ứng tuyển và ca làm trong cùng một ứng dụng.
+- Giúp nhà tuyển dụng quản lý tin đăng, hồ sơ ứng tuyển và ca làm trong cùng một nơi.
 - Ghi nhận giờ làm để sinh viên có thể xem lại và đối chiếu tiền công theo kỳ.
 - Có nơi tiếp nhận, kiểm tra và xử lý các tin tuyển dụng bị báo cáo.
 
@@ -465,7 +472,7 @@ Ví dụ, sinh viên có hai ca đã duyệt, mỗi ca 4 giờ, mức lương 25
 <summary><strong>8. Cách tổ chức hệ thống</strong></summary>
 
 
-HakiJob đóng gói cả ba giao diện vào một APK Android. Mọi vai trò dùng chung API và cơ sở dữ liệu. Ứng dụng xác nhận lại phiên qua `/api/auth/me` khi mở lại. Máy chủ kiểm tra quyền trên từng yêu cầu.
+Hệ thống có hai ứng dụng Android độc lập: HakiJob Admin (Java + XML) và HakiJob cho sinh viên (Flutter). Cả hai dùng chung API và cơ sở dữ liệu. Mỗi ứng dụng tự giữ phiên đăng nhập và xác nhận lại qua `/api/auth/me` khi mở lại. Máy chủ kiểm tra quyền trên từng yêu cầu.
 
 <details>
 <summary><strong>8.1. Mỗi thành phần phụ trách việc gì?</strong></summary>
@@ -490,10 +497,11 @@ Ví dụ, kết quả duyệt hồ sơ do nhà tuyển dụng thực hiện đư
 
 ```mermaid
 flowchart TD
-    SV["Sinh viên"] --> APP["HakiJob"]
-    NTD["Nhà tuyển dụng"] --> APP
-    QT["Quản trị viên"] --> APP
-    APP <-->|"Gửi thao tác và nhận kết quả"| XL["Phần xử lý chung"]
+    SV["Sinh viên"] --> CL["HakiJob (Flutter)"]
+    NTD["Nhà tuyển dụng"] --> AD["HakiJob Admin (Java)"]
+    QT["Quản trị viên"] --> AD
+    CL <-->|"Gửi thao tác và nhận kết quả"| XL["Phần xử lý chung"]
+    AD <-->|"Gửi thao tác và nhận kết quả"| XL
     XL <-->|"Đọc và lưu thông tin"| DL[("Kho dữ liệu chung")]
 ```
 
@@ -538,8 +546,8 @@ Chẳng hạn, một nhà tuyển dụng có thể xét hồ sơ ứng tuyển v
 
 | Thư mục | Nội dung |
 | --- | --- |
-| `client-flutter` | HakiJob, đăng nhập chung và các màn hình sinh viên bằng Flutter |
-| `client-flutter/android/management` | Thư viện Java/XML cho nhà tuyển dụng và quản trị viên, được biên dịch vào HakiJob |
+| `admin-android` | HakiJob Admin, ứng dụng Java/XML cho quản trị viên và nhà tuyển dụng |
+| `client-flutter` | HakiJob, ứng dụng Flutter cho sinh viên |
 | `backend` | Phần xử lý chung và các thao tác làm việc với dữ liệu |
 | `docs` | Tài liệu thiết kế và hồ sơ của đồ án |
 | `web-dashboard` | Website theo dõi công việc, phân công và tiến độ của nhóm |

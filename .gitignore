@@ -19,3 +19,4 @@ local.properties
 *.pfx
 *.dpapi
 .kotlin/
+/release/

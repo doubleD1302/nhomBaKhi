@@ -2,17 +2,12 @@ package com.nhomxx.studentjobs
 
 import android.content.Intent
 import android.os.Bundle
-import com.nhomxx.parttime.Compact
-import com.nhomxx.parttime.Session
-import com.nhomxx.parttime.PhotoStore
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val photos = PhotoStore(this)
-    private val workspaceRequest = 6401
-    private var pending: MethodChannel.Result? = null
 
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(Compact.wrap(base))
@@ -21,7 +16,7 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Launching from an installer and then the home screen can create a
-        // second Flutter host above the dashboard in the same Android task.
+        // second Flutter host in the same Android task.
         if (!isTaskRoot) finish()
     }
 
@@ -30,7 +25,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hakijob/workspace")
             .setMethodCallHandler { call, result ->
                 when {
-                    isFinishing -> result.success("closed")
+                    isFinishing -> result.success(null)
                     call.method == "map" -> {
                         val lat = call.argument<Double>("lat")
                         val lon = call.argument<Double>("lon")
@@ -77,41 +72,13 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
-                    call.method != "open" -> result.notImplemented()
-                    pending != null -> result.error("busy", "Workspace already open", null)
-                    else -> {
-                        pending = result
-                        try {
-                            Session.launch(
-                                this, workspaceRequest,
-                                call.argument<String>("role").orEmpty(),
-                                call.argument<String>("fullName").orEmpty(),
-                                call.argument<String>("email").orEmpty(),
-                                call.argument<String>("token").orEmpty(),
-                                call.argument<String>("baseUrl").orEmpty(),
-                                call.argument<Boolean>("dark") == true
-                            )
-                        } catch (_: RuntimeException) {
-                            pending = null
-                            result.error("launch_failed", "Cannot open workspace", null)
-                        }
-                    }
+                    else -> result.notImplemented()
                 }
             }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (photos.result(requestCode, resultCode, data)) return
-        if (requestCode != workspaceRequest) {
-            super.onActivityResult(requestCode, resultCode, data)
-            return
-        }
-        val result = pending
-        pending = null
-        result?.success(when (resultCode) {
-            Session.LOGGED_OUT -> "logout"
-            Session.EXPIRED -> "expired"
-            else -> "closed"
-        })
+        super.onActivityResult(requestCode, resultCode, data)
     }
 }

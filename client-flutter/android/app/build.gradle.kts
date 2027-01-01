@@ -14,11 +14,9 @@ val demo = dartFlags["HAKI_DEMO"] == "true"
 val cloudUsb = dartFlags["HAKI_CLOUD_USB"] == "true"
 val online = dartFlags["HAKI_ONLINE"] == "true"
 require(listOf(demo, cloudUsb, online).count { it } <= 1)
-val edition = dartFlags["HAKI_EDITION"] ?: "all"
 val keyPath = System.getenv("HAKI_KEY_FILE")
 val signingPassword = System.getenv("HAKI_KEY_PASSWORD")
 val keyName = System.getenv("HAKI_KEY_ALIAS") ?: "hakijob"
-require(edition in listOf("all", "admin", "client") && (demo || edition == "all"))
 
 android {
     namespace = "com.nhomxx.studentjobs"
@@ -35,14 +33,9 @@ android {
         applicationId = "com.nhombakhi.studentjobs"
         if (online) applicationIdSuffix = ".online"
         if (cloudUsb) applicationIdSuffix = ".cloudusb"
-        if (demo) {
-            applicationIdSuffix = if (edition == "all") ".demo" else ".demo." + edition
-        }
-        manifestPlaceholders["appLabel"] = when (edition) {
-            "admin" -> "HakiJob Admin"
-            "client" -> "HakiJob Client"
-            else -> if (demo) "HakiJob Demo" else if (cloudUsb) "HakiJob Cloud USB" else if (online) "HakiJob Online" else "HakiJob"
-        }
+        if (demo) applicationIdSuffix = ".demo"
+        manifestPlaceholders["appLabel"] =
+            if (demo) "HakiJob Demo" else if (cloudUsb) "HakiJob Cloud USB" else "HakiJob"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -89,10 +82,6 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
-}
-
-dependencies {
-    implementation(project(":management"))
 }
 
 flutter {

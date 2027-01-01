@@ -27,7 +27,7 @@ try {
     if ($ready.environment -ne 'demo' -or $ready.version -ne '1.3.0' -or $ready.database -ne 'ok') {
       throw 'Port 3000 is already used by another service.'
     }
-    Write-Host 'HakiJob 1.3.0 is running. You can open HakiJob Demo on Android.'
+    Write-Host 'HakiJob 1.3.0 is running. You can open HakiJob Demo or HakiJob Admin Demo on Android.'
     return
   }
   $env:PORT = '3000'
