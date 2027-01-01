@@ -10,7 +10,7 @@ const load = file => readFile(path.join(__dirname, '../database/api-v1',file),'u
 test('Setup and upgrade apply the actual DDL inside an outer transaction, including comments', async () => {
   const db = new PGlite();
   try {
-    for (const file of ['schema.sql','upgrade-1.2.sql']) {
+    for (const file of ['schema.sql','upgrade-1.2.sql','upgrade-1.3.sql']) {
       const sql = transactionBody(await load(file));
       await db.exec('BEGIN;');
       await db.exec(sql);

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory)][ValidateSet('Init','Check','Serve','Admin','CopyUrl')][string]$Action,
+  [Parameter(Mandatory)][ValidateSet('Init','Upgrade','Check','Serve','Admin','CopyUrl')][string]$Action,
   [Parameter(Mandatory)][ValidatePattern('^[a-z0-9]{20}$')][string]$ProjectRef,
   [string]$OwnerEnv
 )
@@ -22,7 +22,7 @@ function New-HakiJobSecret([int]$Length) {
 function Read-HakiJobSecret([Security.SecureString]$Value) {
   return [Net.NetworkCredential]::new('', $Value).Password
 }
-if ($Action -in @('Init','Admin')) {
+if ($Action -in @('Init','Upgrade','Admin')) {
   if (!$OwnerEnv) { throw 'Specify -OwnerEnv with the path of a local owner .env file.' }
   $OwnerEnv = (Resolve-Path -LiteralPath $OwnerEnv).Path
   $pooler = & node $entry Target $ProjectRef $OwnerEnv

@@ -1,10 +1,6 @@
 package com.nhomxx.parttime;
 
 import android.os.Bundle;
-import android.view.View;
-import android.util.Log;
-
-import androidx.annotation.NonNull;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -13,139 +9,86 @@ import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
 
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
-
+/** Đơn ứng tuyển. Nhận ứng viên thì các ca đã chọn được xếp luôn. */
 public class EmployerApplicationsActivity extends ReviewActivity {
-    private static final String TAG = "NHOMXX_EmployerApps";
+    private static final String[][] FILTERS = {{"CHO_DUYET", "Chờ duyệt"}, {"", "Tất cả"}, {"DA_DUYET", "Đã nhận"},
+            {"TU_CHOI", "Từ chối"}};
 
-    @Override
-    protected int itemIcon() {
-        return R.drawable.ic_emp_apps;
-    }
+    private String filter;
+    private JsonArray applications;
 
-    @Override
-    protected boolean canOpen(Session session) {
-        return session.isEmployer();
-    }
+    @Override protected boolean canOpen(Session session) { return session.isEmployer(); }
 
-    @Override
-    protected void onReady(Bundle savedInstanceState) {
-        super.onReady(savedInstanceState);
+    @Override protected void onReady(Bundle state) {
+        super.onReady(state);
         titleView.setText("Ứng viên");
-        filter=getIntent().getBooleanExtra("pending",false)?"CHO_DUYET":"";
-        for (String[] option : new String[][]{{"CHO_DUYET","Chờ duyệt"},{"","Tất cả"},{"DA_DUYET","Đã nhận"},{"TU_CHOI","Từ chối"}}) {
-            String key=option[0];
-            addFilterChip(option[1],filter.equals(key),v -> {
-                filter=key;
-                for (int i=0;i<filterContainer.getChildCount();i++) {
-                    View child=filterContainer.getChildAt(i);
-                    styleFilterButton((com.google.android.material.button.MaterialButton)child,child==v);
-                }
-                if (all!=null && progressBar.getVisibility()!=View.VISIBLE) display();
-            });
-        }
+        filter = getIntent().getBooleanExtra("pending", false) ? "CHO_DUYET" : "";
+        setFilter("Lọc ứng viên", FILTERS, filter, picked -> {
+            filter = picked;
+            if (applications != null) display();
+        });
         loadItems();
     }
 
-    @Override
-    protected void loadItems() {
-        showLoading();
-        Call<JsonArray> call = session.api.getEmployerApplications();
-        trackCall(call);
-        call.enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<JsonArray> call, @NonNull Response<JsonArray> response) {
-                if (response.code() == 401) return;
-                if (!response.isSuccessful() || response.body() == null) {
-                    showError(ApiClient.extractError(response));
-                    return;
-                }
-                List<ReviewAdapter.ReviewRow> rows = new ArrayList<>();
-                for (JsonElement elem : response.body()) {
-                    if (!elem.isJsonObject()) continue;
-                    JsonObject obj = elem.getAsJsonObject();
-                    int id = numInt(obj, "id");
-                    String studentName = str(obj, "studentName");
-                    String jobTitle = str(obj, "title");
-                    String status = str(obj, "status");
-
-                    String title = studentName;
-                    StringBuilder sub = new StringBuilder();
-                    sub.append(jobTitle).append("\n");
-                    sub.append("Email: ").append(str(obj, "email"));
-                    String school = str(obj, "school");
-                    String major = str(obj, "major");
-                    if (!school.isEmpty() || !major.isEmpty()) {
-                        sub.append("\nTrường/Ngành: ").append(school).append(" - ").append(major);
-                    }
-                    String skills = str(obj, "skills");
-                    if (!skills.isEmpty()) {
-                        sub.append("\nKỹ năng: ").append(skills);
-                    }
-
-                    List<ReviewAdapter.ActionSpec> actions = new ArrayList<>();
-                    if ("CHO_DUYET".equals(status)) {
-                        actions.add(new ReviewAdapter.ActionSpec("Chấp nhận", false, () ->
-                                showConfirmDialog("Chấp nhận ứng viên",
-                                        "Duyệt hồ sơ của " + studentName + " cho vị trí \"" + jobTitle + "\"?",
-                                        "Chấp nhận", () -> submitDecision(id, "DA_DUYET"))));
-                        actions.add(new ReviewAdapter.ActionSpec("Từ chối", true, () ->
-                                showConfirmDialog("Từ chối ứng viên",
-                                        "Từ chối hồ sơ của " + studentName + "?",
-                                        "Từ chối", () -> submitDecision(id, "TU_CHOI"))));
-                    }
-
-                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), str(obj, "status"), actions));
-                }
-                all=rows;
-                display();
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<JsonArray> call, @NonNull Throwable t) {
-                if (call.isCanceled()) return;
-                Log.w(TAG, "Load employer applications failed", t);
-                showError("Không thể tải danh sách ứng viên.");
-            }
+    @Override protected void loadItems() {
+        load(session.api.getEmployerApplications(), data -> {
+            applications = data;
+            display();
         });
     }
 
-    private String filter;
-    private boolean deciding;
-    private List<ReviewAdapter.ReviewRow> all;
-
     private void display() {
-        List<ReviewAdapter.ReviewRow> visible=new ArrayList<>();
-        for (ReviewAdapter.ReviewRow row:all) if (filter.isEmpty() || filter.equals(row.status)) visible.add(row);
-        emptyText.setText(filter.equals("CHO_DUYET")?"Đã xử lý hết đơn":"Chưa có ứng viên");
-        showRows(visible);
+        List<ReviewAdapter.Row> rows = new ArrayList<>();
+        for (JsonElement item : applications) {
+            JsonObject application = item.getAsJsonObject();
+            if (filter.isEmpty() || filter.equals(str(application, "status"))) rows.add(row(application));
+        }
+        emptyText.setText("CHO_DUYET".equals(filter) ? "Đã xử lý hết đơn" : "Chưa có ứng viên");
+        showRows(rows);
     }
 
-    private void submitDecision(int id, String decision) {
-        if (deciding) return;
-        deciding=true;
+    private ReviewAdapter.Row row(JsonObject application) {
+        int id = numInt(application, "id");
+        String name = str(application, "studentName"), job = str(application, "title"), status = str(application, "status");
+        ReviewAdapter.Row row = new ReviewAdapter.Row(id, name, job + "\n" + reputation(application), status);
+        StringBuilder details = new StringBuilder("\n").append(str(application, "email"));
+        for (String key : new String[]{"school", "major"}) {
+            if (!str(application, key).isEmpty()) details.append("\n").append(str(application, key));
+        }
+        if (!str(application, "skills").isEmpty()) details.append("\nKỹ năng: ").append(str(application, "skills"));
+        row.details = details.toString();
+
+        JsonArray shifts = application.getAsJsonArray("shifts");
+        int chosen = shifts == null ? 0 : shifts.size();
+        row.scheduleHeading = "Ca đã chọn";
+        if (chosen > 0) row.shifts = shifts;
+        if ("CHO_DUYET".equals(status)) {
+            row.primary("Nhận", () -> Sheet.confirm(this, "Nhận " + name + "?",
+                    job + (chosen > 0 ? "\n" + chosen + " ca đã chọn sẽ được xếp luôn." : ""), "Nhận ứng viên", false,
+                    () -> decide(id, "DA_DUYET")));
+            row.danger(R.drawable.ic_close, "Từ chối", () -> Sheet.confirm(this, "Từ chối " + name + "?",
+                    "Sinh viên sẽ nhận được thông báo.", "Từ chối", true, () -> decide(id, "TU_CHOI")));
+        }
+        return row;
+    }
+
+    /** Uy tín lấy từ các ca đã làm: "4,5 ★ · 12 ca đã làm · vắng 1". */
+    private String reputation(JsonObject application) {
+        int done = numInt(application, "completedShifts"), absent = numInt(application, "absentShifts");
+        if (done + absent == 0) return "Chưa làm ca nào trên HakiJob";
+        String stars = str(application, "rating").isEmpty() ? "" : str(application, "rating").replace('.', ',') + " ★  ·  ";
+        return stars + done + " ca đã làm" + (absent == 0 ? "" : "  ·  vắng " + absent);
+    }
+
+    private void decide(int id, String decision) {
         JsonObject body = new JsonObject();
         body.addProperty("decision", decision);
-        session.api.reviewEmployerApplication(id, body).enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
-                deciding=false;
-                if (isDestroyed() || isFinishing() || response.code() == 401) return;
-                if (!response.isSuccessful()) {
-                    showToast(ApiClient.extractError(response));
-                    return;
-                }
-                showToast("Đã cập nhật trạng thái ứng tuyển.");
-                loadItems();
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
-                deciding=false;
-                showToast("Không thể kết nối máy chủ.");
-            }
+        send(session.api.reviewEmployerApplication(id, body), result -> {
+            int assigned = result == null ? 0 : numInt(result, "assignedShifts");
+            int skipped = result == null ? 0 : numInt(result, "skippedShifts");
+            showToast(skipped > 0 ? "Đã xếp " + assigned + " ca, " + skipped + " ca hết chỗ hoặc trùng lịch"
+                    : assigned > 0 ? "Đã nhận và xếp " + assigned + " ca" : "Đã cập nhật đơn");
+            loadItems();
         });
     }
 }

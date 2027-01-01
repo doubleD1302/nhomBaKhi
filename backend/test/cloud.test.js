@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomBytes, X509Certificate } = require('node:crypto');
 const { PGlite } = require('@electric-sql/pglite');
-const { install } = require('../scripts/cloud-schema');
+const { install, upgrade, TABLES } = require('../scripts/cloud-schema');
 const { connectionOptions } = require('../src/db');
 
 test('Supabase uses the provider CA, isolated schema and session mode only', async () => {
@@ -33,7 +33,18 @@ test('Private cloud installation keeps demo intact and restricts the API role', 
     for (const name of ['anon','authenticated','service_role']) {
       assert.equal((await db.query("SELECT has_schema_privilege($1, 'hakijob_live', 'usage') AS ok", [name])).rows[0].ok, false);
     }
+    // Nâng cấp từ bản 1.2: năm bảng mới xuất hiện lại với đủ RLS, dữ liệu cũ giữ nguyên.
+    const upgrader = { query: (sql, args) => (args ? db.query(sql, args) : db.exec(sql).then(results => results.at(-1))) };
+    await db.exec('DROP TABLE hakijob_live.ung_tuyen_ca, hakijob_live.thong_bao, hakijob_live.binh_luan, hakijob_live.tin_da_luu, hakijob_live.danh_gia');
+    await db.exec(`ALTER TABLE hakijob_live.ho_so_sinh_vien DROP COLUMN cach_nhan_tien, DROP COLUMN so_tai_khoan, DROP COLUMN nhom_viec_ids;
+      ALTER TABLE hakijob_live.bang_luong DROP COLUMN da_tra_luc, DROP COLUMN nhan_luc`);
+    await upgrade(upgrader);
+    await upgrade(upgrader);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM pg_tables WHERE schemaname='hakijob_live' AND rowsecurity")).rows[0].n, TABLES);
     await db.exec('SET ROLE hakijob_api; SET search_path TO hakijob_live');
+    for (const table of ['ung_tuyen_ca','thong_bao','binh_luan','tin_da_luu','danh_gia']) await db.query('DELETE FROM ' + table);
+    await db.query("UPDATE ho_so_sinh_vien SET cach_nhan_tien='TIEN_MAT', so_tai_khoan='', nhom_viec_ids='{}'");
+    await db.query('UPDATE bang_luong SET da_tra_luc=NOW(), cach_tra=NULL, nhan_luc=NULL');
     assert.equal((await db.query('SELECT ten FROM moi_truong')).rows[0].ten, 'production');
     assert.equal((await db.query('SELECT * FROM nhom_viec')).rows.length, 6);
     assert.equal((await db.query('SELECT * FROM tin_tuyen_dung')).rows.length, 0);

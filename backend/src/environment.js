@@ -20,6 +20,11 @@ async function bindDatabase(client) {
 
 async function checkDatabase(client = pool) {
   await client.query('SELECT phien FROM nguoi_dung LIMIT 1');
+  // Bảng của bản 1.3. Thiếu bảng thì dừng ngay lúc khởi động, không lỗi giữa chừng.
+  await client.query('SELECT 1 FROM thong_bao, binh_luan, ung_tuyen_ca, tin_da_luu, danh_gia LIMIT 1');
+  await client.query('SELECT khieu_nai_luc FROM cham_cong LIMIT 1');
+  await client.query('SELECT cach_nhan_tien FROM ho_so_sinh_vien LIMIT 1');
+  await client.query('SELECT nhan_luc FROM bang_luong LIMIT 1');
   const result = await client.query('SELECT ten FROM moi_truong WHERE id = true');
   if (result.rows[0]?.ten !== environment()) throw Error('Database environment mismatch. Check APP_ENV and database migration.');
 }

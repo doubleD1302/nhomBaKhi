@@ -24,10 +24,10 @@ try {
     if ($_.Exception.Response) { throw 'Port 3000 is in use, check the running API first.' }
   }
   if ($ready) {
-    if ($ready.environment -ne 'demo' -or $ready.version -ne '1.2.4' -or $ready.database -ne 'ok') {
+    if ($ready.environment -ne 'demo' -or $ready.version -ne '1.3.0' -or $ready.database -ne 'ok') {
       throw 'Port 3000 is already used by another service.'
     }
-    Write-Host 'HakiJob 1.2.4 is running. You can open HakiJob Demo on Android.'
+    Write-Host 'HakiJob 1.3.0 is running. You can open HakiJob Demo on Android.'
     return
   }
   $env:PORT = '3000'

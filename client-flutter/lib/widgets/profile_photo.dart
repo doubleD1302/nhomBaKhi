@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'sheets.dart';
+
 class ProfilePhoto extends StatefulWidget {
   const ProfilePhoto({super.key, required this.userId, required this.initial});
   final int userId;
@@ -45,30 +47,16 @@ class _ProfilePhotoState extends State<ProfilePhoto> {
   }
 
   Future<void> _edit() async {
-    final action = await showModalBottomSheet<String>(
-        context: context,
-        showDragHandle: true,
-        builder: (ctx) => SafeArea(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('Ảnh đại diện', style: Theme.of(ctx).textTheme.titleMedium),
-              const SizedBox(height: 6),
-              Text('Chỉ hiện trên thiết bị này',
-                  style: Theme.of(ctx).textTheme.bodySmall),
-              if (_photo != null)
-                Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: CircleAvatar(
-                        radius: 54, backgroundImage: MemoryImage(_photo!))),
-              ListTile(
-                  leading: const Icon(Icons.photo_library_outlined),
-                  title: Text(_photo == null ? 'Chọn ảnh' : 'Đổi ảnh'),
-                  onTap: () => Navigator.pop(ctx, 'pickPhoto')),
-              if (_photo != null)
-                ListTile(
-                    leading: const Icon(Icons.delete_outline),
-                    title: const Text('Xóa ảnh'),
-                    onTap: () => Navigator.pop(ctx, 'deletePhoto'))
-            ])));
+    final action = await optionSheet<String>(context,
+        title: 'Ảnh đại diện',
+        note: 'Chỉ hiện trên thiết bị này',
+        options: [
+          SheetOption('pickPhoto', _photo == null ? 'Chọn ảnh' : 'Đổi ảnh',
+              icon: Icons.photo_library_outlined),
+          if (_photo != null)
+            const SheetOption('deletePhoto', 'Xóa ảnh',
+                icon: Icons.delete_outline_rounded, danger: true),
+        ]);
     if (action != null && mounted) await _run(action);
   }
 

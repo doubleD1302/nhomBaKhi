@@ -19,7 +19,6 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.JsonObject;
 import java.text.NumberFormat;
 import java.util.List;
@@ -30,6 +29,10 @@ import retrofit2.Response;
 
 /** A draft lives with the jobs tab. Only an explicit submit writes to the server. */
 final class JobEditor {
+    private static final int INFO = 0, SCHEDULE = 1, MAP = 2, REVIEW = 3;
+    private static final String[] HEADINGS = {"Đăng tin", "Lịch làm", "Ghim địa điểm", "Xem lại tin"};
+    private static final String[] NEXT = {"Tiếp: lịch làm", "Tiếp: địa điểm", "Xác nhận ghim", "Gửi duyệt"};
+
     private final EmployerJobsActivity host;
     private final List<Integer> categoryIds;
     private final List<String> categories;
@@ -38,11 +41,12 @@ final class JobEditor {
     private final TextView heading, counter;
     private final MaterialButton next, photo;
     private final View[] steps;
-    private final View[] track=new View[3];
+    private final View[] track=new View[HEADINGS.length];
     private final Spinner category;
     private final EditText title, description, wage, count;
     private final CheckBox terms;
     private final ImageView preview;
+    private final JobSchedule schedule;
     private JobLocation location;
     private int step;
     private byte[] cover;
@@ -124,7 +128,7 @@ final class JobEditor {
             track[i]=new View(host);
             track[i].setBackgroundResource(R.drawable.soft_pill);
             LinearLayout.LayoutParams part=new LinearLayout.LayoutParams(0,dp(4),1);
-            part.setMargins(i==0?0:dp(3),0,i==2?0:dp(3),dp(10));
+            part.setMargins(i==0?0:dp(3),0,i==track.length-1?0:dp(3),dp(10));
             progress.addView(track[i],part);
         }
         root.addView(progress,-1,-2);
@@ -135,17 +139,19 @@ final class JobEditor {
         fields.setPadding(dp(14),dp(4),dp(14),dp(16));
         sheet.addView(fields,-1,-2);
         title=AppUi.addField(fields,"Tên công việc");
-        title.setSingleLine();
-        title.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        title.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        title.setHorizontallyScrolling(false);
         TextView group=label(host,"Nhóm việc",13);
         group.setPadding(dp(3),dp(14),0,dp(4));
         fields.addView(group);
         category=new Spinner(host);
-        category.setAdapter(new ArrayAdapter<>(host,android.R.layout.simple_spinner_dropdown_item,names));
+        category.setAdapter(new ArrayAdapter<>(host,R.layout.wrapping_option,names));
+        category.setMinimumHeight(dp(52));
         category.setBackgroundResource(R.drawable.surface_card);
         category.setContentDescription("Nhóm việc");
         android.widget.FrameLayout dropdown=new android.widget.FrameLayout(host);
-        dropdown.addView(category,-1,dp(52));
+        dropdown.addView(category,-1,-2);
         ImageView chevron=new ImageView(host);
         chevron.setImageResource(R.drawable.ic_go);
         chevron.setRotation(90f);
@@ -158,8 +164,17 @@ final class JobEditor {
         LinearLayout left=column(),right=column();
         left.setPadding(0,0,dp(5),0);
         right.setPadding(dp(5),0,0,0);
-        pay.addView(left,new LinearLayout.LayoutParams(0,-2,3));
-        pay.addView(right,new LinearLayout.LayoutParams(0,-2,2));
+        if (host.getResources().getConfiguration().screenWidthDp < 380
+                || host.getResources().getConfiguration().fontScale > 1.1f) {
+            pay.setOrientation(LinearLayout.VERTICAL);
+            left.setPadding(0,0,0,0);
+            right.setPadding(0,0,0,0);
+            pay.addView(left,-1,-2);
+            pay.addView(right,-1,-2);
+        } else {
+            pay.addView(left,new LinearLayout.LayoutParams(0,-2,3));
+            pay.addView(right,new LinearLayout.LayoutParams(0,-2,2));
+        }
         wage=AppUi.addField(left,"Lương đ/giờ");
         count=AppUi.addField(right,"Số người");
         for (EditText field : new EditText[]{wage,count}) {
@@ -183,6 +198,8 @@ final class JobEditor {
         LinearLayout.LayoutParams photoParams=new LinearLayout.LayoutParams(-1,-2);
         photoParams.topMargin=dp(10);
         sheet.addView(photo,photoParams);
+        LinearLayout shiftPanel=column();
+        schedule=new JobSchedule(host,shiftPanel,() -> number(count));
         mapPanel=column();
         LinearLayout review=column();
         summary=column();
@@ -195,14 +212,14 @@ final class JobEditor {
         terms=new CheckBox(host);
         terms.setText("Tôi đồng ý điều khoản, công khai lương, không thu phí hay đặt cọc và không giữ giấy tờ.");
         review.addView(terms,-1,-2);
-        steps=new View[]{scroller(sheet),mapPanel,scroller(review)};
+        steps=new View[]{scroller(sheet),scroller(shiftPanel),mapPanel,scroller(review)};
         for (View view:steps) root.addView(view,new LinearLayout.LayoutParams(-1,0,1));
         next=button(host,"",true);
         next.setOnClickListener(v -> advance());
         root.addView(next,-1,-2);
         list.setVisibility(View.GONE);
         container.addView(root,0,new LinearLayout.LayoutParams(-1,0,1));
-        show(0);
+        show(INFO);
     }
 
     private void choosePhoto() {
@@ -230,23 +247,23 @@ final class JobEditor {
 
     private void show(int position) {
         hideKeyboard(host);
-        if (step==1 && location!=null) location.pause();
+        if (step==MAP && location!=null) location.pause();
         step=position;
         for(int i=0;i<track.length;i++) {
             track[i].setBackgroundTintList(ColorStateList.valueOf(host.getColor(
                     i<=step?R.color.forest:R.color.card_border)));
         }
-        heading.setText(new String[]{"Đăng tin","Ghim địa điểm","Xem lại tin"}[step]);
-        counter.setText((step+1)+" / 3");
-        next.setText(new String[]{"Chọn địa điểm","Xác nhận ghim","Gửi duyệt"}[step]);
+        heading.setText(HEADINGS[step]);
+        counter.setText((step+1)+" / "+HEADINGS.length);
+        next.setText(NEXT[step]);
         for (int i=0;i<steps.length;i++) steps[i].setVisibility(i==step?View.VISIBLE:View.GONE);
         steps[step].setAlpha(.55f);
         steps[step].animate().alpha(1f).setDuration(140).start();
-        if (step==1) {
+        if (step==MAP) {
             if (location==null) location=new JobLocation(host,mapPanel);
             location.enter();
         }
-        if (step==2) {
+        if (step==REVIEW) {
             summary.removeAllViews();
             terms.setChecked(false);
             TextView badge=label(host,categories.get(category.getSelectedItemPosition()),13);
@@ -257,6 +274,13 @@ final class JobEditor {
             line(text(title),20);
             line(NumberFormat.getIntegerInstance(new Locale("vi","VN")).format(number(wage))
                     +" đ/giờ  ·  "+number(count)+" người",16).setTextColor(host.getColor(R.color.forest));
+            LinearLayout shiftSummary=column();
+            shiftSummary.setBackgroundResource(R.drawable.schedule_panel);
+            shiftSummary.setPadding(dp(12),dp(12),dp(12),dp(12));
+            LinearLayout.LayoutParams shiftParams=new LinearLayout.LayoutParams(-1,-2);
+            shiftParams.setMargins(0,dp(12),0,dp(4));
+            summary.addView(shiftSummary,shiftParams);
+            SchedulePanel.show(shiftSummary,"Lịch làm",schedule.toJson());
             TextView site=line(location.text(),15);
             android.graphics.drawable.Drawable pin=host.getDrawable(R.drawable.job_pin);
             pin.setBounds(0,0,dp(20),dp(25));
@@ -283,7 +307,7 @@ final class JobEditor {
         return item;
     }
 
-    void permissionResult() { if (!closed && step==1) location.locate(false); }
+    void permissionResult() { if (!closed && step==MAP) location.locate(false); }
     void back() {
         if (sending) return;
         if (step>0) show(step-1);
@@ -292,9 +316,8 @@ final class JobEditor {
     void leave(Runnable action) {
         if (sending) { host.showToast("Đang gửi tin…"); return; }
         if (cover==null && text(title).isEmpty() && text(description).isEmpty() && text(wage).isEmpty()
-                && text(count).isEmpty()) {action.run();return;}
-        new MaterialAlertDialogBuilder(host).setTitle("Bỏ bản nháp?")
-                .setNegativeButton("Viết tiếp",null).setPositiveButton("Bỏ tin",(d,w)->action.run()).show();
+                && text(count).isEmpty() && schedule.isEmpty()) {action.run();return;}
+        Sheet.confirm(host,"Bỏ bản nháp?","Nội dung vừa nhập sẽ mất.","Bỏ tin",true,action);
     }
     void close() {
         closed=true;
@@ -314,16 +337,21 @@ final class JobEditor {
 
     private void advance() {
         if (sending) return;
-        if (step==0) {
+        if (step==INFO) {
             if (text(title).isEmpty()) invalid(title,"Nhập tên công việc");
             else if (number(wage)<=0) invalid(wage,"Nhập số tiền dương");
             else if (number(count)<=0) invalid(count,"Ít nhất 1 người");
             else if (text(description).isEmpty()) invalid(description,"Nhập mô tả");
-            else show(1);
+            else show(SCHEDULE);
             return;
         }
-        if (step==1) {
-            if (location.validate()) show(2);
+        if (step==SCHEDULE) {
+            if (schedule.isEmpty()) host.showToast("Thêm ít nhất một ca làm");
+            else show(MAP);
+            return;
+        }
+        if (step==MAP) {
+            if (location.validate()) show(REVIEW);
             return;
         }
         if (!terms.isChecked()) {host.showToast("Cần đồng ý điều khoản trước khi đăng");return;}
@@ -336,6 +364,7 @@ final class JobEditor {
         body.addProperty("longitude",location.pin().getLongitude());
         body.addProperty("hourlyWage",number(wage));
         body.addProperty("headcount",number(count));
+        body.add("shifts",schedule.toJson());
         body.addProperty("acceptTerms",true);
         sending=true;
         next.setEnabled(false);
@@ -357,7 +386,7 @@ final class JobEditor {
     private void retry(String message) {
         sending=false;
         next.setEnabled(true);
-        next.setText("Gửi duyệt");
+        next.setText(NEXT[REVIEW]);
         host.showToast(message);
     }
     private void done(boolean failedPhoto) {

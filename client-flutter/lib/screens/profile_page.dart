@@ -5,7 +5,11 @@ import 'package:flutter/services.dart';
 import '../api.dart';
 import '../state/student_store.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/payout_sheet.dart';
+import '../widgets/sheets.dart';
+import '../widgets/week_calendar.dart' show dayKey, vietnamToday;
 import '../widgets/profile_photo.dart';
+import 'account_tools.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({
@@ -31,6 +35,12 @@ class _ProfilePageState extends State<ProfilePage> {
   final _skillsController = TextEditingController();
   final _bioController = TextEditingController();
 
+  /// Bản đã lưu trên máy chủ. Biểu mẫu chỉ ghi vào đây khi lưu xong.
+  StudentProfile _profile = StudentProfile.fromJson(const {});
+  PayoutMethod _payout = const PayoutMethod();
+  List<JobCategory> _categories = [];
+  String? _birthDate;
+  int _revision = 0;
   List<AvailabilitySlot> _availability = [];
   bool _loading = true;
   bool _savingProfile = false;
@@ -43,11 +53,27 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
+    _revision = widget.store?.shiftsRevision ?? 0;
+    widget.store?.addListener(_onStoreChanged);
     _loadData();
+  }
+
+  /// Cách nhận lương cũng sửa được ở tab Lương, nên đọc lại khi có thay đổi.
+  Future<void> _onStoreChanged() async {
+    final revision = widget.store!.shiftsRevision;
+    if (revision == _revision) return;
+    _revision = revision;
+    try {
+      final payout = await widget.apiClient.getPayout();
+      if (mounted) setState(() => _payout = payout);
+    } on ApiException {
+      // Giữ giá trị đang hiện.
+    }
   }
 
   @override
   void dispose() {
+    widget.store?.removeListener(_onStoreChanged);
     _fullNameController.dispose();
     _phoneController.dispose();
     _schoolController.dispose();
@@ -68,11 +94,17 @@ class _ProfilePageState extends State<ProfilePage> {
       final results = await Future.wait([
         widget.apiClient.getProfile(),
         widget.apiClient.getAvailability(),
+        widget.apiClient.getPayout(),
+        widget.apiClient.getCategories(),
       ]);
       if (!mounted) return;
       final profile = results[0] as StudentProfile;
       final slots = results[1] as List<AvailabilitySlot>;
+      _profile = profile;
+      _payout = results[2] as PayoutMethod;
+      _categories = results[3] as List<JobCategory>;
       _hydratingForm = true;
+      _birthDate = profile.birthDate;
       _fullNameController.text = profile.fullName;
       _phoneController.text = profile.phone;
       _schoolController.text = profile.school;
@@ -105,7 +137,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _savingProfile = true);
     try {
-      await widget.apiClient.updateProfile(
+      final updated = _profile.copyWith(
         fullName: _fullNameController.text.trim(),
         phone: _phoneController.text.trim(),
         school: _schoolController.text.trim(),
@@ -113,10 +145,13 @@ class _ProfilePageState extends State<ProfilePage> {
         studyYear: int.parse(_studyYearController.text.trim()),
         skills: _skillsController.text.trim(),
         bio: _bioController.text.trim(),
+        birthDate: () => _birthDate,
       );
+      await widget.apiClient.updateProfile(updated);
       if (!mounted) return;
       FocusManager.instance.primaryFocus?.unfocus();
       setState(() {
+        _profile = updated;
         _hasUnsavedChanges = false;
         _editing = false;
       });
@@ -128,6 +163,156 @@ class _ProfilePageState extends State<ProfilePage> {
       if (mounted) setState(() => _savingProfile = false);
     }
   }
+
+  Future<void> _pickBirthDate() async {
+    final today = vietnamToday();
+    final latest = DateTime(today.year - 15, today.month, today.day);
+    final picked = await showDatePicker(
+        context: context,
+        initialDate: DateTime.tryParse(_birthDate ?? '') ??
+            DateTime(today.year - 20, today.month, 1),
+        firstDate: DateTime(1940),
+        lastDate: latest,
+        helpText: 'Ngày sinh');
+    if (picked == null || !mounted) return;
+    setState(() {
+      _birthDate = dayKey(DateTime.utc(picked.year, picked.month, picked.day));
+      _hasUnsavedChanges = true;
+    });
+  }
+
+  String get _wishSummary {
+    final names = [
+      for (final category in _categories)
+        if (_profile.categoryIds.contains(category.id)) category.name
+    ];
+    final parts = [
+      if (names.isNotEmpty) names.join(', '),
+      if (_profile.area.isNotEmpty) _profile.area,
+      if (_profile.desiredWage != null)
+        'từ ${formatVnd(_profile.desiredWage!)}/giờ',
+    ];
+    return parts.isEmpty
+        ? 'Điền để được gợi ý việc hợp hơn'
+        : parts.join(' · ');
+  }
+
+  Future<void> _editWishes() async {
+    final chosen = {..._profile.categoryIds};
+    var area = _profile.area;
+    var wage = _profile.desiredWage?.toString() ?? '';
+    var busy = false;
+    String? error;
+    final saved = await showSheet<StudentProfile>(context,
+        title: 'Việc mong muốn',
+        note: 'Chỉ dùng để gợi ý việc cho bạn.', children: (ctx, update) {
+      Future<void> save() async {
+        final updated = _profile.copyWith(
+            area: area.trim(),
+            desiredWage: () => int.tryParse(wage),
+            categoryIds: chosen.toList());
+        update(() {
+          busy = true;
+          error = null;
+        });
+        try {
+          await widget.apiClient.updateProfile(updated);
+          if (ctx.mounted) Navigator.pop(ctx, updated);
+        } on ApiException catch (e) {
+          if (ctx.mounted) {
+            update(() {
+              busy = false;
+              error = e.message;
+            });
+          }
+        }
+      }
+
+      return [
+        if (_categories.isNotEmpty) ...[
+          Wrap(spacing: 8, runSpacing: 2, children: [
+            for (final category in _categories)
+              ChoiceChip(
+                  label: Text(category.name),
+                  selected: chosen.contains(category.id),
+                  onSelected: (on) => update(() => on
+                      ? chosen.add(category.id)
+                      : chosen.remove(category.id))),
+          ]),
+          const SizedBox(height: 12),
+        ],
+        TextFormField(
+            initialValue: area,
+            onChanged: (value) => area = value,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(
+                labelText: 'Khu vực',
+                hintText: 'Quận 1',
+                prefixIcon: Icon(Icons.place_outlined))),
+        const SizedBox(height: 10),
+        TextFormField(
+            initialValue: wage,
+            onChanged: (value) => wage = value,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(8)
+            ],
+            decoration: const InputDecoration(
+                labelText: 'Lương mong muốn',
+                suffixText: 'đ/giờ',
+                prefixIcon: Icon(Icons.payments_outlined))),
+        if (error != null) ...[
+          const SizedBox(height: 8),
+          Text(error!,
+              style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+        ],
+        const SizedBox(height: 16),
+        FilledButton(
+            onPressed: busy ? null : save,
+            child: Text(busy ? 'Đang lưu…' : 'Lưu')),
+      ];
+    });
+    if (saved == null || !mounted) return;
+    setState(() => _profile = saved);
+    widget.store?.notifyAvailabilityChanged();
+    showAppSnackBar(context, 'Đã lưu việc mong muốn.');
+  }
+
+  Future<void> _editPayout() async {
+    final saved = await editPayout(context, widget.apiClient, _payout);
+    if (saved == null || !mounted) return;
+    setState(() => _payout = saved);
+    widget.store?.notifyShiftUpdated();
+    showAppSnackBar(context, 'Đã lưu cách nhận lương.');
+  }
+
+  Future<void> _changePassword() async {
+    final done = await changePassword(context, widget.apiClient);
+    if (done && mounted) showAppSnackBar(context, 'Đã đổi mật khẩu.');
+  }
+
+  Widget _buildSettingsCard() => Card(
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: [
+          SettingRow(
+              icon: Icons.auto_awesome_outlined,
+              label: 'Việc mong muốn',
+              value: _wishSummary,
+              onTap: _editWishes),
+          const Divider(height: 1, indent: 49),
+          SettingRow(
+              icon: Icons.account_balance_wallet_outlined,
+              label: 'Nhận lương qua',
+              value: _payout.summary,
+              onTap: _editPayout),
+          const Divider(height: 1, indent: 49),
+          SettingRow(
+              icon: Icons.lock_outline_rounded,
+              label: 'Đổi mật khẩu',
+              onTap: _changePassword),
+        ]),
+      );
 
   String _formatTimeOfDay(TimeOfDay time) {
     final hh = time.hour.toString().padLeft(2, '0');
@@ -141,129 +326,66 @@ class _ProfilePageState extends State<ProfilePage> {
     var endTime = const TimeOfDay(hour: 12, minute: 0);
     String? dialogError;
 
-    final newSlot = await showDialog<AvailabilitySlot>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              scrollable: true,
-              title: const Text('Thêm khung giờ rảnh'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownButtonFormField<int>(
-                    initialValue: selectedDay,
-                    decoration:
-                        const InputDecoration(labelText: 'Thứ trong tuần'),
-                    items: List.generate(
-                      7,
-                      (idx) => DropdownMenuItem(
-                        value: idx + 1,
-                        child: Text(dayOfWeekLabel(idx + 1)),
-                      ),
-                    ),
-                    onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() => selectedDay = value);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Giờ bắt đầu'),
-                    trailing: Text(
-                      _formatTimeOfDay(startTime),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    onTap: () async {
-                      final picked = await showTimePicker(
-                        context: context,
-                        initialTime: startTime,
-                      );
-                      if (picked != null) {
-                        setDialogState(() {
-                          startTime = picked;
-                          dialogError = null;
-                        });
-                      }
-                    },
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Giờ kết thúc'),
-                    trailing: Text(
-                      _formatTimeOfDay(endTime),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    onTap: () async {
-                      final picked = await showTimePicker(
-                        context: context,
-                        initialTime: endTime,
-                      );
-                      if (picked != null) {
-                        setDialogState(() {
-                          endTime = picked;
-                          dialogError = null;
-                        });
-                      }
-                    },
-                  ),
-                  if (dialogError != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        dialogError!,
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.error),
-                      ),
-                    ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Hủy'),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    final startStr = _formatTimeOfDay(startTime);
-                    final endStr = _formatTimeOfDay(endTime);
-                    if (startStr.compareTo(endStr) >= 0) {
-                      setDialogState(() {
-                        dialogError = 'Giờ kết thúc phải sau giờ bắt đầu';
-                      });
-                      return;
-                    }
-                    if (_availability.length >= 70 ||
-                        _availability.any((s) =>
-                            s.dayOfWeek == selectedDay &&
-                            s.startTime.compareTo(endStr) < 0 &&
-                            s.endTime.compareTo(startStr) > 0)) {
-                      setDialogState(() {
-                        dialogError = _availability.length >= 70
-                            ? 'Tối đa 70 khung giờ'
-                            : 'Bị trùng với giờ rảnh đã có';
-                      });
-                      return;
-                    }
-                    Navigator.of(dialogContext).pop(
-                      AvailabilitySlot(
-                        dayOfWeek: selectedDay,
-                        startTime: startStr,
-                        endTime: endStr,
-                      ),
-                    );
+    final newSlot = await showSheet<AvailabilitySlot>(context,
+        title: 'Thêm giờ rảnh', children: (ctx, update) {
+      Widget timeField(
+              String label, TimeOfDay value, ValueChanged<TimeOfDay> onPick) =>
+          Expanded(
+              child: OutlinedButton(
+                  onPressed: () async {
+                    final picked = await showTimePicker(
+                        context: ctx, initialTime: value, helpText: label);
+                    if (picked == null) return;
+                    update(() {
+                      onPick(picked);
+                      dialogError = null;
+                    });
                   },
-                  child: const Text('Thêm'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
+                  child: Text('$label ${_formatTimeOfDay(value)}')));
+      return [
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (var day = 1; day <= 7; day++)
+            ChoiceChip(
+                label: Text(day == 7 ? 'CN' : 'T${day + 1}',
+                    semanticsLabel: dayOfWeekLabel(day)),
+                selected: selectedDay == day,
+                onSelected: (_) => update(() => selectedDay = day)),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          timeField('Từ', startTime, (time) => startTime = time),
+          const SizedBox(width: 10),
+          timeField('Đến', endTime, (time) => endTime = time),
+        ]),
+        if (dialogError != null) ...[
+          const SizedBox(height: 8),
+          Text(dialogError!,
+              style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+        ],
+        const SizedBox(height: 16),
+        FilledButton(
+            onPressed: () {
+              final start = _formatTimeOfDay(startTime);
+              final end = _formatTimeOfDay(endTime);
+              final problem = start.compareTo(end) >= 0
+                  ? 'Giờ kết thúc phải sau giờ bắt đầu'
+                  : _availability.length >= 70
+                      ? 'Tối đa 70 khung giờ'
+                      : _availability.any((s) =>
+                              s.dayOfWeek == selectedDay &&
+                              s.startTime.compareTo(end) < 0 &&
+                              s.endTime.compareTo(start) > 0)
+                          ? 'Bị trùng với giờ rảnh đã có'
+                          : null;
+              if (problem != null) return update(() => dialogError = problem);
+              Navigator.pop(
+                  ctx,
+                  AvailabilitySlot(
+                      dayOfWeek: selectedDay, startTime: start, endTime: end));
+            },
+            child: const Text('Thêm')),
+      ];
+    });
 
     if (!mounted || newSlot == null) return;
     final previous = List<AvailabilitySlot>.from(_availability);
@@ -275,29 +397,19 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Future<bool> _confirmDeleteSlot(AvailabilitySlot slot) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Xác nhận xóa khung giờ'),
-        content: Text(
-          'Xóa khung giờ ${dayOfWeekLabel(slot.dayOfWeek)} '
-          '(${slot.startTime} - ${slot.endTime})?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Xóa'),
-          ),
-        ],
-      ),
-    );
-    return confirmed ?? false;
-  }
+  Future<bool> _confirmDeleteSlot(AvailabilitySlot slot) => confirmSheet(
+      context,
+      title: 'Xóa khung giờ này?',
+      note:
+          '${dayOfWeekLabel(slot.dayOfWeek)}, ${slot.startTime} – ${slot.endTime}',
+      action: 'Xóa',
+      danger: true);
+
+  Future<bool> _confirmDiscard() => confirmSheet(context,
+      title: 'Bỏ thay đổi?',
+      note: 'Hồ sơ bạn vừa sửa chưa được lưu.',
+      action: 'Bỏ thay đổi',
+      danger: true);
 
   Future<void> _deleteAvailabilitySlot(
     int index, {
@@ -380,28 +492,32 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _handlePopInvoked(bool didPop, Object? _) async {
     if (didPop) return;
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Bỏ thay đổi?'),
-        content: const Text('Dữ liệu hồ sơ bạn vừa sửa chưa được lưu.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Ở lại'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Thoát'),
-          ),
-        ],
-      ),
-    );
-    if (discard == true && mounted) {
+    final discard = await _confirmDiscard();
+    if (discard && mounted) {
       setState(() => _hasUnsavedChanges = false);
       Navigator.of(context).pop();
     }
   }
+
+  /// Những gì đã điền. Mục trống thì không hiện.
+  List<(IconData, String)> get _facts => [
+        if (_profile.school.isNotEmpty)
+          (Icons.school_outlined, _profile.school),
+        if (_profile.major.isNotEmpty)
+          (
+            Icons.auto_stories_outlined,
+            [
+              _profile.major,
+              if (_profile.studyYear != null) 'năm ${_profile.studyYear}'
+            ].join(', ')
+          ),
+        if (_profile.phone.isNotEmpty) (Icons.phone_outlined, _profile.phone),
+        if (_profile.birthDate case final day?)
+          (Icons.cake_outlined, formatDateLabel(day)),
+        if (_profile.skills.isNotEmpty)
+          (Icons.lightbulb_outline_rounded, _profile.skills),
+        if (_profile.bio.isNotEmpty) (Icons.notes_rounded, _profile.bio),
+      ];
 
   Widget _buildProfileCard(ColorScheme scheme) {
     if (!_editing) {
@@ -442,16 +558,11 @@ class _ProfilePageState extends State<ProfilePage> {
                           icon:
                               Icon(Icons.edit_outlined, color: scheme.primary)),
                     ]),
-                    if (_schoolController.text.isNotEmpty ||
-                        _majorController.text.isNotEmpty)
-                      const Divider(height: 28),
-                    if (_schoolController.text.isNotEmpty)
-                      InfoLine(Icons.school_outlined, _schoolController.text),
-                    if (_majorController.text.isNotEmpty)
+                    if (_facts.isNotEmpty) const Divider(height: 24),
+                    for (final (icon, text) in _facts)
                       Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: InfoLine(Icons.auto_stories_outlined,
-                              _majorController.text)),
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: InfoLine(icon, text)),
                   ])));
     }
     return Card(
@@ -479,7 +590,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         const Text(
                           'Thông tin sinh viên',
                           style: TextStyle(
-                            fontSize: 17,
+                            fontSize: 15.5,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -506,6 +617,8 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _fullNameController,
+                maxLines: null,
+                textInputAction: TextInputAction.next,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
                   labelText: 'Họ và tên',
@@ -528,8 +641,31 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ),
               const SizedBox(height: 12),
+              InkWell(
+                borderRadius: BorderRadius.circular(13),
+                onTap: _pickBirthDate,
+                child: InputDecorator(
+                  isEmpty: _birthDate == null,
+                  decoration: InputDecoration(
+                      labelText: 'Ngày sinh',
+                      prefixIcon: const Icon(Icons.cake_outlined),
+                      suffixIcon: _birthDate == null
+                          ? null
+                          : IconButton(
+                              tooltip: 'Xóa ngày sinh',
+                              icon: const Icon(Icons.close_rounded, size: 19),
+                              onPressed: () => setState(() {
+                                    _birthDate = null;
+                                    _hasUnsavedChanges = true;
+                                  }))),
+                  child: Text(formatDateLabel(_birthDate ?? '')),
+                ),
+              ),
+              const SizedBox(height: 12),
               TextFormField(
                 controller: _schoolController,
+                maxLines: null,
+                textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(
                     labelText: 'Trường học',
                     prefixIcon: Icon(Icons.school_outlined)),
@@ -541,6 +677,8 @@ class _ProfilePageState extends State<ProfilePage> {
                     flex: 2,
                     child: TextFormField(
                       controller: _majorController,
+                      maxLines: null,
+                      textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(labelText: 'Ngành học'),
                     ),
                   ),
@@ -568,6 +706,8 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _skillsController,
+                maxLines: null,
+                textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(
                     labelText: 'Kỹ năng',
                     prefixIcon: Icon(Icons.lightbulb_outline_rounded)),
@@ -575,7 +715,8 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _bioController,
-                maxLines: 2,
+                minLines: 2,
+                maxLines: null,
                 decoration: const InputDecoration(
                     labelText: 'Giới thiệu',
                     prefixIcon: Icon(Icons.notes_rounded)),
@@ -600,22 +741,8 @@ class _ProfilePageState extends State<ProfilePage> {
                       ? null
                       : () async {
                           if (_hasUnsavedChanges) {
-                            final discard = await showDialog<bool>(
-                                context: context,
-                                builder: (ctx) => AlertDialog(
-                                        title: const Text('Bỏ thay đổi?'),
-                                        actions: [
-                                          TextButton(
-                                              onPressed: () =>
-                                                  Navigator.pop(ctx, false),
-                                              child:
-                                                  const Text('Tiếp tục sửa')),
-                                          TextButton(
-                                              onPressed: () =>
-                                                  Navigator.pop(ctx, true),
-                                              child: const Text('Bỏ thay đổi')),
-                                        ]));
-                            if (!mounted || discard != true) return;
+                            final discard = await _confirmDiscard();
+                            if (!mounted || !discard) return;
                             setState(() {
                               _editing = false;
                               _hasUnsavedChanges = false;
@@ -648,12 +775,12 @@ class _ProfilePageState extends State<ProfilePage> {
                   child: Text(
                     'Lịch rảnh',
                     style: TextStyle(
-                      fontSize: 17,
+                      fontSize: 15.5,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
-                IconButton.filledTonal(
+                IconButton(
                     tooltip: 'Thêm giờ rảnh',
                     onPressed:
                         _savingAvailability ? null : _addAvailabilitySlot,
@@ -698,7 +825,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
-                        vertical: 6,
+                        vertical: 2,
                       ),
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerLow,
@@ -773,14 +900,20 @@ class _ProfilePageState extends State<ProfilePage> {
         onRefresh: _loadData,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           child: LayoutBuilder(
             builder: (context, constraints) {
               if (constraints.maxWidth >= 700) {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(flex: 3, child: _buildProfileCard(scheme)),
+                    Expanded(
+                        flex: 3,
+                        child: Column(children: [
+                          _buildProfileCard(scheme),
+                          const SizedBox(height: 10),
+                          _buildSettingsCard(),
+                        ])),
                     const SizedBox(width: 16),
                     Expanded(flex: 2, child: _buildAvailabilityCard(scheme)),
                   ],
@@ -790,7 +923,9 @@ class _ProfilePageState extends State<ProfilePage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildProfileCard(scheme),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 10),
+                  _buildSettingsCard(),
+                  const SizedBox(height: 10),
                   _buildAvailabilityCard(scheme),
                 ],
               );

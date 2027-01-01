@@ -247,6 +247,7 @@ async function seedDatabase(queryFn) {
       jobId: job.id,
       lat: job.lat,
       lon: job.lon,
+      startTime: isMorning ? '08:00' : '18:00',
       shiftDate,
     });
   }
@@ -297,24 +298,22 @@ async function seedDatabase(queryFn) {
       if (!claimRes.rows[0]) continue;
 
       const status = statuses[attendanceIdx % statuses.length];
-      const checkIn = new Date(shift.shiftDate);
-      checkIn.setHours(8, 0, 0, 0);
-      const checkOut = new Date(checkIn.getTime() + 4 * 3600 * 1000);
+      // Công đã duyệt thì đúng giờ. Các công khác có đủ kiểu: trễ, về sớm, quên ra ca, vắng mặt.
+      const kind = status === 'DA_DUYET' ? 'ON_TIME' : ['LATE', 'EARLY', 'ON_TIME', 'NO_OUT'][attendanceIdx % 4];
+      const starts = Date.parse(`${formatDate(shift.shiftDate)}T${shift.startTime}:00+07:00`);
+      const checkIn = new Date(starts + (kind === 'LATE' ? 18 : -4) * 60000);
+      const checkOut = kind === 'NO_OUT' ? null : new Date(starts + (kind === 'EARLY' ? 205 : 240) * 60000);
+      const hours = checkOut && Math.round((checkOut - Math.max(checkIn, starts)) / 36000) / 100;
       const latIn = status === 'CAN_DUYET_THU_CONG' ? shift.lat + 0.003 : shift.lat;
 
       await queryFn(
         `INSERT INTO cham_cong
-           (nhan_ca_id, check_in_luc, check_out_luc, vi_do_in, kinh_do_in, vi_do_out, kinh_do_out, so_gio, trang_thai_duyet)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 4.00, $8)`,
+           (nhan_ca_id, check_in_luc, check_out_luc, vi_do_in, kinh_do_in, vi_do_out, kinh_do_out, so_gio, trang_thai_duyet, ly_do_tu_choi)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
-          claimRes.rows[0].id,
-          checkIn.toISOString(),
-          checkOut.toISOString(),
-          latIn,
-          shift.lon,
-          shift.lat,
-          shift.lon,
-          status,
+          claimRes.rows[0].id, checkIn.toISOString(), checkOut && checkOut.toISOString(),
+          latIn, shift.lon, checkOut && shift.lat, checkOut && shift.lon, hours, status,
+          status === 'TU_CHOI' ? 'Rời ca trước giờ mà không báo' : null,
         ],
       );
       attendanceIdx += 1;
@@ -346,6 +345,7 @@ async function seedDatabase(queryFn) {
     [studentProfileIds[0], demoEmployerId, currentPeriod, studentProfileIds[1]],
   );
 
+  await seedCommunity(queryFn, { extraShifts: true });
   return { alreadySeeded: false };
 }
 
@@ -586,14 +586,15 @@ async function seedLightDemo(queryFn) {
     [pastShift2, sv1Id],
   )).rows[0].id;
 
+  // Ba dòng công: đúng giờ, đi trễ và chấm công xa nơi làm, đã duyệt.
   await queryFn(
     `INSERT INTO cham_cong
-       (nhan_ca_id, check_in_luc, check_out_luc, vi_do_in, kinh_do_in, vi_do_out, kinh_do_out, so_gio, trang_thai_duyet)
+       (nhan_ca_id, check_in_luc, check_out_luc, vi_do_in, kinh_do_in, vi_do_out, kinh_do_out, so_gio, trang_thai_duyet, canh_bao)
      VALUES
-       ($1, NOW() - interval '4 hours', NOW(), 10.7769, 106.7009, 10.7769, 106.7009, 4.00, 'CHO_DUYET'),
-       ($2, NOW() - interval '4 hours', NOW(), 10.7799, 106.7009, 10.7769, 106.7009, 4.00, 'CAN_DUYET_THU_CONG'),
-       ($3, NOW() - interval '4 hours', NOW(), 10.7769, 106.7009, 10.7769, 106.7009, 4.00, 'DA_DUYET')`,
-    [claim1, claim2, claim3],
+       ($1, ($4 || ' 07:56+07')::timestamptz, ($4 || ' 12:02+07')::timestamptz, 10.7769, 106.7009, 10.7769, 106.7009, 4.00, 'CHO_DUYET', NULL),
+       ($2, ($4 || ' 08:22+07')::timestamptz, ($4 || ' 12:00+07')::timestamptz, 10.7799, 106.7009, 10.7769, 106.7009, 3.63, 'CAN_DUYET_THU_CONG', 'Vào ca cách nơi làm 334 m'),
+       ($3, ($5 || ' 17:58+07')::timestamptz, ($5 || ' 22:01+07')::timestamptz, 10.7769, 106.7009, 10.7769, 106.7009, 4.00, 'DA_DUYET', NULL)`,
+    [claim1, claim2, claim3, dates.yesterday, dates.two_days_ago],
   );
 
   await queryFn(
@@ -608,7 +609,146 @@ async function seedLightDemo(queryFn) {
     [sv2Id, demoEmployerId, dates.period],
   );
 
+  await seedCommunity(queryFn, { extraShifts: false });
   return { alreadySeeded: false };
+}
+
+/**
+ * Dữ liệu cho bản 1.3: mọi tin đều có lịch, kèm bình luận, gắn cờ và thông báo.
+ * Dùng chung cho bản mẫu đầy đủ và bản mẫu nhẹ.
+ */
+async function seedCommunity(queryFn, { extraShifts }) {
+  // Tin chưa có ca sắp tới thì được thêm ca. extraShifts thêm vài ca cho các tin khác để lịch phong phú.
+  await queryFn(
+    `INSERT INTO ca_lam_viec (tin_id, ngay, gio_bat_dau, gio_ket_thuc, so_nguoi_can)
+     SELECT j.id, CURRENT_DATE + 2 + k * 2 + (j.id % 4),
+       (ARRAY['08:00', '18:00', '13:30'])[1 + (j.id + k) % 3]::time,
+       (ARRAY['12:00', '21:30', '17:30'])[1 + (j.id + k) % 3]::time, 2 + (j.id + k) % 3
+     FROM tin_tuyen_dung j CROSS JOIN generate_series(0, 2) k
+     WHERE j.trang_thai_duyet <> 'DA_GO' AND ($1::boolean OR NOT EXISTS (
+       SELECT 1 FROM ca_lam_viec s WHERE s.tin_id = j.id AND s.ngay > CURRENT_DATE))`, [extraShifts]);
+
+  const userId = async (email) => (await queryFn('SELECT id FROM nguoi_dung WHERE email = $1', [email])).rows[0].id;
+  const admin = await userId('admin@nhombakhi.edu.vn');
+  const employer = await userId('ntd@nhombakhi.edu.vn');
+  const student = await userId('sinhvien@nhombakhi.edu.vn');
+  const classmate = await userId('sv2@nhombakhi.edu.vn');
+  const jobs = (await queryFn(
+    `SELECT j.id, j.tieu_de AS title FROM tin_tuyen_dung j JOIN nha_tuyen_dung e ON e.id = j.ntd_id
+     WHERE e.nguoi_dung_id = $1 AND j.trang_thai_duyet = 'DA_DUYET' ORDER BY j.id LIMIT 2`, [employer])).rows;
+  const [first, second] = jobs;
+
+  const comment = async (jobId, author, text, minutesAgo, parentId = null, flag = null) => (await queryFn(
+    `INSERT INTO binh_luan (tin_id, nguoi_dung_id, cha_id, noi_dung, ly_do_gan_co, nguoi_gan_co_id, tao_luc)
+     VALUES ($1, $2, $3, $4, $5, $6, NOW() - make_interval(mins => $7::int)) RETURNING id`,
+    [jobId, author, parentId, text, flag, flag ? student : null, minutesAgo])).rows[0].id;
+  const q1 = await comment(first.id, classmate, 'Em chưa có kinh nghiệm pha chế thì có được nhận không ạ?', 300);
+  await comment(first.id, employer, 'Được em nhé. Hai buổi đầu có người hướng dẫn và vẫn tính lương đủ.', 280, q1);
+  const q2 = await comment(first.id, student, 'Tuần thi cuối kỳ em xin đổi ca được không ạ?', 120);
+  await comment(first.id, employer, 'Em hủy trước ít nhất 12 tiếng trên ứng dụng là được.', 90, q2);
+  await comment(second.id, classmate, 'Ai muốn nhận ca nhanh thì chuyển mình 200k giữ chỗ.', 45, null, 'Đòi tiền hoặc đặt cọc');
+
+  await queryFn("UPDATE tin_tuyen_dung SET ly_do_gan_co = 'Cần xác minh địa điểm làm việc' WHERE id = $1", [second.id]);
+
+  // Sinh viên thứ hai chờ duyệt ở tin thứ hai, đã chọn sẵn một ca: nhà tuyển dụng duyệt là xếp ca ngay.
+  await queryFn(
+    `INSERT INTO ung_tuyen (tin_id, sinh_vien_id)
+     SELECT $1, p.id FROM ho_so_sinh_vien p WHERE p.nguoi_dung_id = $2 ON CONFLICT DO NOTHING`,
+    [second.id, classmate]);
+  await queryFn(
+    `INSERT INTO ung_tuyen_ca (ung_tuyen_id, ca_id)
+     SELECT a.id, (SELECT s.id FROM ca_lam_viec s WHERE s.tin_id = a.tin_id AND s.ngay > CURRENT_DATE
+       ORDER BY s.ngay, s.gio_bat_dau LIMIT 1)
+     FROM ung_tuyen a JOIN ho_so_sinh_vien p ON p.id = a.sinh_vien_id
+     WHERE a.tin_id = $1 AND p.nguoi_dung_id = $2 AND a.trang_thai = 'CHO_DUYET' ON CONFLICT DO NOTHING`,
+    [second.id, classmate]);
+
+  const inbox = [
+    [student, employer, 'UNG_TUYEN', 'Bạn đã được nhận', `${first.title}. Vào mục Ca làm để nhận ca.`, first.id, 200],
+    [student, employer, 'BINH_LUAN', 'Nguyễn Minh Tuấn đã trả lời', `${first.title}: “Em hủy trước ít nhất 12 tiếng trên ứng dụng là được.”`, first.id, 90],
+    [employer, classmate, 'UNG_TUYEN', 'Có đơn ứng tuyển mới', `${second.title}, chọn 1 ca`, second.id, 60],
+    [employer, admin, 'GAN_CO', 'Tin của bạn bị gắn cờ', `${second.title}. Lý do: Cần xác minh địa điểm làm việc`, second.id, 30],
+    [admin, student, 'GAN_CO', 'Bình luận bị gắn cờ', 'Đòi tiền hoặc đặt cọc: “Ai muốn nhận ca nhanh thì chuyển mình 200k giữ chỗ.”', second.id, 40],
+  ];
+  for (const [to, from, type, title, body, jobId, minutesAgo] of inbox) {
+    await queryFn(
+      `INSERT INTO thong_bao (nguoi_nhan_id, nguoi_gui_id, loai, tieu_de, noi_dung, tin_id, tao_luc)
+       VALUES ($1, $2, $3, $4, $5, $6, NOW() - make_interval(mins => $7::int))`,
+      [to, from, type, title, body, jobId, minutesAgo]);
+  }
+  await queryFn(
+    `INSERT INTO tin_da_luu (sinh_vien_id, tin_id)
+     SELECT id, $2 FROM ho_so_sinh_vien WHERE nguoi_dung_id = $1`, [student, first.id]);
+  await seedTimesheet(queryFn);
+}
+
+/**
+ * Hai ca để xem bảng công: một ca đang diễn ra hôm nay và một ca cũ có người quên ra ca, có người vắng.
+ * Máy chủ thử nghiệm gọi lại mỗi lần khởi động, nên mở demo ngày nào cũng có ca đang làm. Phần đã có thì bỏ qua.
+ */
+async function seedTimesheet(queryFn) {
+  const { rows: [who] } = await queryFn(
+    `SELECT (SELECT id FROM nguoi_dung WHERE email = 'ntd@nhombakhi.edu.vn') AS employer,
+       (SELECT id FROM nguoi_dung WHERE email = 'sinhvien@nhombakhi.edu.vn') AS student,
+       (SELECT id FROM nguoi_dung WHERE email = 'sv2@nhombakhi.edu.vn') AS classmate`);
+  const { employer, student, classmate } = who;
+  const { rows: [first] } = await queryFn(
+    `SELECT j.id,
+       EXISTS (SELECT 1 FROM danh_gia WHERE nguoi_gui_id = $1) AS "hasHistory",
+       EXISTS (SELECT 1 FROM ca_lam_viec s JOIN tin_tuyen_dung t ON t.id = s.tin_id WHERE t.ntd_id = j.ntd_id
+         AND (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh') BETWEEN s.ngay + s.gio_bat_dau AND s.ngay + s.gio_ket_thuc) AS running
+     FROM tin_tuyen_dung j JOIN nha_tuyen_dung e ON e.id = j.ntd_id
+     WHERE e.nguoi_dung_id = $1 AND j.trang_thai_duyet = 'DA_DUYET' AND j.ly_do_gan_co IS NULL ORDER BY j.id LIMIT 1`, [employer]);
+  if (!first || !student || !classmate) return;
+  const jobId = first.id;
+  const { rows: [job] } = await queryFn('SELECT vi_do AS lat, kinh_do AS lon FROM tin_tuyen_dung WHERE id = $1', [jobId]);
+  const profile = async (userId) => (await queryFn('SELECT id FROM ho_so_sinh_vien WHERE nguoi_dung_id = $1', [userId])).rows[0].id;
+  const people = [await profile(student), await profile(classmate)];
+  const addShift = async (day, start, end) => {
+    const { rows: [shift] } = await queryFn(
+      `INSERT INTO ca_lam_viec (tin_id, ngay, gio_bat_dau, gio_ket_thuc, so_nguoi_can, so_nguoi_da_nhan)
+       VALUES ($1, $2, $3, $4, 3, 2) RETURNING id`, [jobId, day, start, end]);
+    const claims = [];
+    for (const person of people) {
+      await queryFn(`INSERT INTO ung_tuyen (tin_id, sinh_vien_id, trang_thai) VALUES ($1, $2, 'DA_DUYET')
+        ON CONFLICT (tin_id, sinh_vien_id) DO UPDATE SET trang_thai = 'DA_DUYET'`, [jobId, person]);
+      claims.push((await queryFn('INSERT INTO nhan_ca (ca_id, sinh_vien_id) VALUES ($1, $2) RETURNING id',
+        [shift.id, person])).rows[0].id);
+    }
+    return claims;
+  };
+  const checkIn = (claimId, at) => queryFn(
+    `INSERT INTO cham_cong (nhan_ca_id, check_in_luc, vi_do_in, kinh_do_in) VALUES ($1, $2, $3, $4)`,
+    [claimId, at, job.lat, job.lon]);
+
+  // Giờ Việt Nam. Ca hôm nay bắt đầu một tiếng trước và không vắt qua nửa đêm.
+  const vn = new Date(Date.now() + 7 * 3600000);
+  const dayBefore = (n) => new Date(vn - n * 86400000).toISOString().slice(0, 10);
+  const hm = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  const start = Math.min(Math.max(0, Math.floor((vn.getUTCHours() * 60 + vn.getUTCMinutes()) / 30) * 30 - 60), 21 * 60);
+  if (!first.running) {
+    const [working] = await addShift(dayBefore(0), hm(start), hm(Math.min(start + 240, 1439)));
+    await checkIn(working, `${dayBefore(0)} ${hm(start)}:00+07`);
+  }
+  await queryFn(
+    `UPDATE ho_so_sinh_vien SET khu_vuc = 'Quận 1', luong_mong_muon = 30000, ngay_sinh = '2005-09-12',
+       nhom_viec_ids = ARRAY(SELECT j.nhom_id FROM tin_tuyen_dung j WHERE j.id = $2),
+       cach_nhan_tien = 'NGAN_HANG', noi_nhan_tien = 'Ngân hàng Mẫu', so_tai_khoan = '0000000025', chu_tai_khoan = 'TAI KHOAN MAU'
+     WHERE nguoi_dung_id = $1 AND cach_nhan_tien IS NULL`, [student, jobId]);
+  if (first.hasHistory) return;
+
+  const [forgot] = await addShift(dayBefore(3), '13:00', '17:00');
+  await checkIn(forgot, `${dayBefore(3)} 13:12:00+07`);
+
+  // Một ca đã xong và đã duyệt thì hai bên đánh giá nhau.
+  await queryFn(
+    `INSERT INTO danh_gia (nhan_ca_id, nguoi_gui_id, nguoi_nhan_id, sao, nhan_xet)
+     SELECT n.id, v.gui, v.nhan, v.sao, v.loi
+     FROM (SELECT n.id FROM nhan_ca n JOIN cham_cong c ON c.nhan_ca_id = n.id JOIN ca_lam_viec s ON s.id = n.ca_id
+       JOIN tin_tuyen_dung j ON j.id = s.tin_id JOIN nha_tuyen_dung e ON e.id = j.ntd_id
+       WHERE n.sinh_vien_id = $3 AND e.nguoi_dung_id = $1 AND c.trang_thai_duyet = 'DA_DUYET' ORDER BY n.id LIMIT 1) n
+     CROSS JOIN (VALUES ($1::int, $2::int, 5, 'Đúng giờ, nhanh nhẹn.'), ($2::int, $1::int, 4, 'Quản lý thân thiện.')) v(gui, nhan, sao, loi)`,
+    [employer, student, people[0]]);
 }
 
 async function runCli() {
@@ -637,4 +777,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { seedDatabase, seedLightDemo };
+module.exports = { seedDatabase, seedLightDemo, seedTimesheet };

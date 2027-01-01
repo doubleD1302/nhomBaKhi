@@ -71,7 +71,9 @@ final class JobLocation {
         LinearLayout field = new LinearLayout(host);
         search.addView(field,new LinearLayout.LayoutParams(0,-2,1));
         address = AppUi.addField(field,"Địa chỉ hoặc tọa độ");
-        address.setSingleLine();
+        address.setSingleLine(false);
+        address.setHorizontallyScrolling(false);
+        address.setMaxLines(3);
         address.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         address.setOnEditorActionListener((v,action,event) -> {
             if (action != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) return false;
@@ -87,7 +89,7 @@ final class JobLocation {
         File cache = new File(host.getCacheDir(),"job-map");
         Configuration.getInstance().setOsmdroidBasePath(cache);
         Configuration.getInstance().setOsmdroidTileCache(new File(cache,"tiles"));
-        Configuration.getInstance().setUserAgentValue("HakiJob/1.2.4 (" + host.getPackageName() + "; " + host.session.site + ")");
+        Configuration.getInstance().setUserAgentValue("HakiJob/1.3.0 (" + host.getPackageName() + "; " + host.session.site + ")");
         Configuration.getInstance().setExpirationExtendedDuration(7L*24*3600*1000);
         FrameLayout frame = new FrameLayout(host);
         panel.addView(frame,new LinearLayout.LayoutParams(-1,0,1));

@@ -1,160 +1,81 @@
 package com.nhomxx.parttime;
 
 import android.os.Bundle;
-import android.util.Log;
 
-import androidx.annotation.NonNull;
-
-import com.google.android.material.button.MaterialButton;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
-
+/** Quản trị viên xác minh và khóa nhà tuyển dụng. */
 public class EmployersActivity extends ReviewActivity {
-    private static final String TAG = "NHOMXX_Employers";
+    private static final String[][] FILTERS = {{"CHO_DUYET", "Chờ duyệt"}, {"DA_DUYET", "Đã duyệt"},
+            {"TU_CHOI", "Từ chối"}, {"BI_KHOA", "Bị khóa"}};
+    private static final String[] REJECT_REASONS = {"Giấy phép không mở được hoặc không khớp", "Sai mã số thuế",
+            "Thiếu địa chỉ hoặc thông tin liên hệ"};
+    private static final String[] BLOCK_REASONS = {"Lừa đảo sinh viên", "Nhiều tin vi phạm", "Hồ sơ giả mạo"};
 
-    private String currentStatus = "CHO_DUYET";
-    private final Map<String, MaterialButton> filterButtons = new LinkedHashMap<>();
+    private String filter = "CHO_DUYET";
 
-    @Override
-    protected void onReady(Bundle savedInstanceState) {
-        super.onReady(savedInstanceState);
-        titleView.setText("Duyệt công ty");
-
-        String[][] statuses = {
-                {"CHO_DUYET", "Chờ duyệt"},
-                {"DA_DUYET", "Đã duyệt"},
-                {"TU_CHOI", "Từ chối"},
-                {"BI_KHOA", "Bị khóa"}
-        };
-        for (String[] pair : statuses) {
-            String code = pair[0];
-            MaterialButton btn = addFilterChip(pair[1], code.equals(currentStatus), v -> {
-                if (code.equals(currentStatus)) return;
-                currentStatus = code;
-                updateFilterStyles();
-                loadItems();
-            });
-            filterButtons.put(code, btn);
-        }
-
+    @Override protected void onReady(Bundle state) {
+        super.onReady(state);
+        titleView.setText("Công ty");
+        setFilter("Lọc công ty", FILTERS, filter, picked -> {
+            filter = picked;
+            loadItems();
+        });
         loadItems();
     }
 
-    private void updateFilterStyles() {
-        for (Map.Entry<String, MaterialButton> entry : filterButtons.entrySet()) {
-            styleFilterButton(entry.getValue(), entry.getKey().equals(currentStatus));
-        }
-    }
-
-    @Override
-    protected void loadItems() {
-        showLoading();
-        Call<JsonObject> call = session.api.getAdminEmployers(currentStatus);
-        trackCall(call);
-        call.enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
-                if (call.isCanceled() || isDestroyed() || isFinishing() || response.code() == 401) return;
-                if (!response.isSuccessful() || response.body() == null) {
-                    showError(ApiClient.extractError(response));
-                    return;
-                }
-                JsonArray arr = response.body().has("employers") && response.body().get("employers").isJsonArray()
-                        ? response.body().getAsJsonArray("employers")
-                        : new JsonArray();
-
-                List<ReviewAdapter.ReviewRow> rows = new ArrayList<>();
-                for (JsonElement elem : arr) {
-                    if (!elem.isJsonObject()) continue;
-                    JsonObject obj = elem.getAsJsonObject();
-                    int id = numInt(obj, "id");
-                    String company = str(obj, "companyName");
-                    String title = company.isEmpty() ? ("NTD #" + id + " (Chưa điền tên công ty)") : company;
-
-                    StringBuilder sub = new StringBuilder();
-                    sub.append("MST: ").append(str(obj, "taxCode"));
-                    sub.append("\nĐịa chỉ: ").append(str(obj, "address"));
-                    sub.append("\nLiên hệ: ").append(str(obj, "contactName"))
-                            .append(" · ").append(str(obj, "email"));
-                    String phone = str(obj, "phone");
-                    if (!phone.isEmpty()) sub.append(" · ").append(phone);
-                    String licenseUrl = str(obj, "licenseUrl");
-                    if (!licenseUrl.isEmpty()) sub.append("\nGiấy phép: ").append(licenseUrl);
-                    String reason = str(obj, "rejectionReason");
-                    if (!reason.isEmpty()) sub.append("\nLý do: ").append(reason);
-
-                    List<ReviewAdapter.ActionSpec> actions = new ArrayList<>();
-                    boolean complete=!company.trim().isEmpty() && !str(obj,"taxCode").trim().isEmpty()
-                            && !str(obj,"address").trim().isEmpty() && AppUi.validLicense(licenseUrl);
-                    if (!complete && "CHO_DUYET".equals(currentStatus)) sub.append("\nHồ sơ chưa đủ điều kiện xác minh.");
-                    if (complete && !"DA_DUYET".equals(currentStatus) && !"BI_KHOA".equals(currentStatus)) {
-                        actions.add(new ReviewAdapter.ActionSpec("Duyệt", false, () ->
-                                showConfirmDialog("Duyệt nhà tuyển dụng",
-                                        "Xác nhận duyệt và xác minh \"" + title + "\"?",
-                                        "Duyệt", () -> submitReview(id, "APPROVE", ""))));
-                    }
-                    if ("CHO_DUYET".equals(currentStatus)) {
-                        actions.add(new ReviewAdapter.ActionSpec("Từ chối", true, () ->
-                                showReasonDialog("Từ chối hồ sơ NTD", "Nhập lý do từ chối...",
-                                        "Xác nhận từ chối", reasonText -> submitReview(id, "REJECT", reasonText))));
-                    }
-                    if (!"BI_KHOA".equals(currentStatus)) {
-                        actions.add(new ReviewAdapter.ActionSpec("Khóa tài khoản", true, () ->
-                                showReasonDialog("Khóa tài khoản NTD", "Nhập lý do khóa tài khoản...",
-                                        "Khóa tài khoản", reasonText -> submitReview(id, "BLOCK", reasonText))));
-                    }
-
-                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), str(obj, "status"), actions));
-                }
-                showRows(rows);
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
-                if (call.isCanceled()) return;
-                Log.w(TAG, "Load employers failed", t);
-                showError("Không thể tải danh sách nhà tuyển dụng. Kiểm tra mạng.");
-            }
+    @Override protected void loadItems() {
+        load(session.api.getAdminEmployers(filter), data -> {
+            List<ReviewAdapter.Row> rows = new ArrayList<>();
+            for (JsonElement item : data.getAsJsonArray("employers")) rows.add(row(item.getAsJsonObject()));
+            emptyText.setText("Không có công ty nào trong mục này");
+            showRows(rows);
         });
     }
 
-    private boolean submitting;
-    private void submitReview(int id, String decision, String reason) {
-        if (submitting) return;
-        submitting=true;
+    private ReviewAdapter.Row row(JsonObject company) {
+        int id = numInt(company, "id");
+        String name = str(company, "companyName"), status = str(company, "status");
+        String taxCode = str(company, "taxCode"), address = str(company, "address"), license = str(company, "licenseUrl");
+        boolean complete = !name.trim().isEmpty() && !taxCode.trim().isEmpty() && !address.trim().isEmpty() && AppUi.validLicense(license);
+
+        ReviewAdapter.Row row = new ReviewAdapter.Row(id, name.isEmpty() ? "Chưa điền tên công ty" : name,
+                "MST " + (taxCode.isEmpty() ? "chưa có" : taxCode) + "\n" + address, status);
+        StringBuilder details = new StringBuilder("\n").append(str(company, "contactName")).append("\n")
+                .append(str(company, "email"));
+        if (!str(company, "phone").isEmpty()) details.append("\n").append(str(company, "phone"));
+        if (!license.isEmpty()) details.append("\n\nGiấy phép: ").append(license);
+        if (!str(company, "rejectionReason").isEmpty()) details.append("\n\nLý do: ").append(str(company, "rejectionReason"));
+        row.details = details.toString();
+        if (!complete && "CHO_DUYET".equals(status)) row.flag = "Hồ sơ chưa đủ để xác minh";
+
+        if (complete && !"DA_DUYET".equals(status) && !"BI_KHOA".equals(status)) {
+            row.primary("Duyệt", () -> Sheet.confirm(this, "Xác minh công ty này?",
+                    name + "\n\nSau khi duyệt, tin của công ty được hiển thị cho sinh viên.",
+                    "Duyệt công ty", false, () -> review(id, "APPROVE", null)));
+        }
+        if ("CHO_DUYET".equals(status)) {
+            row.danger(R.drawable.ic_close, "Từ chối hồ sơ", () -> Sheet.reason(this, "Vì sao từ chối?",
+                    REJECT_REASONS, "Từ chối", why -> review(id, "REJECT", why)));
+        }
+        if (!"BI_KHOA".equals(status)) {
+            row.danger(R.drawable.ic_block, "Khóa tài khoản", () -> Sheet.reason(this, "Vì sao khóa tài khoản?",
+                    BLOCK_REASONS, "Khóa tài khoản", why -> review(id, "BLOCK", why)));
+        }
+        return row;
+    }
+
+    private void review(int id, String decision, String reason) {
         JsonObject body = new JsonObject();
         body.addProperty("decision", decision);
-        if (!reason.isEmpty()) {
-            body.addProperty("reason", reason);
-        }
-        session.api.reviewEmployer(id, body).enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
-                submitting=false;
-                if (call.isCanceled() || isDestroyed() || isFinishing() || response.code() == 401) return;
-                if (!response.isSuccessful()) {
-                    showToast(ApiClient.extractError(response));
-                    return;
-                }
-                showToast("Đã cập nhật hồ sơ nhà tuyển dụng.");
-                loadItems();
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
-                submitting=false;
-                showToast("Không thể kết nối máy chủ.");
-            }
+        if (reason != null) body.addProperty("reason", reason);
+        send(session.api.reviewEmployer(id, body), done -> {
+            showToast("Đã cập nhật công ty");
+            loadItems();
         });
     }
 }

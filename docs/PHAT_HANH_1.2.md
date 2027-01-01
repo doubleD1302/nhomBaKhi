@@ -1,4 +1,4 @@
-# HakiJob 1.2.4 · Chạy thử và phát hành
+# HakiJob 1.3.0 · Chạy thử và phát hành
 
 Bản dùng thử sử dụng dữ liệu giả trên máy tính và mã gói Android riêng. Phiên bản chính thức cần URL HTTPS, email và khóa sản xuất. Không tải AAB demo lên Google Play.
 
@@ -7,7 +7,7 @@ Bản dùng thử sử dụng dữ liệu giả trên máy tính và mã gói An
 1. Cài Node.js 24 LTS, Android Platform Tools và trình điều khiển USB phù hợp. Cho phép gỡ lỗi USB trên điện thoại thử nghiệm. Kiểm tra đúng thiết bị bằng `adb devices`.
 2. Trong PowerShell tại thư mục dự án hoặc gói bàn giao, chạy `.\tools\Start-Demo.ps1`. Nếu có nhiều thiết bị, thêm `-Serial MA_THIET_BI`. Script kết nối cổng 3000, cài thư viện khi còn thiếu, tạo cơ sở dữ liệu mẫu riêng và hiển thị ba tài khoản ở cửa sổ máy chủ. Giữ cửa sổ mở.
 3. Cài HakiJob Demo cho cả ba vai trò. Hai APK Admin và Client phục vụ yêu cầu nộp riêng. Admin nhận tài khoản quản trị hoặc nhà tuyển dụng. Client nhận tài khoản sinh viên. Không cần gỡ phiên bản trước.
-4. Mở `http://127.0.0.1:3000/ready` trên máy tính. Cần thấy demo, 1.2.4 và database ok. Nếu máy chủ đang chạy và vừa cắm lại USB, chỉ cần chạy `adb reverse tcp:3000 tcp:3000`. Khi kết thúc, nhấn Ctrl+C trong cửa sổ chạy máy chủ và dùng `adb reverse --remove tcp:3000` trên đúng thiết bị.
+4. Mở `http://127.0.0.1:3000/ready` trên máy tính. Cần thấy demo, 1.3.0 và database ok. Nếu máy chủ đang chạy và vừa cắm lại USB, chỉ cần chạy `adb reverse tcp:3000 tcp:3000`. Khi kết thúc, nhấn Ctrl+C trong cửa sổ chạy máy chủ và dùng `adb reverse --remove tcp:3000` trên đúng thiết bị.
 5. Quên mật khẩu trên bản cục bộ dùng mã hiện tại cửa sổ máy chủ. Không dùng địa chỉ cá nhân thật. Nút xóa tài khoản mở trang xác nhận, yêu cầu lại mật khẩu. Để thử xóa, hãy đăng ký tài khoản giả dùng riêng.
 
 ## Build lại trên Windows
@@ -29,7 +29,7 @@ Khóa ký demo ở `%LOCALAPPDATA%\HakiJob\signing`. Mật khẩu được Windo
 
 1. Theo [hướng dẫn Supabase và Render](DU_LIEU_THAT.md). Mẫu `render.yaml` dùng gói Free cho đồ án. Trước khi vận hành công khai, đánh giá dung lượng, sao lưu và chọn gói phù hợp.
 2. Đặt APP_ENV và NODE_ENV bằng production. Điền DATABASE_URL, JWT_SECRET ngẫu nhiên riêng, SUPPORT_EMAIL, RESEND_API_KEY và MAIL_FROM của miền đã xác minh trên Resend. Dùng DATABASE_CA khi đầu cuối PostgreSQL yêu cầu CA riêng. Để trống CORS_ORIGIN nếu không cần truy cập chéo nguồn từ web.
-3. Dùng Node.js 24 và `npm ci` trong backend. Trên Supabase, dùng công cụ `HakiJob-Cloud.ps1` một lần cho schema mới. Đặt `DATABASE_SCHEMA=hakijob_live` và cấp URL của vai trò `hakijob_api` cho Render. Các lệnh db:setup và db:upgrade dành cho mô hình public tách riêng. Khi nâng cấp, sao lưu và thử khôi phục trước. Không nạp mẫu vào dữ liệu thật.
+3. Dùng Node.js 24 và `npm ci` trong backend. Trên Supabase, dùng công cụ `HakiJob-Cloud.ps1` một lần cho schema mới. Đặt `DATABASE_SCHEMA=hakijob_live` và cấp URL của vai trò `hakijob_api` cho Render. Các lệnh db:setup và db:upgrade dành cho mô hình public tách riêng. Khi nâng cấp, sao lưu và thử khôi phục trước. Từ 1.2.4 lên 1.3.0, chạy `HakiJob-Cloud.ps1 -Action Upgrade` trước khi triển khai máy chủ mới. Không nạp mẫu vào dữ liệu thật.
 4. Chạy `npm start`, kiểm tra /ready và /health. Xem xét cảnh báo lỗi đăng nhập, chấm công, tính lương và gửi thư. Thử khôi phục tài khoản với hộp thư thật do nhóm kiểm soát. Thử từ chối kết nối CSDL khi chứng thư sai.
 5. Trước khi phát hành, xác nhận quy định vào sớm 15 phút, ra muộn 30 phút và cách xử lý giờ ngoài lịch với đơn vị sử dụng. Cấu hình bán kính GPS bằng CHECK_IN_RADIUS_METERS, mặc định 200 m.
 6. Dùng biến môi trường HAKI_KEY_FILE, HAKI_KEY_PASSWORD và HAKI_KEY_ALIAS cho khóa ký riêng hoặc khóa tải lên Play. Có thể đặt HAKI_ALIAS_PASSWORD nếu khác mật khẩu kho. Cấu hình biến trong kho bí mật của môi trường build. Lệnh `.\tools\Build-HakiJob.ps1 -Production -ApiUrl https://TEN-MIEN/api -Bundle` kiểm tra môi trường trước khi build. Bỏ `-Bundle` nếu cần APK. Kiểm tra chữ ký thật bằng apksigner và keytool. Giữ cùng khóa ký ứng dụng khi cập nhật.

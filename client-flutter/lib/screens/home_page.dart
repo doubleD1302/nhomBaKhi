@@ -3,12 +3,17 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import 'account_tools.dart';
+import '../state/notice_center.dart';
 import '../state/student_store.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/payout_sheet.dart';
+import '../widgets/sheets.dart';
 import '../widgets/task_bar.dart';
 import 'about_page.dart';
 import 'applications_page.dart';
+import 'job_detail_page.dart';
 import 'jobs_page.dart';
+import 'notifications_page.dart';
 import 'payroll_page.dart';
 import 'profile_page.dart';
 import 'shifts_page.dart';
@@ -30,7 +35,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final _enter = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 190), value: 1);
   late final _fade = _enter
@@ -43,6 +48,8 @@ class _HomePageState extends State<HomePage>
   final _schedule = GlobalKey<ShiftsPageState>();
   late final StudentStore _store;
   late final bool _ownsStore;
+  late final _notices =
+      NoticeCenter(widget.apiClient, onArrived: _onNotice, onUrgent: _onUrgent);
 
   static const List<String> _titles = [
     'Tìm việc làm',
@@ -57,10 +64,96 @@ class _HomePageState extends State<HomePage>
     super.initState();
     _ownsStore = widget._externalStore == null;
     _store = widget._externalStore ?? StudentStore();
+    WidgetsBinding.instance.addObserver(this);
+    _store.addListener(_notices.refreshAlerts);
+    _notices.start();
+  }
+
+  // Ứng dụng xuống nền thì ngừng hỏi máy chủ, mở lại thì hỏi ngay.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _notices.start();
+    } else {
+      _notices.pause();
+    }
+  }
+
+  /// Thông báo vừa tới: làm mới dữ liệu liên quan và hiện thanh báo.
+  void _onNotice(NoticeItem notice) {
+    if (!mounted) return;
+    _store.notifyApplicationSubmitted();
+    _store.notifyShiftUpdated();
+    showAppSnackBar(context, notice.title,
+        action:
+            SnackBarAction(label: 'Xem', onPressed: () => _openNotice(notice)));
+  }
+
+  void _onUrgent(AlertItem alert) {
+    if (!mounted) return;
+    showAppSnackBar(context, alert.title,
+        action:
+            SnackBarAction(label: 'Xem', onPressed: () => _openAlert(alert)));
+  }
+
+  Future<void> _openAlert(AlertItem alert) async {
+    if (!mounted) return;
+    final jobId = alert.jobId;
+    switch (alert.target) {
+      case 'SHIFTS':
+        _selectTab(2);
+        _schedule.currentState?.showSchedule();
+      case 'PAYROLL':
+        _selectTab(3);
+      case 'PAYOUT':
+        final saved =
+            await editPayout(context, widget.apiClient, const PayoutMethod());
+        if (saved == null || !mounted) return;
+        _store.notifyShiftUpdated();
+        showAppSnackBar(context, 'Nhận lương qua ${saved.summary}.');
+      case 'JOB' when jobId != null:
+        Navigator.of(context).push(MaterialPageRoute<void>(
+            settings: RouteSettings(arguments: _tabs),
+            builder: (_) =>
+                JobDetailPage(apiClient: widget.apiClient, jobId: jobId)));
+    }
+  }
+
+  Future<void> _openInbox() async {
+    final notice = await Navigator.of(context).push<NoticeItem>(
+        MaterialPageRoute(
+            settings: RouteSettings(arguments: _tabs),
+            builder: (_) => NotificationsPage(apiClient: widget.apiClient)));
+    await _notices.refresh();
+    if (notice != null) _openNotice(notice);
+  }
+
+  /// Mỗi loại thông báo mở đúng nơi cần xem.
+  void _openNotice(NoticeItem notice) {
+    if (!mounted) return;
+    final jobId = notice.jobId;
+    switch (notice.type) {
+      case 'UNG_TUYEN':
+        _selectTab(1);
+      case 'CA_LAM':
+        _selectTab(2);
+      case 'LUONG':
+        _selectTab(3);
+      case _ when jobId != null:
+        Navigator.of(context).push(MaterialPageRoute<void>(
+            settings: RouteSettings(arguments: _tabs),
+            builder: (_) => JobDetailPage(
+                apiClient: widget.apiClient,
+                jobId: jobId,
+                showComments: notice.type == 'BINH_LUAN')));
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _store.removeListener(_notices.refreshAlerts);
+    _notices.dispose();
     _enter.dispose();
     if (_ownsStore) {
       _store.dispose();
@@ -69,24 +162,12 @@ class _HomePageState extends State<HomePage>
   }
 
   Future<void> _confirmLogout() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Đăng xuất'),
-        content: const Text('Bạn có chắc chắn muốn đăng xuất khỏi tài khoản?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Đăng xuất'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
+    final confirmed = await confirmSheet(context,
+        title: 'Đăng xuất?',
+        note: widget.apiClient.currentUser?.email ?? '',
+        action: 'Đăng xuất',
+        danger: true);
+    if (confirmed) {
       await widget.onLogout();
     }
   }
@@ -109,7 +190,33 @@ class _HomePageState extends State<HomePage>
     if (!MediaQuery.disableAnimationsOf(context)) _enter.forward(from: 0);
   }
 
-  Future<void> _handleMenuAction(String value) async {
+  Future<void> _openMenu() async {
+    final user = widget.apiClient.currentUser;
+    final name = user?.fullName.trim() ?? '';
+    final value = await optionSheet<String>(context,
+        title: name.isEmpty ? 'Tùy chọn' : name,
+        note: user?.email,
+        options: [
+          SheetOption(
+              'toggle_theme', _store.isDarkMode ? 'Chế độ sáng' : 'Chế độ tối',
+              icon: _store.isDarkMode
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined),
+          const SheetOption('blocked', 'Nhà tuyển dụng đã chặn',
+              icon: Icons.block_rounded),
+          const SheetOption('privacy', 'Quyền riêng tư',
+              icon: Icons.lock_outline_rounded),
+          const SheetOption('about', 'Giới thiệu ứng dụng',
+              icon: Icons.info_outline_rounded),
+          if (kDebugMode)
+            const SheetOption('api_config', 'Cấu hình máy chủ API',
+                icon: Icons.settings_outlined),
+          const SheetOption('delete', 'Xóa tài khoản',
+              icon: Icons.delete_outline_rounded, danger: true),
+          const SheetOption('logout', 'Đăng xuất',
+              icon: Icons.logout_rounded, danger: true),
+        ]);
+    if (!mounted || value == null) return;
     switch (value) {
       case 'toggle_theme':
         await _store.toggleThemeMode();
@@ -136,16 +243,14 @@ class _HomePageState extends State<HomePage>
 
   @override
   Widget build(BuildContext context) {
-    final user = widget.apiClient.currentUser;
-    final scheme = Theme.of(context).colorScheme;
-    final name = user?.fullName.trim() ?? '';
-
     final pages = [
       JobsPage(
           apiClient: widget.apiClient,
           store: _store,
           tabs: _tabs,
           nextShift: _nextShift,
+          notices: _notices,
+          onAlert: _openAlert,
           openSchedule: () {
             _selectTab(2);
             _schedule.currentState?.showSchedule();
@@ -155,164 +260,42 @@ class _HomePageState extends State<HomePage>
           key: _schedule,
           apiClient: widget.apiClient,
           store: _store,
+          tabs: _tabs,
           onNextShift: (shift) => setState(() => _nextShift = shift)),
-      PayrollPage(apiClient: widget.apiClient),
+      PayrollPage(apiClient: widget.apiClient, store: _store),
       ProfilePage(apiClient: widget.apiClient, store: _store),
     ];
 
     return Scaffold(
       appBar: AppBar(
-        centerTitle: _selectedIndex == 0,
-        leading: Builder(
-          builder: (ctx) => IconButton(
-            tooltip: 'Menu',
-            onPressed: () => Scaffold.of(ctx).openDrawer(),
-            icon: const Icon(Icons.menu_rounded),
-          ),
-        ),
+        titleSpacing: 16,
+        toolbarHeight: 52,
         title: FittedBox(
             fit: BoxFit.scaleDown,
             child: _selectedIndex == 0
                 ? const HakiWordmark()
                 : Text(_titles[_selectedIndex])),
         actions: [
-          PopupMenuButton<String>(
-            tooltip: 'Tùy chọn',
-            onSelected: _handleMenuAction,
-            itemBuilder: (context) => [
-              PopupMenuItem<String>(
-                value: 'toggle_theme',
-                child: Text(
-                  _store.isDarkMode ? 'Chế độ sáng' : 'Chế độ tối',
-                ),
-              ),
-              if (kDebugMode)
-                const PopupMenuItem<String>(
-                  value: 'api_config',
-                  child: Text('Cấu hình máy chủ API'),
-                ),
-              const PopupMenuItem<String>(
-                value: 'about',
-                child: Text('Giới thiệu ứng dụng'),
-              ),
-              const PopupMenuItem<String>(
-                  value: 'blocked', child: Text('Nhà tuyển dụng đã chặn')),
-              const PopupMenuItem<String>(
-                  value: 'privacy', child: Text('Quyền riêng tư')),
-              const PopupMenuItem<String>(
-                  value: 'delete', child: Text('Xóa tài khoản')),
-              const PopupMenuDivider(),
-              PopupMenuItem<String>(
-                value: 'logout',
-                child: Text(
-                  'Đăng xuất',
-                  style: TextStyle(color: scheme.error),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-      drawer: NavigationDrawer(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) {
-          Navigator.of(context).pop();
-          _selectTab(index);
-        },
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 28, 16, 20),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              CircleAvatar(
-                  radius: 28,
-                  backgroundColor: scheme.primary,
-                  foregroundColor: scheme.onPrimary,
-                  child: Text(
-                      name.isEmpty
-                          ? 'SV'
-                          : name.split(' ').last.characters.first.toUpperCase(),
-                      style: const TextStyle(
-                          fontSize: 22, fontWeight: FontWeight.bold))),
-              const SizedBox(height: 14),
-              Text(name.isEmpty ? 'Sinh viên' : name,
-                  style: Theme.of(context).textTheme.titleLarge),
-              Text(user?.email ?? '',
-                  style: Theme.of(context).textTheme.bodySmall),
-            ]),
-          ),
-          const Divider(indent: 20, endIndent: 20),
-          const SizedBox(height: 8),
-          const NavigationDrawerDestination(
-            icon: Icon(Icons.work_outline_rounded),
-            label: Text('Tìm việc làm'),
-          ),
-          const NavigationDrawerDestination(
-            icon: Icon(Icons.description_outlined),
-            label: Text('Đơn ứng tuyển'),
-          ),
-          const NavigationDrawerDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            label: Text('Ca làm & Chấm công GPS'),
-          ),
-          const NavigationDrawerDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            label: Text('Bảng lương'),
-          ),
-          const NavigationDrawerDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            label: Text('Hồ sơ & Lịch rảnh'),
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Divider(),
-          ),
-          ListTile(
-            leading: Icon(
-              _store.isDarkMode ? Icons.light_mode : Icons.dark_mode,
+          ListenableBuilder(
+            listenable: _notices,
+            builder: (_, __) => IconButton(
+              tooltip: _notices.unread == 0
+                  ? 'Thông báo'
+                  : 'Thông báo, ${_notices.unread} chưa đọc',
+              onPressed: _openInbox,
+              icon: Badge.count(
+                  count: _notices.unread,
+                  isLabelVisible: _notices.unread > 0,
+                  child: Icon(_notices.unread > 0
+                      ? Icons.notifications_rounded
+                      : Icons.notifications_none_rounded)),
             ),
-            title: Text(
-              _store.isDarkMode ? 'Giao diện sáng' : 'Giao diện tối',
-            ),
-            onTap: () {
-              Navigator.of(context).pop();
-              _store.toggleThemeMode();
-            },
           ),
-          if (kDebugMode)
-            ListTile(
-              leading: const Icon(Icons.settings_outlined),
-              title: const Text('Cấu hình API'),
-              subtitle: Text(
-                widget.apiClient.effectiveBaseUrl,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              onTap: () {
-                Navigator.of(context).pop();
-                _openApiConfigDialog();
-              },
-            ),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: const Text('Giới thiệu ứng dụng'),
-            onTap: () {
-              Navigator.of(context).pop();
-              Navigator.of(context)
-                  .pushNamed(AboutPage.routeName, arguments: _tabs);
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.logout_rounded, color: scheme.error),
-            title: Text(
-              'Đăng xuất',
-              style: TextStyle(color: scheme.error),
-            ),
-            onTap: () {
-              Navigator.of(context).pop();
-              _confirmLogout();
-            },
-          ),
+          IconButton(
+              tooltip: 'Tùy chọn',
+              onPressed: _openMenu,
+              icon: const Icon(Icons.more_horiz_rounded)),
+          const SizedBox(width: 4),
         ],
       ),
       body: SafeArea(

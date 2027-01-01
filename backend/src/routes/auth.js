@@ -57,12 +57,7 @@ router.post('/login', asyncHandler(async (req, res) => {
       || !(await bcrypt.compare(password, user.mat_khau_hash))) {
     return res.status(401).json({ loi: 'Email hoặc mật khẩu không đúng' });
   }
-  const token = jwt.sign(
-    { id: user.id, vaiTro: user.vai_tro, phien: user.phien },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '12h' },
-  );
-  res.json({ token, user: publicUser(user) });
+  res.json({ token: kyToken(user.id, user.vai_tro, user.phien), user: publicUser(user) });
 }));
 
 router.get('/me', xacThuc, asyncHandler(async (req, res) => {
@@ -73,6 +68,22 @@ router.get('/me', xacThuc, asyncHandler(async (req, res) => {
   );
   if (!result.rows[0]) return res.status(401).json({ loi: 'Tài khoản không còn tồn tại' });
   res.json({ user: publicUser(result.rows[0]) });
+}));
+
+const kyToken = (id, vaiTro, phien) => jwt.sign(
+  { id, vaiTro, phien }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '12h' });
+
+// Máy đang dùng nhận token mới để không phải đăng nhập lại.
+router.patch('/password', xacThuc, asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  const vua = (v) => typeof v === 'string' && v && Buffer.byteLength(v, 'utf8') <= 72;
+  if (!vua(currentPassword) || !vua(newPassword) || newPassword.length < 8) {
+    return res.status(400).json({ loi: 'Mật khẩu mới cần ít nhất 8 ký tự, tối đa 72 byte.' });
+  }
+  if (currentPassword === newPassword) return res.status(400).json({ loi: 'Mật khẩu mới phải khác mật khẩu cũ.' });
+  const phien = await accounts.changePassword(req.nguoiDung.id, currentPassword, newPassword);
+  if (phien === null) return res.status(400).json({ loi: 'Mật khẩu hiện tại không đúng.' });
+  res.json({ token: kyToken(req.nguoiDung.id, req.nguoiDung.vaiTro, phien) });
 }));
 
 function publicUser(user) {

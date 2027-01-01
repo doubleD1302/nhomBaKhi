@@ -13,7 +13,7 @@ if ($CloudUsb) {
   if ($Online -and ($Production -or $Bundle)) { throw 'Online classroom builds are APK only.' }
   if ($Edition -ne 'all' -or $ApiUrl -notmatch '^https://[a-zA-Z0-9.-]+(:[0-9]+)?/api$') { throw 'Production needs a separate HTTPS API.' }
   $ready = Invoke-RestMethod -Uri ($ApiUrl -replace '/api$', '/ready') -TimeoutSec 90 -MaximumRedirection 0
-  if ($ready.status -ne 'ready' -or $ready.environment -ne 'production' -or $ready.version -ne '1.2.4' -or $ready.database -ne 'ok') { throw 'Server is not ready for production.' }
+  if ($ready.status -ne 'ready' -or $ready.environment -ne 'production' -or $ready.version -ne '1.3.0' -or $ready.database -ne 'ok') { throw 'Server is not ready for production.' }
   $flags += "--dart-define=API_BASE_URL=$ApiUrl"
   if ($Online) {
     if ($ready.passwordRecovery -isnot [bool]) { throw 'Missing HakiJob password recovery setting.' }

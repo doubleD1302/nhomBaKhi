@@ -12,9 +12,14 @@ process.env.APP_ENV = 'demo';
 process.env.HAKIJOB_LOCAL_DEMO = '1';
 const { pool } = require('../src/db');
 const app = require('../src/app');
-const { seedDatabase, seedLightDemo } = require('./seed-api-v1');
+const { seedDatabase, seedLightDemo, seedTimesheet } = require('./seed-api-v1');
 
 const ALL_TABLES = [
+  'danh_gia',
+  'thong_bao',
+  'binh_luan',
+  'tin_da_luu',
+  'ung_tuyen_ca',
   'bao_cao_lua_dao',
   'bang_luong',
   'cham_cong',
@@ -57,7 +62,9 @@ async function start() {
     console.log('Created API v1 schema in local PGlite.');
   }
 
-  await db.exec(await fs.readFile(path.join(__dirname, '../database/api-v1/upgrade-1.2.sql'), 'utf8'));
+  for (const file of ['upgrade-1.2.sql', 'upgrade-1.3.sql']) {
+    await db.exec(await fs.readFile(path.join(__dirname, '../database/api-v1', file), 'utf8'));
+  }
   await require('../src/environment').bindDatabase({ query });
   const useFullSeed = process.env.SEED_MODE === 'full';
   const seedResult = useFullSeed
@@ -67,6 +74,8 @@ async function start() {
     console.log(useFullSeed
       ? 'Seeded full R18 volume data into local PGlite.'
       : 'Seeded light demo data into local PGlite.');
+  } else {
+    await seedTimesheet(query); // Dữ liệu cũ vẫn giữ, chỉ thêm ca đang diễn ra hôm nay.
   }
 
   const devApp = express();

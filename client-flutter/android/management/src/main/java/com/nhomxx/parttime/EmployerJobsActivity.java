@@ -1,5 +1,6 @@
 package com.nhomxx.parttime;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.Manifest;
 import androidx.activity.OnBackPressedCallback;
@@ -30,13 +31,6 @@ public class EmployerJobsActivity extends ReviewActivity {
 
     String coverKey(int id) { return "job:" + session.getEmail() + ":" + id; }
 
-    private static final String TAG = "NHOMXX_EmployerJobs";
-
-    @Override
-    protected int itemIcon() {
-        return R.drawable.ic_admin_jobs;
-    }
-
     @Override
     protected boolean canOpen(Session session) {
         return session.isEmployer();
@@ -46,7 +40,8 @@ public class EmployerJobsActivity extends ReviewActivity {
     protected void onReady(Bundle savedInstanceState) {
         super.onReady(savedInstanceState);
         titleView.setText("Tin của tôi");
-        addFilterChip("＋  Đăng tin", true, v -> openCreateJobFlow());
+        emptyText.setText("Chưa có tin nào. Bấm Đăng tin để bắt đầu.");
+        setHeaderAction(R.drawable.ic_add, "Đăng tin", this::openCreateJobFlow);
         getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 if (editor == null) finish();
@@ -59,94 +54,54 @@ public class EmployerJobsActivity extends ReviewActivity {
 
     @Override
     protected void loadItems() {
-        showLoading();
-        Call<JsonArray> call = session.api.getMyJobs();
-        trackCall(call);
-        call.enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<JsonArray> call, @NonNull Response<JsonArray> response) {
-                if (response.code() == 401) return;
-                if (!response.isSuccessful() || response.body() == null) {
-                    showError(ApiClient.extractError(response));
-                    return;
-                }
-                List<ReviewAdapter.ReviewRow> rows = new ArrayList<>();
-                for (JsonElement elem : response.body()) {
-                    if (!elem.isJsonObject()) continue;
-                    JsonObject obj = elem.getAsJsonObject();
-                    int id = numInt(obj, "id");
-                    String title = str(obj, "title");
-                    String reason = str(obj, "rejectionReason");
-
-                    StringBuilder sub = new StringBuilder();
-                    String createdAt = str(obj, "createdAt");
-                    if (!createdAt.isEmpty()) sub.append(AppUi.localTimestamp(createdAt)).append("\n");
-                    sub.append("Mã tin: #").append(id);
-                    if (!reason.isEmpty()) sub.append("\nLý do từ chối/gỡ: ").append(reason);
-
-                    String key = coverKey(id);
-                    ReviewAdapter.ActionSpec photo = new ReviewAdapter.ActionSpec("Ảnh tin tuyển dụng", false,
-                            () -> photos.edit(key,"Ảnh tin tuyển dụng",1024,adapter::notifyDataSetChanged));
-                    ReviewAdapter.ReviewRow row = new ReviewAdapter.ReviewRow(id,title,sub.toString(),
-                            str(obj,"status"),java.util.Collections.singletonList(photo));
-                    row.cover = view -> photos.bind(view,key,0);
-                    rows.add(row);
-                }
-                showRows(rows);
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<JsonArray> call, @NonNull Throwable t) {
-                if (call.isCanceled()) return;
-                Log.w(TAG, "Load employer jobs failed", t);
-                showError("Không thể tải danh sách tin tuyển dụng của bạn.");
-            }
+        load(session.api.getMyJobs(), data -> {
+            List<ReviewAdapter.Row> rows = new ArrayList<>();
+            for (JsonElement item : data) rows.add(row(item.getAsJsonObject()));
+            showRows(rows);
         });
     }
 
-    private boolean loadingForm;
+    private ReviewAdapter.Row row(JsonObject job) {
+        int id = numInt(job, "id"), questions = numInt(job, "commentCount");
+        String status = str(job, "status"), flag = str(job, "flagReason"), reason = str(job, "rejectionReason");
+        String photo = coverKey(id);
+        ReviewAdapter.Row row = new ReviewAdapter.Row(id, str(job, "title"), formatVnd(numInt(job, "hourlyWage"))
+                + "/giờ  ·  " + numInt(job, "applicationCount") + " đơn", status);
+        row.shifts = job.getAsJsonArray("shifts");
+        row.cover = view -> photos.bind(view, photo, 0);
+        if (!flag.isEmpty()) row.flag = "Bị gắn cờ: " + flag;
+        else if (!reason.isEmpty()) row.flag = reason;
+
+        if ("DA_DUYET".equals(status)) {
+            row.menu(R.drawable.ic_comment, questions == 0 ? "Hỏi đáp" : "Hỏi đáp (" + questions + ")",
+                    () -> startActivity(new Intent(this, CommentsActivity.class).putExtra(CommentsActivity.JOB_ID, id)));
+        }
+        if ("DA_DUYET".equals(status) || "CHO_DUYET".equals(status)) {
+            row.menu(R.drawable.ic_add, "Thêm ca", () -> {
+                startActivity(new Intent(this, EmployerShiftsActivity.class)
+                        .putExtra("compose", true).putExtra(CommentsActivity.JOB_ID, id));
+                finish();
+            });
+        }
+        if (!"DA_GO".equals(status)) {
+            row.menu(R.drawable.ic_photo, "Ảnh tin",
+                    () -> photos.edit(photo, "Ảnh tin tuyển dụng", 1024, adapter::notifyDataSetChanged));
+        }
+        return row;
+    }
+
     private void openCreateJobFlow() {
-        if (loadingForm || editor!=null) return;
-        loadingForm=true;
-        filterContainer.getChildAt(0).setEnabled(false);
-        ((android.widget.Button)filterContainer.getChildAt(0)).setText("Đang mở…");
-        session.api.getCategories().enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<JsonArray> call, @NonNull Response<JsonArray> response) {
-                if (isFinishing() || isDestroyed()) return;
-                formReady();
-                if (!response.isSuccessful() || response.body() == null || response.body().isEmpty()) {
-                    showToast("Chưa có nhóm việc nào trên hệ thống.");
-                    return;
-                }
-                List<Integer> catIds = new ArrayList<>();
-                List<String> catNames = new ArrayList<>();
-                for (JsonElement elem : response.body()) {
-                    if (!elem.isJsonObject()) continue;
-                    JsonObject obj = elem.getAsJsonObject();
-                    catIds.add(numInt(obj, "id"));
-                    catNames.add(str(obj, "name"));
-                }
-                if (catIds.isEmpty()) {
-                    showToast("Chưa có nhóm việc hợp lệ.");
-                    return;
-                }
-                editor=new JobEditor(EmployerJobsActivity.this,catIds,catNames);
+        if (editor != null) return;
+        send(session.api.getCategories(), data -> {
+            List<Integer> ids = new ArrayList<>();
+            List<String> names = new ArrayList<>();
+            for (JsonElement item : data) {
+                ids.add(numInt(item.getAsJsonObject(), "id"));
+                names.add(str(item.getAsJsonObject(), "name"));
             }
-
-            @Override
-            public void onFailure(@NonNull Call<JsonArray> call, @NonNull Throwable t) {
-                if (isFinishing() || isDestroyed()) return;
-                formReady();
-                showToast("Không thể tải danh sách nhóm việc.");
-            }
+            if (ids.isEmpty()) showToast("Chưa có nhóm việc nào trên hệ thống.");
+            else if (editor == null) editor = new JobEditor(this, ids, names);
         });
-    }
-
-    private void formReady() {
-        loadingForm=false;
-        filterContainer.getChildAt(0).setEnabled(true);
-        ((android.widget.Button)filterContainer.getChildAt(0)).setText("＋  Đăng tin");
     }
 
     void closeForm(boolean refresh) {

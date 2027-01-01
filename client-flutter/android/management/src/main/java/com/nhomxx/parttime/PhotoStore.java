@@ -11,7 +11,6 @@ import android.util.AtomicFile;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.Toast;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -184,15 +183,14 @@ public final class PhotoStore {
             if (error) error();
             else refresh.run();
         };
-        new MaterialAlertDialogBuilder(host).setTitle(title)
-                .setMessage("Ảnh chỉ hiện trên thiết bị này.")
-                .setNegativeButton("Hủy",null)
-                .setNeutralButton(existing ? "Xóa ảnh" : null, (d,w) -> save(key,null,saved))
-                .setPositiveButton(existing ? "Đổi ảnh" : "Chọn ảnh", (d,w) ->
-                        pick(pixels, (bytes,failed) -> {
-                            if (failed) error();
-                            else if (bytes != null) save(key,bytes,saved);
-                        })).show();
+        Sheet sheet = new Sheet((ManagementActivity) host, title).note("Ảnh chỉ hiện trên thiết bị này.");
+        sheet.option(R.drawable.ic_photo, existing ? "Đổi ảnh" : "Chọn ảnh", false, () ->
+                pick(pixels, (bytes,failed) -> {
+                    if (failed) error();
+                    else if (bytes != null) save(key,bytes,saved);
+                }));
+        if (existing) sheet.option(R.drawable.ic_trash, "Xóa ảnh", true, () -> save(key,null,saved));
+        sheet.show();
     }
 
     void error() {

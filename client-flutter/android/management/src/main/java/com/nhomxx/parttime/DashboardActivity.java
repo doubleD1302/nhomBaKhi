@@ -2,402 +2,240 @@ package com.nhomxx.parttime;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.util.Log;
+import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
-import androidx.annotation.NonNull;
 import androidx.activity.OnBackPressedCallback;
-import androidx.appcompat.app.AlertDialog;
+import androidx.annotation.NonNull;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+import java.util.TimeZone;
+import java.util.function.Consumer;
 
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
+/** Trang chủ của quản trị viên và nhà tuyển dụng. */
 public class DashboardActivity extends ManagementActivity {
-    private static final String TAG = "NHOMXX_Dashboard";
+    private static final long STALE_MS = 45_000;
 
-    private long lastLoad, revision=-1;
+    private final List<Call<?>> calls = new ArrayList<>();
+    private SwipeRefreshLayout swipe;
+    private TextView problem;
+    private NoticeBell bell;
+    private long lastLoad, revision = -1;
     private int waiting;
     private boolean failed;
-    private TextView dashboardHeading;
-    private TextView dashboardStats;
-    private TextView statPendingEmployers;
-    private TextView statPendingJobs;
-    private TextView statOpenReports;
-    private TextView statActiveJobs;
-    private TextView employerCompanyName;
-    private TextView employerStatusBadge;
-    private TextView employerVerifiedText;
-    private TextView employerRejectionText;
-    private TextView statEmpJobs;
-    private TextView statEmpShifts;
-    private TextView statEmpPendingApps;
-    private Call<JsonObject> activeCall;
-    private Call<JsonArray> empJobsCall;
-    private Call<JsonArray> empShiftsCall;
-    private Call<JsonArray> empAppsCall;
 
-    @Override
-    protected boolean canOpen(Session session) {
-        return session.isAdmin() || session.isEmployer();
-    }
+    @Override protected boolean canOpen(Session session) { return session.isAdmin() || session.isEmployer(); }
 
-    @Override
-    protected void onReady(Bundle savedInstanceState) {
-        AppUi.showScreen(this, session.isAdmin() ? R.layout.activity_dashboard
-                : R.layout.activity_employer_dashboard);
+    @Override protected void onReady(Bundle state) {
+        AppUi.showScreen(this, session.isAdmin() ? R.layout.activity_dashboard : R.layout.activity_employer_dashboard);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                moveTaskToBack(true);
-            }
+            @Override public void handleOnBackPressed() { moveTaskToBack(true); }
         });
-        dashboardStats = findViewById(R.id.dashboardStats);
-        dashboardHeading = findViewById(R.id.dashboardHeading);
-
-        Button refreshButton = findViewById(R.id.refreshDashboardButton);
-        Button logoutButton = findViewById(R.id.logoutButton);
-
-        refreshButton.setOnClickListener(v -> loadOverview());
-        logoutButton.setOnClickListener(v -> confirmLogout());
-
-        if (session.isAdmin()) {
-            statPendingEmployers = findViewById(R.id.statPendingEmployers);
-            statPendingJobs = findViewById(R.id.statPendingJobs);
-            statOpenReports = findViewById(R.id.statOpenReports);
-            statActiveJobs = findViewById(R.id.statActiveJobs);
-            dashboardHeading.setText(session.getFullName().isEmpty() ? session.getEmail() : session.getFullName());
-            bindAdminButtons();
-        } else {
-            employerCompanyName = findViewById(R.id.employerCompanyName);
-            employerStatusBadge = findViewById(R.id.employerStatusBadge);
-            employerVerifiedText = findViewById(R.id.employerVerifiedText);
-            employerRejectionText = findViewById(R.id.employerRejectionText);
-            statEmpJobs = findViewById(R.id.statEmpJobs);
-            statEmpShifts = findViewById(R.id.statEmpShifts);
-            statEmpPendingApps = findViewById(R.id.statEmpPendingApps);
-            dashboardHeading.setText(session.getFullName().isEmpty() ? "Tuyển dụng" : session.getFullName());
-            bindEmployerButtons();
-        }
+        setText(R.id.dashboardGreeting, session.isAdmin() ? "Quản trị viên" : "Nhà tuyển dụng");
+        setText(R.id.dashboardHeading, session.getFullName().isEmpty() ? session.getEmail() : session.getFullName());
+        problem = findViewById(R.id.dashboardStats);
+        problem.setOnClickListener(v -> loadOverview());
+        swipe = findViewById(R.id.dashboardSwipe);
+        swipe.setColorSchemeColors(getColor(session.isAdmin() ? R.color.brand : R.color.forest));
+        swipe.setOnRefreshListener(this::loadOverview);
+        bell = new NoticeBell(this, this::loadOverview);
+        findViewById(R.id.menuButton).setOnClickListener(v -> showMenu());
+        if (session.isAdmin()) bindAdmin();
+        else bindEmployer();
     }
 
-    @Override
-    protected void onResume() {
+    private void bindAdmin() {
+        open(R.id.kpiEmployersCard, new Intent(this, EmployersActivity.class));
+        open(R.id.kpiJobsCard, new Intent(this, JobsActivity.class));
+        open(R.id.kpiReportsCard, new Intent(this, ReportsActivity.class));
+        open(R.id.kpiActiveJobsCard, new Intent(this, JobsActivity.class).putExtra(JobsActivity.SHOW_APPROVED, true));
+        open(R.id.timeRecordsButton, new Intent(this, TimeRecordsActivity.class));
+        open(R.id.payrollButton, new Intent(this, PayrollActivity.class));
+    }
+
+    private void bindEmployer() {
+        open(R.id.employerCompanyCard, new Intent(this, EmployerProfileActivity.class));
+        open(R.id.kpiEmpPendingAppsCard, new Intent(this, EmployerApplicationsActivity.class).putExtra("pending", true));
+        open(R.id.kpiEmpJobsCard, new Intent(this, EmployerJobsActivity.class));
+        open(R.id.kpiEmpShiftsCard, new Intent(this, EmployerShiftsActivity.class));
+        open(R.id.wageSheetButton, new Intent(this, WageSheetActivity.class));
+    }
+
+    private void open(int view, Intent screen) { findViewById(view).setOnClickListener(v -> startActivity(screen)); }
+
+    private void setText(int view, String text) { ((TextView) findViewById(view)).setText(text); }
+
+    private void showMenu() {
+        Sheet sheet = new Sheet(this, session.getFullName().isEmpty() ? "Tài khoản" : session.getFullName())
+                .note(session.getEmail());
+        if (session.isAdmin()) sheet.option(R.drawable.ic_admin_category, "Thêm nhóm việc", false, this::addCategory);
+        sheet.option(R.drawable.ic_logout, "Đăng xuất", true, () -> session.end(Session.LOGGED_OUT)).show();
+    }
+
+    private void addCategory() {
+        Sheet.ask(this, "Thêm nhóm việc", "Tên nhóm việc, ví dụ Pha chế", "Thêm", 100, name -> {
+            JsonObject body = new JsonObject();
+            body.addProperty("name", name);
+            send(session.api.createCategory(body), done -> toast("Đã thêm nhóm việc " + name));
+        });
+    }
+
+    @Override protected void onResume() {
         super.onResume();
-        if (session != null && session == Session.current() && !isFinishing()) {
-            if (session.isEmployer()) photos.bind(findViewById(R.id.companyLogo),logoKey(),R.drawable.storefront);
-            if (session.changes.get()!=revision || android.os.SystemClock.elapsedRealtime()-lastLoad>45000 || failed)
-                loadOverview();
-        }
+        if (session == null || session != Session.current() || isFinishing()) return;
+        if (session.isEmployer()) photos.bind(findViewById(R.id.companyLogo), logoKey(), R.drawable.storefront);
+        boolean stale = android.os.SystemClock.elapsedRealtime() - lastLoad > STALE_MS;
+        if (session.changes.get() != revision || stale || failed) loadOverview();
+        bell.start();
     }
 
-    @Override
-    protected void onDestroy() {
-        cancelActiveCalls();
+    @Override protected void onPause() {
+        if (bell != null) bell.stop();
+        super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        cancelCalls();
         super.onDestroy();
     }
 
-    private void cancelActiveCalls() {
-        if (activeCall != null) activeCall.cancel();
-        if (empJobsCall != null) empJobsCall.cancel();
-        if (empShiftsCall != null) empShiftsCall.cancel();
-        if (empAppsCall != null) empAppsCall.cancel();
-    }
-
-    private void bindAdminButtons() {
-        findViewById(R.id.kpiEmployersCard).setOnClickListener(
-                v -> startActivity(new Intent(this, EmployersActivity.class)));
-        findViewById(R.id.kpiJobsCard).setOnClickListener(
-                v -> startActivity(new Intent(this, JobsActivity.class)));
-        findViewById(R.id.kpiReportsCard).setOnClickListener(
-                v -> startActivity(new Intent(this, ReportsActivity.class)));
-        findViewById(R.id.kpiActiveJobsCard).setOnClickListener(
-                v -> startActivity(new Intent(this, JobsActivity.class).putExtra(JobsActivity.SHOW_APPROVED, true)));
-
-        findViewById(R.id.addCategoryButton).setOnClickListener(
-                v -> showAddCategoryDialog());
-        findViewById(R.id.timeRecordsButton).setOnClickListener(
-                v -> startActivity(new Intent(this, TimeRecordsActivity.class)));
-        findViewById(R.id.payrollButton).setOnClickListener(
-                v -> startActivity(new Intent(this, PayrollActivity.class)));
-    }
-
-    private void bindEmployerButtons() {
-        findViewById(R.id.composeJob).setOnClickListener(v ->
-                startActivity(new Intent(this,EmployerJobsActivity.class).putExtra("compose",true)));
-        findViewById(R.id.newShift).setOnClickListener(v ->
-                startActivity(new Intent(this,EmployerShiftsActivity.class).putExtra("compose",true)));
-        View.OnClickListener pending = v -> startActivity(
-                new Intent(this,EmployerApplicationsActivity.class).putExtra("pending",true));
-        findViewById(R.id.reviewApplicants).setOnClickListener(pending);
-        findViewById(R.id.employerCompanyCard).setOnClickListener(
-                v -> startActivity(new Intent(this, EmployerProfileActivity.class)));
-        findViewById(R.id.kpiEmpJobsCard).setOnClickListener(
-                v -> startActivity(new Intent(this, EmployerJobsActivity.class)));
-        findViewById(R.id.kpiEmpShiftsCard).setOnClickListener(
-                v -> startActivity(new Intent(this, EmployerShiftsActivity.class)));
-        findViewById(R.id.kpiEmpPendingAppsCard).setOnClickListener(pending);
-    }
-
-    private void finished(boolean ok) {
-        if (!ok) {
-            failed=true;
-            dashboardStats.setVisibility(View.VISIBLE);
-            dashboardStats.setText("Thiếu dữ liệu · Chạm để thử lại");
-            dashboardStats.setOnClickListener(v -> loadOverview());
-        }
-        if (--waiting==0) {
-            findViewById(R.id.overviewProgress).setVisibility(View.INVISIBLE);
-            findViewById(R.id.refreshDashboardButton).setEnabled(true);
-        }
+    private void cancelCalls() {
+        for (Call<?> call : calls) call.cancel();
+        calls.clear();
     }
 
     private void loadOverview() {
-        cancelActiveCalls();
-        lastLoad=android.os.SystemClock.elapsedRealtime();
-        revision=session.changes.get();
-        waiting=session.isAdmin()?1:4;
-        failed=false;
-        dashboardStats.setVisibility(View.GONE);
-        findViewById(R.id.refreshDashboardButton).setEnabled(false);
-        findViewById(R.id.overviewProgress).setVisibility(View.VISIBLE);
+        cancelCalls();
+        lastLoad = android.os.SystemClock.elapsedRealtime();
+        revision = session.changes.get();
+        waiting = 0;
+        failed = false;
+        problem.setVisibility(View.GONE);
         if (session.isAdmin()) {
-            activeCall = session.api.getAdminDashboard();
-            activeCall.enqueue(new Callback<>() {
-                @Override
-                public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
-                    if (call.isCanceled() || response.code() == 401) return;
-                    finished(response.isSuccessful() && response.body()!=null);
-                    if (!response.isSuccessful() || response.body() == null) {
-                        dashboardStats.setVisibility(View.VISIBLE);
-                        dashboardStats.setText(ApiClient.extractError(response));
-                        return;
-                    }
-                    JsonObject d = response.body();
-                    statPendingEmployers.setText(String.valueOf(getInt(d, "pendingEmployers")));
-                    int pending = getInt(d, "pendingJobs");
-                    int approved = getInt(d, "activeJobs");
-                    statPendingJobs.setText(String.valueOf(pending));
-                    int companies=getInt(d,"pendingEmployers");
-                    int reports=getInt(d,"openReports");
-                    int total=companies+reports+pending;
-                    statOpenReports.setText(String.valueOf(reports));
-                    statActiveJobs.setText(String.valueOf(approved));
-                    TextView title=findViewById(R.id.queueTitle);
-                    TextView action=findViewById(R.id.queueAction);
-                    title.setText(total==0?"Đã xử lý hết":total+" mục đang chờ");
-                    action.setText(reports>0?"Xem báo cáo vi phạm  →":companies>0?"Duyệt công ty  →":
-                            pending>0?"Duyệt tin  →":"Xem thống kê  →");
-                    Class<?> target=reports>0?ReportsActivity.class:companies>0?EmployersActivity.class:
-                            pending>0?JobsActivity.class:AnalyticsActivity.class;
-                    findViewById(R.id.queueCard).setOnClickListener(v -> startActivity(new Intent(DashboardActivity.this,target)));
-                }
-
-                @Override
-                public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
-                    if (call.isCanceled()) return;
-                    finished(false);
-                    Log.w(TAG, "Dashboard load failed", t);
-                    dashboardStats.setVisibility(View.VISIBLE);
-                    dashboardStats.setText("Không thể tải số liệu. Kiểm tra kết nối mạng và nhấn Làm mới.");
-                }
-            });
+            fetch(session.api.getAdminDashboard(), this::showAdmin);
         } else {
-            activeCall = session.api.getEmployerProfile();
-            activeCall.enqueue(new Callback<>() {
-                @Override
-                public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
-                    if (call.isCanceled() || response.code() == 401) return;
-                    finished(response.isSuccessful() && response.body()!=null);
-                    if (!response.isSuccessful() || response.body() == null) {
-                        dashboardStats.setVisibility(View.VISIBLE);
-                        dashboardStats.setText(ApiClient.extractError(response));
-                        return;
-                    }
-                    JsonObject p = response.body();
-                    String company = getStr(p, "companyName");
-                    String status = getStr(p, "status");
-                    boolean verified = p.has("verified") && !p.get("verified").isJsonNull()
-                            && p.get("verified").getAsBoolean();
-                    String rejectionReason = getStr(p, "rejectionReason");
-
-                    employerCompanyName.setText(company.isEmpty() ? "(Chưa cập nhật tên công ty)" : company);
-                    AppUi.showStatus(employerStatusBadge, status);
-                    employerVerifiedText.setVisibility("CHO_DUYET".equals(status) && !verified ? View.GONE : View.VISIBLE);
-                    employerVerifiedText.setText(verified ? "Đã xác minh" : "Chưa xác minh");
-                    if (!rejectionReason.isEmpty()) {
-                        employerRejectionText.setVisibility(View.VISIBLE);
-                        employerRejectionText.setText("Lý do từ chối: " + rejectionReason);
-                    } else {
-                        employerRejectionText.setVisibility(View.GONE);
-                    }
-                }
-
-                @Override
-                public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
-                    if (call.isCanceled()) return;
-                    finished(false);
-                    Log.w(TAG, "Employer overview failed", t);
-                    dashboardStats.setVisibility(View.VISIBLE);
-                    dashboardStats.setText("Không thể tải thông tin doanh nghiệp. Kiểm tra mạng và thử lại.");
-                }
-            });
-
-            empJobsCall = session.api.getMyJobs();
-            empJobsCall.enqueue(new Callback<>() {
-                @Override
-                public void onResponse(@NonNull Call<JsonArray> call, @NonNull Response<JsonArray> response) {
-                    if (call.isCanceled()) return;
-                    finished(response.isSuccessful() && response.body()!=null);
-                    if (response.isSuccessful() && response.body() != null) {
-                        statEmpJobs.setText(String.valueOf(response.body().size()));
-                    }
-                }
-
-                @Override
-                public void onFailure(@NonNull Call<JsonArray> call, @NonNull Throwable t) {
-                    if (!call.isCanceled()) finished(false);
-                }
-            });
-
-            empShiftsCall = session.api.getEmployerShifts();
-            empShiftsCall.enqueue(new Callback<>() {
-                @Override
-                public void onResponse(@NonNull Call<JsonArray> call, @NonNull Response<JsonArray> response) {
-                    if (call.isCanceled()) return;
-                    finished(response.isSuccessful() && response.body()!=null);
-                    if (response.isSuccessful() && response.body() != null) {
-                        statEmpShifts.setText(String.valueOf(response.body().size()));
-                    }
-                }
-
-                @Override
-                public void onFailure(@NonNull Call<JsonArray> call, @NonNull Throwable t) {
-                    if (!call.isCanceled()) finished(false);
-                }
-            });
-
-            empAppsCall = session.api.getEmployerApplications();
-            empAppsCall.enqueue(new Callback<>() {
-                @Override
-                public void onResponse(@NonNull Call<JsonArray> call, @NonNull Response<JsonArray> response) {
-                    if (call.isCanceled()) return;
-                    finished(response.isSuccessful() && response.body()!=null);
-                    if (response.isSuccessful() && response.body() != null) {
-                        int pending = 0;
-                        for (JsonElement elem : response.body()) {
-                            if (elem.isJsonObject()
-                                    && "CHO_DUYET".equals(getStr(elem.getAsJsonObject(), "status"))) {
-                                pending += 1;
-                            }
-                        }
-                        statEmpPendingApps.setText(String.valueOf(pending));
-                        TextView review=findViewById(R.id.reviewApplicants);
-                        review.setText(pending>0?"Duyệt "+pending+" đơn ứng tuyển":"Xem ứng viên");
-                        boolean hasPending=pending>0;
-                        review.setOnClickListener(v -> startActivity(new Intent(DashboardActivity.this,
-                                EmployerApplicationsActivity.class).putExtra("pending",hasPending)));
-                    }
-                }
-
-                @Override
-                public void onFailure(@NonNull Call<JsonArray> call, @NonNull Throwable t) {
-                    if (!call.isCanceled()) finished(false);
-                }
-            });
+            fetch(session.api.getEmployerProfile(), this::showCompany);
+            fetch(session.api.getMyJobs(), jobs -> setText(R.id.statEmpJobs, String.valueOf(jobs.size())));
+            fetch(session.api.getEmployerShifts(), this::showShifts);
+            fetch(session.api.getEmployerApplications(), this::showApplications);
         }
     }
 
-    private void showAddCategoryDialog() {
-        int pad = Math.round(16 * getResources().getDisplayMetrics().density);
-        LinearLayout box = new LinearLayout(this);
-        box.setPadding(pad, pad / 2, pad, 0);
-        EditText input = AppUi.addField(box, "Tên nhóm việc (VD: Pha chế)");
-
-        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle("Thêm nhóm việc")
-                .setView(box)
-                .setNegativeButton("Hủy", null)
-                .setPositiveButton("Tạo", null)
-                .create();
-
-        dialog.setOnShowListener(d -> {
-            Button btn = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            btn.setOnClickListener(v -> {
-                String name = input.getText().toString().trim();
-                if (name.length()>100) {
-                    input.setError("Tối đa 100 ký tự");
-                    return;
-                }
-                if (name.isEmpty()) {
-                    input.setError("Vui lòng nhập tên nhóm việc");
-                    return;
-                }
-                btn.setEnabled(false);
-                JsonObject body = new JsonObject();
-                body.addProperty("name", name);
-                session.api.createCategory(body).enqueue(new Callback<>() {
-                    @Override
-                    public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
-                        btn.setEnabled(true);
-                        if (response.code() == 401) {
-                            dialog.dismiss();
-                            return;
-                        }
-                        if (!response.isSuccessful()) {
-                            Toast.makeText(DashboardActivity.this, ApiClient.extractError(response), Toast.LENGTH_LONG).show();
-                            return;
-                        }
-                        dialog.dismiss();
-                        Toast.makeText(DashboardActivity.this, "Đã thêm nhóm việc: " + name, Toast.LENGTH_SHORT).show();
-                    }
-
-                    @Override
-                    public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
-                        btn.setEnabled(true);
-                        Toast.makeText(DashboardActivity.this, "Lỗi kết nối mạng.", Toast.LENGTH_SHORT).show();
-                    }
-                });
-            });
-        });
-        dialog.show();
-    }
-
-    private void confirmLogout() {
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Đăng xuất")
-                .setMessage("Bạn có chắc chắn muốn đăng xuất?")
-                .setNegativeButton("Hủy", null)
-                .setPositiveButton("Đăng xuất", (dialog, which) -> {
-                    session.end(Session.LOGGED_OUT);
-                })
-                .show();
-    }
-
-    private static int getInt(JsonObject obj, String key) {
-        if (obj.has(key) && !obj.get(key).isJsonNull()) {
-            try {
-                return obj.get(key).getAsInt();
-            } catch (Exception ignored) {
+    /** Các phần tải song song. Phần nào lỗi thì báo một dòng, các phần khác vẫn hiện. */
+    private <T> void fetch(Call<T> call, Consumer<T> onLoaded) {
+        waiting++;
+        calls.add(call);
+        call.enqueue(new Callback<>() {
+            @Override public void onResponse(@NonNull Call<T> call, @NonNull Response<T> response) {
+                if (call.isCanceled() || isDestroyed() || response.code() == 401) return;
+                if (response.isSuccessful() && response.body() != null) onLoaded.accept(response.body());
+                else failed = true;
+                finished();
             }
-        }
-        return 0;
+            @Override public void onFailure(@NonNull Call<T> call, @NonNull Throwable error) {
+                if (call.isCanceled() || isDestroyed()) return;
+                failed = true;
+                finished();
+            }
+        });
     }
 
-    private static String getStr(JsonObject obj, String key) {
-        if (obj.has(key) && !obj.get(key).isJsonNull()) {
-            return obj.get(key).getAsString();
-        }
-        return "";
+    private void finished() {
+        if (--waiting > 0) return;
+        swipe.setRefreshing(false);
+        problem.setVisibility(failed ? View.VISIBLE : View.GONE);
+        problem.setText("Chưa tải đủ số liệu. Chạm để thử lại.");
     }
+
+    private void showAdmin(JsonObject data) {
+        int jobs = numInt(data, "pendingJobs"), companies = numInt(data, "pendingEmployers");
+        int reports = numInt(data, "openReports"), comments = numInt(data, "flaggedComments");
+        setText(R.id.statPendingJobs, String.valueOf(jobs));
+        setText(R.id.statPendingEmployers, String.valueOf(companies));
+        setText(R.id.statOpenReports, String.valueOf(reports));
+        setText(R.id.statActiveJobs, String.valueOf(numInt(data, "activeJobs")));
+
+        // Việc ảnh hưởng tới sinh viên nhiều nhất được đưa lên trước.
+        int total = jobs + companies + reports + comments;
+        setText(R.id.queueTitle, total == 0 ? "Đã xử lý hết" : total + " việc đang chờ");
+        setText(R.id.queueAction, reports > 0 ? "Xem báo cáo vi phạm  →" : companies > 0 ? "Duyệt công ty  →"
+                : jobs > 0 ? "Duyệt tin  →" : comments > 0 ? "Xem bình luận bị gắn cờ  →" : "Xem thống kê  →");
+        Class<?> target = reports > 0 ? ReportsActivity.class : companies > 0 ? EmployersActivity.class
+                : jobs > 0 ? JobsActivity.class : comments > 0 ? ReportsActivity.class : AnalyticsActivity.class;
+        open(R.id.queueCard, new Intent(this, target)
+                .putExtra(ReportsActivity.SHOW_COMMENTS, reports + companies + jobs == 0));
+    }
+
+    private void showCompany(JsonObject company) {
+        String name = str(company, "companyName"), reason = str(company, "rejectionReason");
+        setText(R.id.employerCompanyName, name.isEmpty() ? "Chưa có tên công ty" : name);
+        boolean verified = company.get("verified").getAsBoolean();
+        setText(R.id.employerStatus, verified ? "✓ Đã xác minh" : !reason.isEmpty() ? "Bị từ chối: " + reason
+                : name.isEmpty() ? "Chạm để điền hồ sơ công ty" : "Đang chờ xác minh");
+    }
+
+    private void showApplications(JsonArray applications) {
+        int pending = 0;
+        for (JsonElement item : applications) {
+            if ("CHO_DUYET".equals(str(item.getAsJsonObject(), "status"))) pending++;
+        }
+        setText(R.id.statEmpPendingApps, String.valueOf(pending));
+    }
+
+    private void showShifts(JsonArray shifts) {
+        String today = AppUi.isoDate(Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")));
+        LinearLayout panel = findViewById(R.id.todayShifts);
+        panel.removeAllViews();
+        int upcoming = 0;
+        for (JsonElement item : shifts) {
+            JsonObject shift = item.getAsJsonObject();
+            int order = str(shift, "workDate").compareTo(today);
+            if (order >= 0) upcoming++;
+            if (order == 0) panel.addView(todayRow(shift));
+        }
+        setText(R.id.statEmpShifts, String.valueOf(upcoming));
+        if (panel.getChildCount() == 0) {
+            TextView empty = JobEditor.label(this, "Hôm nay không có ca nào", 14);
+            empty.setPadding(dp(16), dp(16), dp(16), dp(16));
+            panel.addView(empty);
+        }
+    }
+
+    /** "08:00 – 12:00 · Pha chế" và "Đã vào ca 1/2 · 1 vi phạm". */
+    private View todayRow(JsonObject shift) {
+        int violations = numInt(shift, "violationCount");
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), dp(11), dp(16), dp(11));
+        TextView title = JobEditor.label(this, AppUi.shiftTimes(shift) + "  ·  " + str(shift, "title"), 14);
+        title.setTextColor(getColor(R.color.text_primary));
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setSingleLine();
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.addView(title);
+        TextView state = JobEditor.label(this, "Đã vào ca " + numInt(shift, "checkedInWorkers") + "/"
+                + numInt(shift, "claimedWorkers") + (violations == 0 ? "" : "  ·  " + violations + " vi phạm"), 13);
+        if (violations > 0) state.setTextColor(getColor(R.color.amber));
+        state.setPadding(0, dp(2), 0, 0);
+        row.addView(state);
+        row.setOnClickListener(v -> startActivity(new Intent(this, ShiftAttendanceActivity.class)
+                .putExtra(ShiftAttendanceActivity.SHIFT_ID, numInt(shift, "id"))));
+        return row;
+    }
+
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 }

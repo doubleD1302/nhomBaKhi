@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 
 import retrofit2.Call;
 import retrofit2.http.Body;
+import retrofit2.http.DELETE;
 import retrofit2.http.GET;
 import retrofit2.http.PATCH;
 import retrofit2.http.POST;
@@ -26,12 +27,6 @@ public interface ApiService {
 
     @PATCH("admin/employers/{id}/review")
     Call<JsonObject> reviewEmployer(@Path("id") int id, @Body JsonObject body);
-
-    @GET("admin/shifts")
-    Call<JsonObject> adminShifts();
-
-    @PATCH("admin/shifts/{id}")
-    Call<JsonObject> changeShift(@Path("id") int id, @Body JsonObject body);
 
     @PATCH("admin/jobs/{id}/flag")
     Call<JsonObject> flagJob(@Path("id") int id, @Body JsonObject body);
@@ -89,4 +84,58 @@ public interface ApiService {
 
     @PATCH("employer/applications/{id}")
     Call<JsonObject> reviewEmployerApplication(@Path("id") int id, @Body JsonObject body);
+
+    @DELETE("jobs/{jobId}/shifts/{id}")
+    Call<Void> deleteShift(@Path("jobId") int jobId, @Path("id") int id);
+
+    @GET("employer/shifts/{id}/attendance")
+    Call<JsonObject> getAttendance(@Path("id") int shiftId);
+
+    @POST("employer/shifts/{id}/approve-clean")
+    Call<JsonObject> approveClean(@Path("id") int shiftId);
+
+    @PATCH("employer/attendance/{id}/review")
+    Call<JsonObject> reviewAttendance(@Path("id") int id, @Body JsonObject body);
+
+    @PATCH("employer/attendance/{id}/check-out")
+    Call<JsonObject> addCheckOut(@Path("id") int id, @Body JsonObject body);
+
+    @GET("employer/payroll")
+    Call<JsonObject> getWageSheet(@Query("period") String period);
+
+    @PATCH("employer/payroll/{id}/paid")
+    Call<JsonObject> markPaid(@Path("id") int payrollId);
+
+    @POST("shifts/{claimId}/rating")
+    Call<JsonObject> rate(@Path("claimId") int claimId, @Body JsonObject body);
+
+    @GET("notifications")
+    Call<JsonArray> getNotices();
+
+    @GET("notifications/unread")
+    Call<JsonObject> getUnread();
+
+    @PATCH("notifications/{id}/read")
+    Call<JsonObject> readNotice(@Path("id") int id);
+
+    @PATCH("notifications/read-all")
+    Call<JsonObject> readAllNotices();
+
+    @GET("jobs/{jobId}/comments")
+    Call<JsonObject> getComments(@Path("jobId") int jobId);
+
+    @POST("jobs/{jobId}/comments")
+    Call<JsonObject> addComment(@Path("jobId") int jobId, @Body JsonObject body);
+
+    @DELETE("comments/{id}")
+    Call<Void> deleteComment(@Path("id") int id);
+
+    @POST("comments/{id}/flag")
+    Call<JsonObject> flagComment(@Path("id") int id, @Body JsonObject body);
+
+    @GET("admin/comments")
+    Call<JsonObject> getFlaggedComments();
+
+    @PATCH("admin/comments/{id}/review")
+    Call<JsonObject> reviewComment(@Path("id") int id, @Body JsonObject body);
 }

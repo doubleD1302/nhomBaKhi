@@ -1,6 +1,5 @@
 package com.nhomxx.parttime;
 
-import android.app.DatePickerDialog;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -9,12 +8,10 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.google.gson.JsonObject;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.TimeZone;
 
 abstract class WeeklyShiftsActivity extends ReviewActivity {
@@ -28,14 +25,14 @@ abstract class WeeklyShiftsActivity extends ReviewActivity {
 
     static class Slot {
         final String date, start, end;
-        final ReviewAdapter.ReviewRow row;
+        final ReviewAdapter.Row row;
 
-        Slot(JsonObject item, String details, String status, List<ReviewAdapter.ActionSpec> actions) {
+        Slot(JsonObject item, String details, String status) {
             date = str(item, "workDate");
             start = AppUi.shiftTime(str(item, "startTime"));
             end = AppUi.shiftTime(str(item, "endTime"));
-            row = new ReviewAdapter.ReviewRow(numInt(item,"id"), start + " – " + end,
-                    str(item,"title") + "\n" + details, status, actions);
+            row = new ReviewAdapter.Row(numInt(item,"id"), start + " – " + end,
+                    str(item,"title") + (details.isEmpty() ? "" : "\n" + details), status);
         }
 
         private int minutes(String time) {
@@ -47,7 +44,7 @@ abstract class WeeklyShiftsActivity extends ReviewActivity {
     @Override protected void onReady(Bundle state) {
         super.onReady(state);
         accent = session.isEmployer() ? R.color.forest : R.color.brand;
-        header = findViewById(R.id.weekHeader);
+        header = findViewById(R.id.reviewSummary);
         if (state != null) {
             monday.setTimeInMillis(state.getLong("week", monday.getTimeInMillis()));
             selected = state.getInt("day", -1);
@@ -91,11 +88,7 @@ abstract class WeeklyShiftsActivity extends ReviewActivity {
         return iso(monday).compareTo(iso(next)) > 0 ? dayAt(0) : next;
     }
 
-    protected String iso(Calendar date) {
-        SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
-        fmt.setTimeZone(ZONE);
-        return fmt.format(date.getTime());
-    }
+    protected String iso(Calendar date) { return AppUi.isoDate(date); }
 
     private Calendar dayAt(int offset) {
         Calendar day = (Calendar) monday.clone();
@@ -131,7 +124,7 @@ abstract class WeeklyShiftsActivity extends ReviewActivity {
         view.setTextSize(size);
         view.setTypeface(Typeface.DEFAULT_BOLD);
         view.setTextColor(getColor(action == null ? R.color.muted : accent));
-        view.setMinHeight(dp(42));
+        view.setMinHeight(dp(36));
         if (action != null) {
             view.setOnClickListener(v -> action.run());
             view.setBackgroundResource(android.R.drawable.list_selector_background);
@@ -143,19 +136,23 @@ abstract class WeeklyShiftsActivity extends ReviewActivity {
 
     private void displayWeek() {
         header.removeAllViews();
+        LinearLayout.LayoutParams headerParams = (LinearLayout.LayoutParams) header.getLayoutParams();
+        headerParams.bottomMargin = dp(4);
+        header.setLayoutParams(headerParams);
         Calendar today = Calendar.getInstance(ZONE);
         Calendar sunday = dayAt(6);
         LinearLayout nav = line();
-        text(nav,"‹",27,48,() -> move(-7)).setContentDescription("Tuần trước");
-        text(nav,label(monday) + " – " + label(sunday) + "/" + sunday.get(Calendar.YEAR),16,0,() ->
-            new DatePickerDialog(this, (picker,y,m,d) -> {
-                monday.set(y,m,d);
+        text(nav,"‹",24,40,() -> move(-7)).setContentDescription("Tuần trước");
+        text(nav,label(monday) + " – " + label(sunday) + "/" + sunday.get(Calendar.YEAR),15,0,() ->
+            Pickers.date(this, monday, day -> {
+                monday.setTimeInMillis(day.getTimeInMillis());
                 move(-index(monday));
-            },monday.get(Calendar.YEAR),monday.get(Calendar.MONTH),monday.get(Calendar.DATE)).show());
-        text(nav,"›",27,48,() -> move(7)).setContentDescription("Tuần sau");
+            }));
+        text(nav,"›",24,40,() -> move(7)).setContentDescription("Tuần sau");
 
-        List<ReviewAdapter.ReviewRow> rows = new ArrayList<>();
+        List<ReviewAdapter.Row> rows = new ArrayList<>();
         LinearLayout days = line();
+        days.setGravity(Gravity.TOP);
         int total = 0;
         String now = iso(today);
         for (int i=0; i<7; i++) {
@@ -167,8 +164,7 @@ abstract class WeeklyShiftsActivity extends ReviewActivity {
                 if (!key.equals(slot.date)) continue;
                 count++;
                 if (selected != -1 && selected != i) continue;
-                slot.row.dayLabel = DAYS[i] + " · " + label(day);
-                slot.row.dayColor = accent;
+                slot.row.day = DAYS[i] + " " + label(day);
                 rows.add(slot.row);
                 total += Math.max(0, slot.minutes(slot.end) - slot.minutes(slot.start));
             }
@@ -180,6 +176,8 @@ abstract class WeeklyShiftsActivity extends ReviewActivity {
                 displayWeek();
             });
             cell.setSelected(active);
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                    cell, 11, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
             cell.setContentDescription(DAYS[i] + " " + label(day) + ", " + count + " ca");
             int onAccent = session.isEmployer() ? R.color.on_forest : R.color.on_brand;
             cell.setTextColor(getColor(active ? onAccent : current ? accent : R.color.text_primary));
@@ -189,8 +187,7 @@ abstract class WeeklyShiftsActivity extends ReviewActivity {
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(getColor(active ? accent : current ?
                     (session.isEmployer() ? R.color.sage : R.color.tint) : R.color.surface));
-            bg.setCornerRadius(dp(13));
-            bg.setStroke(dp(1),getColor(active || current ? accent : R.color.card_border));
+            bg.setCornerRadius(dp(12));
             cell.setBackground(bg);
             GradientDrawable dot = new GradientDrawable();
             dot.setCornerRadius(dp(3));

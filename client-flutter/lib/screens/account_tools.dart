@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../api.dart';
 import '../api_config.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/sheets.dart';
 import '../widgets/task_bar.dart';
 
 Future<void> openPolicy(
@@ -13,17 +14,9 @@ Future<void> openPolicy(
         .invokeMethod<void>('policy', {'url': url});
   } catch (_) {
     if (!context.mounted) return;
-    showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-              title: const Text('Mở trong trình duyệt'),
-              content: SelectableText(url),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Đóng'))
-              ],
-            ));
+    showSheet<void>(context,
+        title: 'Mở trong trình duyệt',
+        children: (_, __) => [SelectableText(url)]);
   }
 }
 
@@ -154,46 +147,92 @@ class _RecoveryState extends State<RecoveryPage> {
       ])));
 }
 
+/// Đổi mật khẩu khi đang đăng nhập. Trả về true khi đã đổi xong.
+Future<bool> changePassword(BuildContext context, ApiClient api) async {
+  var current = '';
+  var next = '';
+  var busy = false;
+  String? error;
+  return await showSheet<bool>(context,
+          title: 'Đổi mật khẩu',
+          note: 'Các thiết bị khác sẽ bị đăng xuất.', children: (ctx, update) {
+        Future<void> submit() async {
+          if (next.length < 8) {
+            return update(() => error = 'Mật khẩu mới cần ít nhất 8 ký tự');
+          }
+          update(() {
+            busy = true;
+            error = null;
+          });
+          try {
+            await api.changePassword(current, next);
+            if (ctx.mounted) Navigator.pop(ctx, true);
+          } on ApiException catch (e) {
+            if (ctx.mounted) {
+              update(() {
+                busy = false;
+                error = e.message;
+              });
+            }
+          }
+        }
+
+        return [
+          TextField(
+              obscureText: true,
+              onChanged: (value) => current = value,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.password],
+              decoration:
+                  const InputDecoration(labelText: 'Mật khẩu hiện tại')),
+          const SizedBox(height: 10),
+          TextField(
+              obscureText: true,
+              onChanged: (value) => next = value,
+              autofillHints: const [AutofillHints.newPassword],
+              decoration: const InputDecoration(
+                  labelText: 'Mật khẩu mới', helperText: 'Tối thiểu 8 ký tự')),
+          if (error != null) ...[
+            const SizedBox(height: 8),
+            Text(error!,
+                style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+          ],
+          const SizedBox(height: 14),
+          FilledButton(
+              onPressed: busy ? null : submit,
+              child: Text(busy ? 'Đang đổi…' : 'Đổi mật khẩu')),
+        ];
+      }) ??
+      false;
+}
+
 Future<void> manageBlocked(
     BuildContext context, ApiClient api, VoidCallback changed) async {
   try {
     final rows = await api.blockedCompanies();
     if (!context.mounted) return;
-    await showDialog<void>(
-        context: context,
-        builder: (ctx) => StatefulBuilder(
-            builder: (ctx, update) => AlertDialog(
-                  title: const Text('Nhà tuyển dụng đã chặn'),
-                  scrollable: true,
-                  content: Column(mainAxisSize: MainAxisSize.min, children: [
-                    if (rows.isEmpty)
-                      const Text('Bạn chưa chặn nhà tuyển dụng nào.'),
-                    for (final row in rows)
-                      ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(row['company'].toString()),
-                          trailing: TextButton(
-                              onPressed: () async {
-                                try {
-                                  await api.unblockCompany(row['id'] as int);
-                                  if (context.mounted) changed();
-                                  if (ctx.mounted) {
-                                    update(() => rows.remove(row));
-                                  }
-                                } on ApiException catch (e) {
-                                  if (context.mounted) {
-                                    showAppSnackBar(context, e.message);
-                                  }
-                                }
-                              },
-                              child: const Text('Bỏ chặn'))),
-                  ]),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: const Text('Đóng'))
-                  ],
-                )));
+    await showSheet<void>(context,
+        title: 'Nhà tuyển dụng đã chặn',
+        note: rows.isEmpty ? 'Bạn chưa chặn nhà tuyển dụng nào.' : null,
+        children: (ctx, update) => [
+              for (final row in rows)
+                Row(children: [
+                  Expanded(child: Text(row['company'].toString())),
+                  TextButton(
+                      onPressed: () async {
+                        try {
+                          await api.unblockCompany(row['id'] as int);
+                          if (context.mounted) changed();
+                          if (ctx.mounted) update(() => rows.remove(row));
+                        } on ApiException catch (e) {
+                          if (context.mounted) {
+                            showAppSnackBar(context, e.message);
+                          }
+                        }
+                      },
+                      child: const Text('Bỏ chặn')),
+                ]),
+            ]);
   } on ApiException catch (e) {
     if (context.mounted) showAppSnackBar(context, e.message);
   }

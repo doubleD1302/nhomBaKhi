@@ -23,11 +23,11 @@ Dự án xây dựng ứng dụng tìm việc bán thời gian cho sinh viên. S
 
 Ảnh chụp trên Android 14 với dữ liệu mẫu. Xem [hướng dẫn chạy và tạo APK](HUONG_DAN_CHAY_PROJECT.txt).
 
-**Bản 1.2.4** gồm một ứng dụng chung và hai lựa chọn đóng gói riêng cho đồ án. [Hướng dẫn chạy, ký và nâng cấp](docs/PHAT_HANH_1.2.md) · [Báo cáo đồ án](docs/Bao-cao-1.2.html) · [Tài liệu API](backend/api.md).
+**[Tải APK bản 1.3.0](https://github.com/doubleD1302/nhomBaKhi/releases/tag/v1.3.0)** · Bản này có lịch làm ngay khi đăng tin, thông báo, hỏi đáp, gắn cờ, chấm công tự phát hiện vi phạm, gợi ý việc, cảnh báo cho sinh viên và trả lương bằng mã VietQR. Bản này gồm một ứng dụng chung và hai lựa chọn đóng gói riêng cho đồ án. [Hướng dẫn chạy, ký và nâng cấp](docs/PHAT_HANH_1.2.md) · [Báo cáo đồ án](docs/Bao-cao-1.2.html) · [Tài liệu API](backend/api.md).
 
 Máy chủ demo trên máy tính dùng `http://127.0.0.1:3000/api` qua USB. Chạy `tools/Start-Demo.ps1` với Node.js 24 và Android Platform Tools. Máy chủ hiển thị tài khoản mẫu cho cả ba vai trò trong cửa sổ chạy. Không dùng các tài khoản này ở máy chủ chính thức.
 
-Quản trị viên có thể xem tỷ lệ nhận ca, tạm dừng nhận người và gắn cờ tin. Sinh viên chặn nhà tuyển dụng trên trang chi tiết và bỏ chặn trong Tùy chọn. Màn hình đăng nhập có chức năng đặt lại mật khẩu. Trang quyền riêng tư, điều khoản và xóa tài khoản do cùng máy chủ cung cấp.
+Quản trị viên mở **Báo cáo** để xử lý vi phạm và **Thống kê** để xem số tin, mức lương theo nhóm việc. Nhà tuyển dụng nhập lịch làm ngay khi đăng tin, sinh viên chọn ca phù hợp lúc ứng tuyển. Sinh viên có thể chặn nhà tuyển dụng trên trang chi tiết và bỏ chặn trong Tùy chọn. Màn hình đăng nhập có chức năng đặt lại mật khẩu. Trang quyền riêng tư, điều khoản và xóa tài khoản do cùng máy chủ cung cấp.
 
 **[Theo dõi tiến độ và phân công công việc dành cho giảng viên](https://doubled1302.github.io/nhomBaKhi/lecturer.html)**
 

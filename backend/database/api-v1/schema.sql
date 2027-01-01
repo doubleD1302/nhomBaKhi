@@ -16,7 +16,12 @@ CREATE TABLE public.ho_so_sinh_vien (
   nguoi_dung_id integer NOT NULL UNIQUE REFERENCES public.nguoi_dung(id),
   truong text NOT NULL DEFAULT '', nganh text NOT NULL DEFAULT '',
   nam_hoc integer CHECK (nam_hoc BETWEEN 1 AND 10),
-  ky_nang text NOT NULL DEFAULT '', gioi_thieu text NOT NULL DEFAULT ''
+  ky_nang text NOT NULL DEFAULT '', gioi_thieu text NOT NULL DEFAULT '',
+  ngay_sinh date, khu_vuc text NOT NULL DEFAULT '',
+  luong_mong_muon integer CHECK (luong_mong_muon > 0), nhom_viec_ids integer[] NOT NULL DEFAULT '{}',
+  cach_nhan_tien text CHECK (cach_nhan_tien IN ('TIEN_MAT','NGAN_HANG','VI_DIEN_TU')),
+  noi_nhan_tien text NOT NULL DEFAULT '', so_tai_khoan text NOT NULL DEFAULT '',
+  chu_tai_khoan text NOT NULL DEFAULT ''
 );
 CREATE TABLE public.nha_tuyen_dung (
   id serial PRIMARY KEY,
@@ -92,6 +97,7 @@ CREATE TABLE public.bang_luong (
   tong_gio numeric(12,2) NOT NULL CHECK (tong_gio >= 0),
   tong_tien bigint NOT NULL CHECK (tong_tien >= 0),
   trang_thai text NOT NULL DEFAULT 'CHO_DUYET' CHECK (trang_thai IN ('CHO_DUYET','DA_DUYET')),
+  da_tra_luc timestamptz, cach_tra text, nhan_luc timestamptz,
   UNIQUE (sinh_vien_id,ntd_id,ky)
 );
 CREATE TABLE public.bao_cao_lua_dao (
@@ -128,4 +134,58 @@ CREATE INDEX IF NOT EXISTS nhan_ca_sv ON public.nhan_ca(sinh_vien_id, trang_thai
 UPDATE public.cham_cong SET trang_thai_duyet = 'CAN_DUYET_THU_CONG',
   canh_bao = 'Thiếu giờ ra khi chuyển phiên bản'
   WHERE trang_thai_duyet = 'DA_DUYET' AND (check_out_luc IS NULL OR so_gio IS NULL);
+-- Phần 1.3, giống hệt upgrade-1.3.sql.
+-- Ca mà sinh viên chọn khi ứng tuyển. Nhà tuyển dụng duyệt đơn thì các ca này được nhận luôn.
+CREATE TABLE IF NOT EXISTS public.ung_tuyen_ca (
+  ung_tuyen_id integer NOT NULL REFERENCES public.ung_tuyen(id) ON DELETE CASCADE,
+  ca_id integer NOT NULL REFERENCES public.ca_lam_viec(id) ON DELETE CASCADE,
+  PRIMARY KEY (ung_tuyen_id, ca_id)
+);
+-- Hộp thư thông báo. nguoi_gui_id cho biết ai tạo ra sự kiện, để dọn khi người đó xóa tài khoản.
+CREATE TABLE IF NOT EXISTS public.thong_bao (
+  id serial PRIMARY KEY,
+  nguoi_nhan_id integer NOT NULL REFERENCES public.nguoi_dung(id) ON DELETE CASCADE,
+  nguoi_gui_id integer REFERENCES public.nguoi_dung(id) ON DELETE CASCADE,
+  loai text NOT NULL CHECK (loai IN
+    ('UNG_TUYEN','CA_LAM','BINH_LUAN','GAN_CO','TIN_DANG','CONG_TY','BAO_CAO','LUONG')),
+  tieu_de text NOT NULL, noi_dung text NOT NULL,
+  tin_id integer REFERENCES public.tin_tuyen_dung(id) ON DELETE CASCADE,
+  da_doc boolean NOT NULL DEFAULT false,
+  tao_luc timestamptz NOT NULL DEFAULT now()
+);
+-- Hỏi đáp dưới tin. cha_id khác NULL là câu trả lời; chỉ có một cấp trả lời.
+CREATE TABLE IF NOT EXISTS public.binh_luan (
+  id serial PRIMARY KEY,
+  tin_id integer NOT NULL REFERENCES public.tin_tuyen_dung(id) ON DELETE CASCADE,
+  nguoi_dung_id integer NOT NULL REFERENCES public.nguoi_dung(id) ON DELETE CASCADE,
+  cha_id integer REFERENCES public.binh_luan(id) ON DELETE CASCADE,
+  noi_dung text NOT NULL CHECK (char_length(btrim(noi_dung)) BETWEEN 1 AND 500),
+  da_an boolean NOT NULL DEFAULT false,
+  ly_do_gan_co text, nguoi_gan_co_id integer REFERENCES public.nguoi_dung(id) ON DELETE SET NULL,
+  tao_luc timestamptz NOT NULL DEFAULT now()
+);
+-- Tin sinh viên lưu lại để xem sau.
+CREATE TABLE IF NOT EXISTS public.tin_da_luu (
+  sinh_vien_id integer NOT NULL REFERENCES public.ho_so_sinh_vien(id) ON DELETE CASCADE,
+  tin_id integer NOT NULL REFERENCES public.tin_tuyen_dung(id) ON DELETE CASCADE,
+  PRIMARY KEY (sinh_vien_id, tin_id)
+);
+-- Đánh giá hai chiều sau ca làm. Mỗi người một lần cho mỗi ca.
+CREATE TABLE IF NOT EXISTS public.danh_gia (
+  id serial PRIMARY KEY,
+  nhan_ca_id integer NOT NULL REFERENCES public.nhan_ca(id) ON DELETE CASCADE,
+  nguoi_gui_id integer NOT NULL REFERENCES public.nguoi_dung(id) ON DELETE CASCADE,
+  nguoi_nhan_id integer NOT NULL REFERENCES public.nguoi_dung(id) ON DELETE CASCADE,
+  sao integer NOT NULL CHECK (sao BETWEEN 1 AND 5),
+  nhan_xet text CHECK (char_length(nhan_xet) <= 300),
+  tao_luc timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (nhan_ca_id, nguoi_gui_id)
+);
+-- Sinh viên giải trình giờ công. khieu_nai_luc có giá trị khi khiếu nại công đã bị từ chối.
+ALTER TABLE public.cham_cong ADD COLUMN IF NOT EXISTS giai_trinh text;
+ALTER TABLE public.cham_cong ADD COLUMN IF NOT EXISTS ly_do_tu_choi text;
+ALTER TABLE public.cham_cong ADD COLUMN IF NOT EXISTS khieu_nai_luc timestamptz;
+CREATE INDEX IF NOT EXISTS danh_gia_nguoi_nhan ON public.danh_gia(nguoi_nhan_id);
+CREATE INDEX IF NOT EXISTS thong_bao_hop_thu ON public.thong_bao(nguoi_nhan_id, da_doc, id DESC);
+CREATE INDEX IF NOT EXISTS binh_luan_theo_tin ON public.binh_luan(tin_id, id);
 COMMIT;

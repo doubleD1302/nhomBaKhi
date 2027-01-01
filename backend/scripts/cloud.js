@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const { once } = require('node:events');
 const { Client } = require('pg');
-const { install } = require('./cloud-schema');
+const { install, upgrade, TABLES } = require('./cloud-schema');
 
 function ownerUrl(path, project) {
   const url = new URL(require('dotenv').parse(fs.readFileSync(path)).DATABASE_URL);
@@ -25,7 +25,10 @@ async function provision(action, settings, url) {
       const runtime = new URL(settings.DATABASE_URL);
       if (url.host !== runtime.host) throw Error('Unexpected pooler');
       await install(client, runtime.password);
-      console.log('Created hakijob_live with 15 protected tables. No demo data imported.');
+      console.log(`Created hakijob_live with ${TABLES} protected tables. No demo data imported.`);
+    } else if (action === 'Upgrade') {
+      await upgrade(client);
+      console.log(`Upgraded hakijob_live to 1.3 (${TABLES} protected tables).`);
     } else {
       const { createAdmin } = require('./new-admin');
       await client.query('BEGIN');
@@ -63,7 +66,7 @@ async function checkOrServe(action) {
       has_schema_privilege('anon', current_schema(), 'USAGE') OR
       has_schema_privilege('authenticated', current_schema(), 'USAGE') AS direct_access`);
     console.log(JSON.stringify(stats));
-    if (stats.rls !== 15 || stats.direct_access || stats.readable_old_tables) throw Error('Unexpected grants');
+    if (stats.rls !== TABLES || stats.direct_access || stats.readable_old_tables) throw Error('Unexpected grants');
     server = app.listen(action === 'Serve' ? 3310 : 0, '127.0.0.1');
     await once(server, 'listening');
     const base = 'http://127.0.0.1:' + server.address().port;
@@ -89,7 +92,7 @@ async function main() {
   const [action, project, path] = process.argv.slice(2);
   if (!/^[a-z0-9]{20}$/.test(project)) throw Error('Invalid project ref');
   if (action === 'Target') return console.log(ownerUrl(path, project).hostname);
-  if (!['Init', 'Admin', 'Check', 'Serve'].includes(action)) throw Error('Invalid operation');
+  if (!['Init', 'Upgrade', 'Admin', 'Check', 'Serve'].includes(action)) throw Error('Invalid operation');
   const settings = JSON.parse(fs.readFileSync(0, 'utf8').replace(/^\uFEFF/, ''));
   const runtime = new URL(settings.DATABASE_URL);
   if (runtime.username !== 'hakijob_api.' + project || !/^[0-9a-f]{64}$/.test(runtime.password)
@@ -97,7 +100,7 @@ async function main() {
   Object.assign(process.env, { DATABASE_URL: runtime.href, DATABASE_SCHEMA: 'hakijob_live',
     NODE_ENV: 'development', APP_ENV: 'production', JWT_SECRET: settings.JWT_SECRET,
     HAKIJOB_LOCAL_DEMO: '0', CORS_ORIGIN: '', RESEND_API_KEY: '', MAIL_FROM: '' });
-  if (action === 'Init' || action === 'Admin') {
+  if (['Init', 'Upgrade', 'Admin'].includes(action)) {
     await provision(action, settings, ownerUrl(path, project));
   } else {
     await checkOrServe(action);

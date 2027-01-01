@@ -1,7 +1,5 @@
 package com.nhomxx.parttime;
 
-import android.content.res.ColorStateList;
-import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -13,166 +11,165 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.gson.JsonArray;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
-public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ViewHolder> {
+/**
+ * Thẻ dùng chung cho mọi danh sách. Trên thẻ chỉ có một nút chính.
+ * Các việc khác nằm trong bảng mở ra khi bấm vào thẻ hoặc nút "⋯".
+ */
+final class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.Card> {
 
-    public static class ActionSpec {
-        public final String label;
-        public final boolean destructive;
-        public final Runnable onClick;
+    static final class Action {
+        final int icon;
+        final String label;
+        final boolean danger;
+        final Runnable run;
 
-        public ActionSpec(String label, boolean destructive, Runnable onClick) {
+        private Action(int icon, String label, boolean danger, Runnable run) {
+            this.icon = icon;
             this.label = label;
-            this.destructive = destructive;
-            this.onClick = onClick;
+            this.danger = danger;
+            this.run = run;
         }
     }
 
-    public static class ReviewRow {
-        public final int id;
-        public final String title;
-        public final String subtitle;
-        java.util.function.Consumer<ImageView> cover;
-        String dayLabel;
-        int dayColor;
-        public final String status;
-        public final List<ActionSpec> actions;
+    static final class Row {
+        final int id;
+        final String title, subtitle, status;
+        /** Dòng nhỏ phía trên tiêu đề, ví dụ "T2 · 4/1". */
+        String day = "";
+        /** Chữ nổi bật bên phải tiêu đề, thường là số tiền. */
+        String trailing = "";
+        /** Cảnh báo: lý do gắn cờ hoặc vi phạm. */
+        String flag = "";
+        /** Chỉ hiện trong bảng chi tiết. */
+        String details = "";
+        /** Lịch của tin hoặc các ca ứng viên đã chọn. Null là không hiện. */
+        JsonArray shifts;
+        String scheduleHeading = "Lịch làm";
+        Consumer<ImageView> cover;
+        /** Bấm vào thẻ thì mở màn hình này thay cho bảng chi tiết. */
+        Runnable open;
+        private Action primary;
+        private final List<Action> menu = new ArrayList<>();
 
-        public ReviewRow(int id, String title, String subtitle, String status, List<ActionSpec> actions) {
+        Row(int id, String title, String subtitle, String status) {
             this.id = id;
             this.title = title;
             this.subtitle = subtitle;
             this.status = status;
-            this.actions = actions;
+        }
+
+        /** Nút duy nhất hiện trên thẻ. */
+        Row primary(String label, Runnable run) {
+            primary = new Action(0, label, false, run);
+            return this;
+        }
+
+        Row menu(int icon, String label, Runnable run) {
+            menu.add(new Action(icon, label, false, run));
+            return this;
+        }
+
+        Row danger(int icon, String label, Runnable run) {
+            menu.add(new Action(icon, label, true, run));
+            return this;
         }
     }
 
-    private final List<ReviewRow> rows = new ArrayList<>();
-    private final int itemIcon;
-    private ReviewRow expanded;
+    private final ManagementActivity host;
+    private final List<Row> rows = new ArrayList<>();
 
-    ReviewAdapter(int itemIcon) {
-        this.itemIcon = itemIcon;
-    }
+    ReviewAdapter(ManagementActivity host) { this.host = host; }
 
-    public void setRows(List<ReviewRow> nextRows) {
-        expanded = null;
+    void setRows(List<Row> next) {
         rows.clear();
-        if (nextRows != null) {
-            rows.addAll(nextRows);
-        }
+        rows.addAll(next);
         notifyDataSetChanged();
     }
 
-    @NonNull
-    @Override
-    public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view = LayoutInflater.from(parent.getContext())
-                .inflate(itemIcon == 0 ? R.layout.item_review : R.layout.item_employer, parent, false);
-        if (itemIcon != 0) {
-            ImageView icon = view.findViewById(R.id.itemIcon);
-            icon.setImageResource(itemIcon);
-        }
-        return new ViewHolder(view);
+    @NonNull @Override public Card onCreateViewHolder(@NonNull ViewGroup parent, int type) {
+        return new Card(LayoutInflater.from(parent.getContext()).inflate(R.layout.item_review, parent, false));
     }
 
-    @Override
-    public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        ReviewRow row = rows.get(position);
-        ImageView cover = holder.itemView.findViewById(R.id.itemCover);
-        if (cover != null) {
-            if (row.cover != null) row.cover.accept(cover);
-            else {
-                cover.setTag(null);
-                cover.setVisibility(View.GONE);
-            }
-        }
-        AppUi.showStatus(holder.status, row.status);
-        if (holder.reference != null) holder.reference.setText(row.dayLabel == null ? "#" + row.id : row.dayLabel);
-        if (row.dayLabel != null) {
-            holder.reference.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            holder.title.setTextColor(holder.itemView.getContext().getColor(
-                    row.dayColor));
-        }
-        boolean open = row == expanded;
-        holder.title.setText(row.title);
-        holder.title.setMaxLines(open ? Integer.MAX_VALUE : 2);
-        holder.title.setEllipsize(TextUtils.TruncateAt.END);
-        holder.subtitle.setText(open ? row.subtitle : row.subtitle.split("\n", 2)[0]);
-        holder.subtitle.setMaxLines(open ? Integer.MAX_VALUE : 2);
-        holder.subtitle.setEllipsize(TextUtils.TruncateAt.END);
-        holder.arrow.setRotation(open ? -90f : 90f);
-        holder.arrow.setContentDescription(open ? "Thu gọn" : "Xem chi tiết");
-        holder.itemView.setOnClickListener(v -> {
-            int positionNow = holder.getBindingAdapterPosition();
-            if (positionNow == RecyclerView.NO_POSITION) return;
-            int previous = rows.indexOf(expanded);
-            expanded = row == expanded ? null : row;
-            if (previous >= 0 && previous != positionNow) notifyItemChanged(previous, true);
-            notifyItemChanged(positionNow, true);
-        });
-        holder.actionsLayout.removeAllViews();
-        if (!open || row.actions == null || row.actions.isEmpty()) {
-            holder.actionsLayout.setVisibility(View.GONE);
-            return;
-        }
+    @Override public int getItemCount() { return rows.size(); }
 
-        holder.actionsLayout.setVisibility(View.VISIBLE);
-        float density = holder.itemView.getResources().getDisplayMetrics().density;
-        boolean stack = row.actions.size() > 2 ||
-                holder.itemView.getResources().getConfiguration().screenWidthDp < 340 ||
-                holder.itemView.getResources().getConfiguration().fontScale > 1.15f;
-        holder.actionsLayout.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
-
-        for (ActionSpec spec : row.actions) {
-            MaterialButton btn = new MaterialButton(holder.itemView.getContext());
-            btn.setText(spec.label);
-            btn.setAllCaps(false);
-            btn.setTextSize(14);
-            btn.setElevation(0);
-            btn.setMinHeight(Math.round(48 * density));
-            btn.setPaddingRelative(Math.round(10 * density), btn.getPaddingTop(),
-                    Math.round(10 * density), btn.getPaddingBottom());
-            if (spec.destructive) {
-                btn.setTextColor(btn.getContext().getColor(R.color.danger));
-                btn.setBackgroundTintList(ColorStateList.valueOf(btn.getContext().getColor(R.color.rose)));
-            }
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    stack ? LinearLayout.LayoutParams.MATCH_PARENT : 0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT, stack ? 0 : 1);
-            if (!stack && holder.actionsLayout.getChildCount() > 0) {
-                params.setMarginStart(Math.round(8 * density));
-            }
-            btn.setLayoutParams(params);
-            btn.setOnClickListener(v -> spec.onClick.run());
-            holder.actionsLayout.addView(btn);
+    @Override public void onBindViewHolder(@NonNull Card card, int position) {
+        Row row = rows.get(position);
+        card.cover.setTag(null);
+        card.cover.setVisibility(View.GONE);
+        if (row.cover != null) row.cover.accept(card.cover);
+        show(card.day, row.day);
+        show(card.title, row.title);
+        show(card.subtitle, row.subtitle);
+        show(card.trailing, row.trailing);
+        show(card.schedule, SchedulePanel.summary(row.shifts));
+        show(card.flag, row.flag);
+        AppUi.showStatus(card.status, row.status);
+        card.action.setVisibility(row.primary == null ? View.GONE : View.VISIBLE);
+        if (row.primary != null) {
+            card.action.setText(row.primary.label);
+            card.action.setOnClickListener(v -> row.primary.run.run());
         }
+        card.footer.setVisibility(row.primary == null && row.status.isEmpty() ? View.GONE : View.VISIBLE);
+
+        Runnable open = row.open != null ? row.open : () -> showDetails(row);
+        card.itemView.setOnClickListener(v -> open.run());
+        card.more.setVisibility(row.menu.isEmpty() ? View.GONE : View.VISIBLE);
+        card.more.setOnClickListener(v -> showDetails(row));
     }
 
-    @Override
-    public int getItemCount() {
-        return rows.size();
+    private void showDetails(Row row) {
+        Sheet sheet = new Sheet(host, row.title).note(row.subtitle + (row.details.isEmpty() ? "" : "\n" + row.details));
+        if (!row.flag.isEmpty()) {
+            TextView flag = (TextView) LayoutInflater.from(host).inflate(R.layout.flag_banner_view, null);
+            flag.setText(row.flag);
+            sheet.add(flag, 12);
+        }
+        if (row.shifts != null) {
+            LinearLayout panel = new LinearLayout(host);
+            SchedulePanel.show(panel, row.scheduleHeading, row.shifts);
+            sheet.add(panel, 12);
+        }
+        if (!row.menu.isEmpty()) sheet.add(new View(host), 6);
+        for (Action action : row.menu) sheet.option(action.icon, action.label, action.danger, action.run);
+        if (row.primary != null) {
+            sheet.button(row.primary.label, false, () -> {
+                row.primary.run.run();
+                return true;
+            });
+        }
+        sheet.show();
     }
 
-    static class ViewHolder extends RecyclerView.ViewHolder {
-        final ImageView arrow;
-        final TextView reference;
-        final TextView status;
-        final TextView title;
-        final TextView subtitle;
-        final LinearLayout actionsLayout;
+    private static void show(TextView view, String text) {
+        view.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+        view.setText(text);
+    }
 
-        ViewHolder(@NonNull View itemView) {
-            super(itemView);
-            arrow = itemView.findViewById(R.id.itemArrow);
-            reference = itemView.findViewById(R.id.itemReference);
-            status = itemView.findViewById(R.id.itemStatus);
-            title = itemView.findViewById(R.id.itemTitle);
-            subtitle = itemView.findViewById(R.id.itemSubtitle);
-            actionsLayout = itemView.findViewById(R.id.itemActions);
+    static final class Card extends RecyclerView.ViewHolder {
+        final ImageView cover, more;
+        final TextView day, title, subtitle, trailing, schedule, flag, status;
+        final View footer;
+        final MaterialButton action;
+
+        Card(@NonNull View view) {
+            super(view);
+            cover = view.findViewById(R.id.itemCover);
+            more = view.findViewById(R.id.itemMore);
+            day = view.findViewById(R.id.itemDay);
+            title = view.findViewById(R.id.itemTitle);
+            subtitle = view.findViewById(R.id.itemSubtitle);
+            trailing = view.findViewById(R.id.itemTrailing);
+            schedule = view.findViewById(R.id.itemSchedule);
+            flag = view.findViewById(R.id.itemFlag);
+            status = view.findViewById(R.id.itemStatus);
+            footer = view.findViewById(R.id.itemFooter);
+            action = view.findViewById(R.id.itemAction);
         }
     }
 }

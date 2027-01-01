@@ -74,6 +74,11 @@ String _toHm(dynamic value) {
   return text;
 }
 
+List<T> _toList<T>(dynamic value, T Function(Map<String, dynamic>) parse) =>
+    value is List
+        ? value.whereType<Map<String, dynamic>>().map(parse).toList()
+        : <T>[];
+
 String formatVnd(num amount) {
   final rounded = amount.round();
   final sign = rounded < 0 ? '-' : '';
@@ -131,6 +136,25 @@ String dayOfWeekLabel(int day) {
     default:
       return 'Thứ $day';
   }
+}
+
+/// Ví dụ: Thứ 7, 02/01. Ngày sai định dạng thì trả lại nguyên văn.
+String formatShiftDay(String workDate) {
+  final day = DateTime.tryParse(workDate);
+  if (day == null) return workDate;
+  return '${dayOfWeekLabel(day.weekday)}, ${formatDateLabel(workDate).substring(0, 5)}';
+}
+
+/// Ví dụ: Vừa xong, 5 phút trước, 3 giờ trước. Quá một tuần thì ghi ngày.
+String timeAgo(String raw, {DateTime? now}) {
+  final at = DateTime.tryParse(raw);
+  if (at == null) return '';
+  final gap = (now ?? DateTime.now()).difference(at);
+  if (gap.inMinutes < 1) return 'Vừa xong';
+  if (gap.inHours < 1) return '${gap.inMinutes} phút trước';
+  if (gap.inDays < 1) return '${gap.inHours} giờ trước';
+  if (gap.inDays < 7) return '${gap.inDays} ngày trước';
+  return formatDateLabel(at.toLocal().toIso8601String());
 }
 
 enum AccountRole {
@@ -198,6 +222,14 @@ class JobItem {
     required this.category,
     required this.company,
     required this.verified,
+    this.shifts = const [],
+    this.flagged = false,
+    this.saved = false,
+    this.commentCount = 0,
+    this.applicationStatus,
+    this.companyRating,
+    this.companyRatingCount = 0,
+    this.reasons = const [],
   });
 
   final int id;
@@ -212,6 +244,24 @@ class JobItem {
   final String company;
   final bool verified;
 
+  /// Lịch làm có sẵn từ lúc đăng tin, chỉ gồm các ca còn mở.
+  final List<JobShift> shifts;
+
+  /// Quản trị viên đang kiểm tra tin này.
+  final bool flagged;
+  final bool saved;
+  final int commentCount;
+
+  /// Trạng thái đơn của sinh viên đang đăng nhập, null nếu chưa ứng tuyển.
+  final String? applicationStatus;
+
+  /// Điểm trung bình sinh viên chấm cho công ty, null nếu chưa có đánh giá.
+  final double? companyRating;
+  final int companyRatingCount;
+
+  /// Vì sao được gợi ý, ví dụ "2 ca hợp lịch rảnh". Chỉ có ở mục gợi ý.
+  final List<String> reasons;
+
   factory JobItem.fromJson(Map<String, dynamic> json) {
     return JobItem(
       id: _toInt(json['id']),
@@ -225,8 +275,205 @@ class JobItem {
       category: (json['category'] ?? '').toString(),
       company: (json['company'] ?? '').toString(),
       verified: json['verified'] == true,
+      shifts: _toList(json['shifts'], JobShift.fromJson),
+      flagged: json['flagged'] == true,
+      saved: json['saved'] == true,
+      commentCount: _toInt(json['commentCount']),
+      applicationStatus: json['applicationStatus']?.toString(),
+      companyRating: _toNullableDouble(json['companyRating']),
+      companyRatingCount: _toInt(json['companyRatingCount']),
+      reasons: [
+        if (json['reasons'] case final List list)
+          for (final reason in list) reason.toString()
+      ],
     );
   }
+}
+
+/// Một ca trong lịch của tin tuyển dụng, nhìn từ phía sinh viên.
+class JobShift implements ShiftSlot {
+  const JobShift({
+    required this.id,
+    required this.workDate,
+    required this.startTime,
+    required this.endTime,
+    required this.neededWorkers,
+    required this.claimedWorkers,
+    this.matches = false,
+    this.conflicts = false,
+    this.mine = false,
+  });
+
+  @override
+  final int id;
+  @override
+  final String workDate;
+  @override
+  final String startTime;
+  @override
+  final String endTime;
+  final int neededWorkers;
+  final int claimedWorkers;
+
+  /// Nằm trọn trong một khung giờ rảnh.
+  final bool matches;
+
+  /// Trùng giờ với một ca khác đã nhận.
+  final bool conflicts;
+  final bool mine;
+
+  bool get full => claimedWorkers >= neededWorkers;
+  bool get selectable => !full && !conflicts && !mine;
+
+  factory JobShift.fromJson(Map<String, dynamic> json) => JobShift(
+        id: _toInt(json['id']),
+        workDate: (json['workDate'] ?? '').toString(),
+        startTime: _toHm(json['startTime']),
+        endTime: _toHm(json['endTime']),
+        neededWorkers: _toInt(json['neededWorkers'], fallback: 1),
+        claimedWorkers: _toInt(json['claimedWorkers']),
+        matches: json['matches'] == true,
+        conflicts: json['conflicts'] == true,
+        mine: json['mine'] == true,
+      );
+}
+
+class CommentItem {
+  const CommentItem({
+    required this.id,
+    required this.parentId,
+    required this.author,
+    required this.content,
+    required this.createdAt,
+    required this.mine,
+    required this.fromEmployer,
+  });
+
+  final int id;
+
+  /// Khác null khi đây là câu trả lời. Chỉ có một cấp trả lời.
+  final int? parentId;
+  final String author;
+  final String content;
+  final String createdAt;
+  final bool mine;
+  final bool fromEmployer;
+
+  factory CommentItem.fromJson(Map<String, dynamic> json) => CommentItem(
+        id: _toInt(json['id']),
+        parentId: json['parentId'] == null ? null : _toInt(json['parentId']),
+        author: (json['author'] ?? '').toString(),
+        content: (json['content'] ?? '').toString(),
+        createdAt: (json['createdAt'] ?? '').toString(),
+        mine: json['mine'] == true,
+        fromEmployer: json['fromEmployer'] == true,
+      );
+}
+
+class NoticeItem {
+  const NoticeItem({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.body,
+    required this.jobId,
+    required this.read,
+    required this.createdAt,
+  });
+
+  final int id;
+
+  /// Mã loại từ máy chủ: UNG_TUYEN, CA_LAM, BINH_LUAN, GAN_CO, LUONG, ...
+  final String type;
+  final String title;
+  final String body;
+  final int? jobId;
+  final bool read;
+  final String createdAt;
+
+  factory NoticeItem.fromJson(Map<String, dynamic> json) => NoticeItem(
+        id: _toInt(json['id']),
+        type: (json['type'] ?? '').toString(),
+        title: (json['title'] ?? '').toString(),
+        body: (json['body'] ?? '').toString(),
+        jobId: json['jobId'] == null ? null : _toInt(json['jobId']),
+        read: json['read'] == true,
+        createdAt: (json['createdAt'] ?? '').toString(),
+      );
+}
+
+/// Việc sinh viên cần để ý ngay. Máy chủ tính lại mỗi lần hỏi.
+class AlertItem {
+  const AlertItem({
+    required this.type,
+    required this.urgent,
+    required this.title,
+    required this.body,
+    required this.target,
+    this.jobId,
+  });
+
+  final String type;
+  final bool urgent;
+  final String title;
+  final String body;
+
+  /// Nơi cần mở: SHIFTS, JOB, PAYROLL hoặc PAYOUT.
+  final String target;
+  final int? jobId;
+
+  factory AlertItem.fromJson(Map<String, dynamic> json) => AlertItem(
+        type: (json['type'] ?? '').toString(),
+        urgent: json['urgent'] == true,
+        title: (json['title'] ?? '').toString(),
+        body: (json['body'] ?? '').toString(),
+        target: (json['target'] ?? '').toString(),
+        jobId: json['jobId'] == null ? null : _toInt(json['jobId']),
+      );
+}
+
+enum PayoutKind {
+  cash('TIEN_MAT', 'Tiền mặt'),
+  bank('NGAN_HANG', 'Ngân hàng'),
+  wallet('VI_DIEN_TU', 'Ví điện tử');
+
+  const PayoutKind(this.code, this.label);
+  final String code;
+  final String label;
+}
+
+/// Cách sinh viên muốn nhận lương. [kind] là null khi chưa chọn.
+class PayoutMethod {
+  const PayoutMethod(
+      {this.kind, this.provider = '', this.account = '', this.holder = ''});
+  final PayoutKind? kind;
+  final String provider;
+  final String account;
+  final String holder;
+
+  /// Chỉ hiện bốn số cuối, ví dụ "MoMo ··4567".
+  String get summary => switch (kind) {
+        null => 'Chưa chọn',
+        PayoutKind.cash => 'Tiền mặt',
+        _ =>
+          '$provider ··${account.length > 4 ? account.substring(account.length - 4) : account}',
+      };
+
+  factory PayoutMethod.fromJson(Map<String, dynamic> json) => PayoutMethod(
+        kind: PayoutKind.values
+            .where((kind) => kind.code == json['method'])
+            .firstOrNull,
+        provider: (json['provider'] ?? '').toString(),
+        account: (json['account'] ?? '').toString(),
+        holder: (json['holder'] ?? '').toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'method': kind?.code,
+        'provider': provider.trim(),
+        'account': account.trim(),
+        'holder': holder.trim(),
+      };
 }
 
 class StudentProfile {
@@ -238,6 +485,10 @@ class StudentProfile {
     required this.studyYear,
     required this.skills,
     required this.bio,
+    this.birthDate,
+    this.area = '',
+    this.desiredWage,
+    this.categoryIds = const [],
   });
 
   final String fullName;
@@ -248,6 +499,14 @@ class StudentProfile {
   final String skills;
   final String bio;
 
+  /// Dạng 2005-09-12, null khi chưa nhập.
+  final String? birthDate;
+
+  // Việc mong muốn, dùng để gợi ý tin.
+  final String area;
+  final int? desiredWage;
+  final List<int> categoryIds;
+
   StudentProfile copyWith({
     String? fullName,
     String? phone,
@@ -256,6 +515,10 @@ class StudentProfile {
     int? studyYear,
     String? skills,
     String? bio,
+    String? Function()? birthDate,
+    String? area,
+    int? Function()? desiredWage,
+    List<int>? categoryIds,
   }) {
     return StudentProfile(
       fullName: fullName ?? this.fullName,
@@ -265,8 +528,26 @@ class StudentProfile {
       studyYear: studyYear ?? this.studyYear,
       skills: skills ?? this.skills,
       bio: bio ?? this.bio,
+      birthDate: birthDate == null ? this.birthDate : birthDate(),
+      area: area ?? this.area,
+      desiredWage: desiredWage == null ? this.desiredWage : desiredWage(),
+      categoryIds: categoryIds ?? this.categoryIds,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'fullName': fullName.trim(),
+        'phone': phone.trim(),
+        'school': school.trim(),
+        'major': major.trim(),
+        'studyYear': studyYear ?? 1,
+        'skills': skills.trim(),
+        'bio': bio.trim(),
+        'birthDate': birthDate,
+        'area': area.trim(),
+        'desiredWage': desiredWage,
+        'categoryIds': categoryIds,
+      };
 
   factory StudentProfile.fromJson(Map<String, dynamic> json) {
     final yearRaw = json['studyYear'];
@@ -278,6 +559,14 @@ class StudentProfile {
       studyYear: yearRaw == null ? null : _toInt(yearRaw),
       skills: (json['skills'] ?? '').toString(),
       bio: (json['bio'] ?? '').toString(),
+      birthDate: json['birthDate']?.toString(),
+      area: (json['area'] ?? '').toString(),
+      desiredWage:
+          json['desiredWage'] == null ? null : _toInt(json['desiredWage']),
+      categoryIds: [
+        if (json['categoryIds'] case final List list)
+          for (final id in list) _toInt(id)
+      ],
     );
   }
 }
@@ -315,6 +604,8 @@ class ApplicationItem {
     required this.title,
     required this.status,
     required this.appliedAt,
+    this.company = '',
+    this.shiftCount = 0,
   });
 
   final int id;
@@ -322,6 +613,8 @@ class ApplicationItem {
   final String title;
   final String status;
   final String appliedAt;
+  final String company;
+  final int shiftCount;
 
   factory ApplicationItem.fromJson(Map<String, dynamic> json) {
     return ApplicationItem(
@@ -330,15 +623,33 @@ class ApplicationItem {
       title: (json['title'] ?? '').toString(),
       status: (json['status'] ?? 'CHO_DUYET').toString(),
       appliedAt: (json['appliedAt'] ?? '').toString(),
+      company: (json['company'] ?? '').toString(),
+      shiftCount: _toInt(json['shiftCount']),
     );
   }
 }
 
 abstract interface class ShiftSlot {
- int get id;
- String get workDate;
- String get startTime;
- String get endTime;
+  int get id;
+  String get workDate;
+  String get startTime;
+  String get endTime;
+}
+
+extension ShiftTimes on ShiftSlot {
+  double get hours {
+    int minutes(String hm) {
+      final parts = hm.split(':');
+      return parts.length < 2 ? 0 : _toInt(parts[0]) * 60 + _toInt(parts[1]);
+    }
+
+    return (minutes(endTime) - minutes(startTime)) / 60;
+  }
+
+  bool overlaps(ShiftSlot other) =>
+      workDate == other.workDate &&
+      startTime.compareTo(other.endTime) < 0 &&
+      other.startTime.compareTo(endTime) < 0;
 }
 
 class OpenShiftItem implements ShiftSlot {
@@ -352,6 +663,9 @@ class OpenShiftItem implements ShiftSlot {
     required this.endTime,
     required this.neededWorkers,
     required this.claimedWorkers,
+    this.applicationStatus,
+    this.matches = false,
+    this.conflicts = false,
   });
 
   @override
@@ -367,6 +681,9 @@ class OpenShiftItem implements ShiftSlot {
   final String endTime;
   final int neededWorkers;
   final int claimedWorkers;
+  final String? applicationStatus;
+  final bool matches;
+  final bool conflicts;
 
   factory OpenShiftItem.fromJson(Map<String, dynamic> json) {
     return OpenShiftItem(
@@ -379,6 +696,9 @@ class OpenShiftItem implements ShiftSlot {
       endTime: _toHm(json['endTime']),
       neededWorkers: _toInt(json['neededWorkers'], fallback: 1),
       claimedWorkers: _toInt(json['claimedWorkers']),
+      applicationStatus: json['applicationStatus']?.toString(),
+      matches: json['matches'] == true,
+      conflicts: json['conflicts'] == true,
     );
   }
 }
@@ -398,6 +718,15 @@ class MyShiftItem implements ShiftSlot {
     this.checkInAt,
     this.checkOutAt,
     this.totalHours,
+    this.canCancel = false,
+    this.state = '',
+    this.violations = const [],
+    this.pay = 0,
+    this.explanation,
+    this.rejectReason,
+    this.myStars,
+    this.canExplain = false,
+    this.canRate = false,
   });
 
   @override
@@ -418,6 +747,23 @@ class MyShiftItem implements ShiftSlot {
   final String? checkOutAt;
   final double? totalHours;
 
+  /// Còn đủ xa giờ làm để tự hủy. Máy chủ quyết định, ứng dụng chỉ hiện nút.
+  final bool canCancel;
+
+  /// SAP_TOI, CHUA_VAO, VANG_MAT, DANG_LAM, THIEU_GIO_RA hoặc DA_XONG.
+  final String state;
+
+  /// Lỗi máy chủ tự phát hiện, ví dụ "Đi trễ 12 phút".
+  final List<String> violations;
+
+  /// Tiền công tạm tính theo giờ thực làm.
+  final int pay;
+  final String? explanation;
+  final String? rejectReason;
+  final int? myStars;
+  final bool canExplain;
+  final bool canRate;
+
   factory MyShiftItem.fromJson(Map<String, dynamic> json) {
     return MyShiftItem(
       id: _toInt(json['id']),
@@ -434,6 +780,16 @@ class MyShiftItem implements ShiftSlot {
       checkInAt: json['checkInAt']?.toString(),
       checkOutAt: json['checkOutAt']?.toString(),
       totalHours: _toNullableDouble(json['totalHours']),
+      canCancel: json['canCancel'] == true,
+      state: (json['state'] ?? '').toString(),
+      violations:
+          _toList(json['violations'], (item) => item['label'].toString()),
+      pay: _toInt(json['pay']),
+      explanation: json['explanation']?.toString(),
+      rejectReason: json['rejectReason']?.toString(),
+      myStars: json['myStars'] == null ? null : _toInt(json['myStars']),
+      canExplain: json['canExplain'] == true,
+      canRate: json['canRate'] == true,
     );
   }
 }
@@ -486,6 +842,8 @@ class PayrollItem {
     required this.totalAmount,
     required this.status,
     required this.company,
+    this.paidAt,
+    this.receivedAt,
   });
 
   final int id;
@@ -495,6 +853,12 @@ class PayrollItem {
   final String status;
   final String company;
 
+  /// Lúc nhà tuyển dụng đánh dấu đã trả, và lúc sinh viên xác nhận.
+  final String? paidAt;
+  final String? receivedAt;
+
+  bool get awaitingConfirm => paidAt != null && receivedAt == null;
+
   factory PayrollItem.fromJson(Map<String, dynamic> json) {
     return PayrollItem(
       id: _toInt(json['id']),
@@ -503,8 +867,38 @@ class PayrollItem {
       totalAmount: _toInt(json['totalAmount']),
       status: (json['status'] ?? 'CHO_DUYET').toString(),
       company: (json['company'] ?? '').toString(),
+      paidAt: json['paidAt']?.toString(),
+      receivedAt: json['receivedAt']?.toString(),
     );
   }
+}
+
+/// Thu nhập tạm tính của một tháng, cộng từ các ca chứ không chờ chốt lương.
+class IncomeItem {
+  const IncomeItem({
+    this.approvedPay = 0,
+    this.pendingPay = 0,
+    this.hours = 0,
+    this.violations = 0,
+    this.upcomingShifts = 0,
+    this.upcomingPay = 0,
+  });
+
+  final int approvedPay;
+  final int pendingPay;
+  final double hours;
+  final int violations;
+  final int upcomingShifts;
+  final int upcomingPay;
+
+  factory IncomeItem.fromJson(Map<String, dynamic> json) => IncomeItem(
+        approvedPay: _toInt(json['approvedPay']),
+        pendingPay: _toInt(json['pendingPay']),
+        hours: _toDouble(json['hours']),
+        violations: _toInt(json['violations']),
+        upcomingShifts: _toInt(json['upcomingShifts']),
+        upcomingPay: _toInt(json['upcomingPay']),
+      );
 }
 
 class ApiClient {
@@ -694,6 +1088,17 @@ class ApiClient {
     return decoded;
   }
 
+  /// Đổi mật khẩu rồi dùng ngay token mới, vì token cũ của mọi máy đều hết hiệu lực.
+  Future<void> changePassword(String current, String next) async {
+    final data = await _send('PATCH', '/auth/password',
+        body: {'currentPassword': current, 'newPassword': next});
+    if (data is! Map || data['token'] is! String) {
+      throw ApiException('Phản hồi đổi mật khẩu không hợp lệ.');
+    }
+    await _tokenStorage.writeToken(data['token'] as String);
+    _token = data['token'] as String;
+  }
+
   Future<void> forgotPassword(String email) async {
     await _send('POST', '/auth/forgot-password',
         body: {'email': email.trim()}, auth: false);
@@ -806,12 +1211,14 @@ class ApiClient {
     int? categoryId,
     int? minWage,
     bool scheduleOnly = false,
+    bool savedOnly = false,
   }) async {
     final query = <String, String>{};
     if (area != null && area.trim().isNotEmpty) query['area'] = area.trim();
     if (categoryId != null) query['category'] = categoryId.toString();
     if (minWage != null && minWage > 0) query['minWage'] = minWage.toString();
     if (scheduleOnly) query['schedule'] = 'true';
+    if (savedOnly) query['saved'] = 'true';
 
     final data = await _send(
       'GET',
@@ -826,6 +1233,44 @@ class ApiClient {
         .toList();
   }
 
+  /// Việc hợp nhất, và có cần điền thêm lịch rảnh hoặc nhóm việc không.
+  Future<(List<JobItem>, bool)> getSuggestedJobs() async {
+    final data = await _send('GET', '/jobs/suggested');
+    if (data is! Map) return (const <JobItem>[], false);
+    return (
+      _toList(data['jobs'], JobItem.fromJson),
+      data['needsProfile'] == true
+    );
+  }
+
+  Future<List<AlertItem>> getAlerts() async {
+    final data = await _send('GET', '/students/alerts');
+    return _toList(data is Map ? data['alerts'] : null, AlertItem.fromJson);
+  }
+
+  Future<PayoutMethod> getPayout() async {
+    final data = await _send('GET', '/students/payout');
+    return data is Map<String, dynamic>
+        ? PayoutMethod.fromJson(data)
+        : const PayoutMethod();
+  }
+
+  /// Ngân hàng có mã VietQR, để nhà tuyển dụng quét mã khi trả lương.
+  Future<List<String>> getBanks() async {
+    final data = await _send('GET', '/students/banks');
+    return data is List ? data.whereType<String>().toList() : const [];
+  }
+
+  Future<PayoutMethod> savePayout(PayoutMethod method) async {
+    final data = await _send('PUT', '/students/payout', body: method.toJson());
+    return PayoutMethod.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// [received] false là báo chưa thấy tiền, kỳ lương quay về "chờ trả".
+  Future<void> confirmPaid(int payrollId, {required bool received}) =>
+      _send('POST', '/students/payroll/$payrollId/received',
+          body: {'received': received});
+
   Future<JobItem> getJobDetail(int jobId) async {
     final data = await _send('GET', '/jobs/$jobId');
     return JobItem.fromJson(data as Map<String, dynamic>);
@@ -836,33 +1281,13 @@ class ApiClient {
     return StudentProfile.fromJson(data as Map<String, dynamic>);
   }
 
-  Future<void> updateProfile({
-    required String fullName,
-    required String phone,
-    required String school,
-    required String major,
-    required int studyYear,
-    required String skills,
-    required String bio,
-  }) async {
-    await _send(
-      'PATCH',
-      '/students/profile',
-      body: {
-        'fullName': fullName.trim(),
-        'phone': phone.trim(),
-        'school': school.trim(),
-        'major': major.trim(),
-        'studyYear': studyYear,
-        'skills': skills.trim(),
-        'bio': bio.trim(),
-      },
-    );
+  Future<void> updateProfile(StudentProfile profile) async {
+    await _send('PATCH', '/students/profile', body: profile.toJson());
     if (_user != null) {
       final updated = UserInfo(
         id: _user!.id,
         email: _user!.email,
-        fullName: fullName.trim(),
+        fullName: profile.fullName.trim(),
         role: _user!.role,
       );
       _user = updated;
@@ -896,14 +1321,57 @@ class ApiClient {
         .toList();
   }
 
-  Future<ApplicationItem> applyJob(int jobId) async {
+  Future<ApplicationItem> applyJob(int jobId, List<int> shiftIds) async {
     final data = await _send(
       'POST',
       '/students/applications',
-      body: {'jobId': jobId},
+      body: {'jobId': jobId, 'shiftIds': shiftIds},
     );
     return ApplicationItem.fromJson(data as Map<String, dynamic>);
   }
+
+  Future<void> withdrawApplication(int id) =>
+      _send('DELETE', '/students/applications/$id');
+
+  Future<void> setSaved(int jobId, bool saved) =>
+      _send(saved ? 'PUT' : 'DELETE', '/students/saved/$jobId');
+
+  Future<List<CommentItem>> getComments(int jobId) async {
+    final data = await _send('GET', '/jobs/$jobId/comments');
+    return _toList(data is Map ? data['comments'] : null, CommentItem.fromJson);
+  }
+
+  Future<CommentItem> addComment(int jobId, String content,
+      {int? parentId}) async {
+    final data = await _send('POST', '/jobs/$jobId/comments', body: {
+      'content': content.trim(),
+      if (parentId != null) 'parentId': parentId,
+    });
+    return CommentItem.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> deleteComment(int id) => _send('DELETE', '/comments/$id');
+
+  Future<void> flagComment(int id, String reason) =>
+      _send('POST', '/comments/$id/flag', body: {'reason': reason});
+
+  Future<List<NoticeItem>> getNotices() async =>
+      _toList(await _send('GET', '/notifications'), NoticeItem.fromJson);
+
+  /// Số chưa đọc và thông báo mới nhất trong số đó.
+  Future<(int, NoticeItem?)> getUnread() async {
+    final data = await _send('GET', '/notifications/unread');
+    if (data is! Map<String, dynamic>) return (0, null);
+    final latest = data['latest'];
+    return (
+      _toInt(data['unread']),
+      latest is Map<String, dynamic> ? NoticeItem.fromJson(latest) : null,
+    );
+  }
+
+  Future<void> markRead(int id) => _send('PATCH', '/notifications/$id/read');
+
+  Future<void> markAllRead() => _send('PATCH', '/notifications/read-all');
 
   Future<List<OpenShiftItem>> getOpenShifts() async {
     final data = await _send('GET', '/shifts');
@@ -926,6 +1394,9 @@ class ApiClient {
   Future<void> claimShift(int shiftId) async {
     await _send('POST', '/shifts/$shiftId/claim', body: {});
   }
+
+  Future<void> cancelShift(int claimId) =>
+      _send('POST', '/shifts/$claimId/cancel');
 
   Future<CheckInResult> checkIn(
     int shiftClaimId,
@@ -951,6 +1422,24 @@ class ApiClient {
       body: {'latitude': latitude, 'longitude': longitude},
     );
     return CheckOutResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Gửi giải trình cho vi phạm, hoặc khiếu nại khi công bị từ chối.
+  Future<void> explainShift(int claimId, String content) =>
+      _send('POST', '/shifts/$claimId/explain', body: {'content': content});
+
+  Future<void> rateShift(int claimId, int stars, String comment) =>
+      _send('POST', '/shifts/$claimId/rating', body: {
+        'stars': stars,
+        if (comment.isNotEmpty) 'comment': comment,
+      });
+
+  /// [period] theo dạng 2027-01.
+  Future<IncomeItem> getIncome(String period) async {
+    final data = await _send('GET', '/students/income?period=$period');
+    return data is Map<String, dynamic>
+        ? IncomeItem.fromJson(data)
+        : const IncomeItem();
   }
 
   Future<List<PayrollItem>> getPayroll() async {

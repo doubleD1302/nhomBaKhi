@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api.dart';
+import '../state/notice_center.dart';
 import '../state/student_store.dart';
+import '../widgets/alert_card.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/sheets.dart';
 import '../widgets/task_bar.dart';
 import '../widgets/skyline.dart';
 import '../theme/app_theme.dart';
@@ -18,6 +21,8 @@ class JobsPage extends StatefulWidget {
     this.tabs,
     this.nextShift,
     this.openSchedule,
+    this.notices,
+    this.onAlert,
   });
 
   final ApiClient apiClient;
@@ -25,6 +30,8 @@ class JobsPage extends StatefulWidget {
   final StudentTabs? tabs;
   final MyShiftItem? nextShift;
   final VoidCallback? openSchedule;
+  final NoticeCenter? notices;
+  final ValueChanged<AlertItem>? onAlert;
 
   @override
   State<JobsPage> createState() => _JobsPageState();
@@ -37,8 +44,11 @@ class _JobsPageState extends State<JobsPage> {
 
   List<JobCategory> _categories = [];
   List<JobItem> _jobs = [];
+  List<JobItem> _suggested = [];
+  bool _needsProfile = false;
   int? _selectedCategoryId;
   bool _scheduleOnly = false;
+  bool _savedOnly = false;
   bool _loading = true;
   String? _error;
   int _lastJobsRevision = 0;
@@ -65,11 +75,27 @@ class _JobsPageState extends State<JobsPage> {
       _lastJobsRevision = store.jobsRevision;
       if (_scheduleOnly) {
         _reloadJobs();
+      } else {
+        _loadSuggested();
       }
     }
   }
 
   int _request = 0;
+
+  /// Gợi ý chỉ là phần thêm: lỗi thì giữ nguyên, danh sách chính vẫn dùng được.
+  Future<void> _loadSuggested() async {
+    try {
+      final (jobs, needsProfile) = await widget.apiClient.getSuggestedJobs();
+      if (!mounted) return;
+      setState(() {
+        _suggested = jobs;
+        _needsProfile = needsProfile;
+      });
+    } on ApiException {
+      // Bỏ qua.
+    }
+  }
 
   Future<void> _loadInitial() => _reloadJobs(loadCategories: true);
 
@@ -81,13 +107,17 @@ class _JobsPageState extends State<JobsPage> {
       categoryId: _selectedCategoryId,
       minWage: minWage,
       scheduleOnly: _scheduleOnly,
+      savedOnly: _savedOnly,
     );
   }
 
-  Future<void> _reloadJobs({bool loadCategories = false}) async {
+  /// [quiet] giữ danh sách đang xem trong lúc tải, để không mất chỗ cuộn.
+  Future<void> _reloadJobs(
+      {bool loadCategories = false, bool quiet = false}) async {
     final request = ++_request;
+    _loadSuggested();
     setState(() {
-      _loading = true;
+      _loading = !quiet;
       _error = null;
     });
     try {
@@ -124,6 +154,7 @@ class _JobsPageState extends State<JobsPage> {
     setState(() {
       _selectedCategoryId = null;
       _scheduleOnly = false;
+      _savedOnly = false;
     });
     _reloadJobs();
   }
@@ -139,10 +170,10 @@ class _JobsPageState extends State<JobsPage> {
         ),
       ),
     );
-    if (result == null || !mounted) return;
+    if (!mounted) return;
+    _reloadJobs(quiet: true);
     if (result == JobDetailAction.blocked) {
       widget.store?.notifyShiftUpdated();
-      _reloadJobs();
       showAppSnackBar(context, 'Đã chặn nhà tuyển dụng.');
     }
     if (result == JobDetailAction.applied) {
@@ -154,120 +185,75 @@ class _JobsPageState extends State<JobsPage> {
     }
   }
 
-  Future<void> _quickApply(JobItem job) async {
+  Future<void> _toggleSaved(JobItem job) async {
     try {
-      await widget.apiClient.applyJob(job.id);
-      if (!mounted) return;
-      widget.store?.notifyApplicationSubmitted();
-      showAppSnackBar(
-        context,
-        'Đã gửi hồ sơ ứng tuyển "${job.title}" thành công!',
-      );
+      await widget.apiClient.setSaved(job.id, !job.saved);
+      if (mounted) await _reloadJobs(quiet: true);
     } on ApiException catch (e) {
-      if (!mounted) return;
-      showAppSnackBar(context, e.message);
+      if (mounted) showAppSnackBar(context, e.message);
     }
-  }
-
-  void _showJobActionSheet(JobItem job) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: SingleChildScrollView(
-            child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: Text(
-                job.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Text(
-                '${job.company} · ${formatVnd(job.hourlyWage)}/giờ',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.work_outline_rounded),
-              title: const Text('Xem chi tiết việc làm'),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                _openJobDetail(job);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.send_outlined),
-              title: const Text('Ứng tuyển nhanh'),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                _quickApply(job);
-              },
-            ),
-          ],
-        )),
-      ),
-    );
   }
 
   Future<void> _editFilters() async {
     var area = _area;
     var wage = _minWage;
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (ctx) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-            20, 0, 20, 24 + MediaQuery.viewInsetsOf(ctx).bottom),
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Bộ lọc việc làm', style: Theme.of(ctx).textTheme.titleLarge),
-          const SizedBox(height: 20),
-          TextFormField(
-              initialValue: area,
-              onChanged: (value) => area = value,
-              textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                  labelText: 'Khu vực',
-                  hintText: 'Quận 1',
-                  prefixIcon: Icon(Icons.place_outlined))),
-          const SizedBox(height: 14),
-          TextFormField(
-              initialValue: wage,
-              onChanged: (value) => wage = value,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(9)
-              ],
-              decoration: const InputDecoration(
-                  labelText: 'Lương tối thiểu',
-                  suffixText: 'đ/giờ',
-                  prefixIcon: Icon(Icons.payments_outlined)),
-              onFieldSubmitted: (_) => Navigator.pop(ctx, 'apply')),
-          const SizedBox(height: 20),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, 'apply'),
-              child: const Text('Áp dụng')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, 'reset'),
-              child: const Text('Đặt lại tất cả')),
-        ]),
-      ),
-    );
+    final choice = await showSheet<String>(context,
+        title: 'Khu vực và lương',
+        children: (ctx, _) => [
+              TextFormField(
+                  initialValue: area,
+                  onChanged: (value) => area = value,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                      labelText: 'Khu vực',
+                      hintText: 'Quận 1',
+                      prefixIcon: Icon(Icons.place_outlined))),
+              const SizedBox(height: 10),
+              TextFormField(
+                  initialValue: wage,
+                  onChanged: (value) => wage = value,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(9)
+                  ],
+                  decoration: const InputDecoration(
+                      labelText: 'Lương tối thiểu',
+                      suffixText: 'đ/giờ',
+                      prefixIcon: Icon(Icons.payments_outlined)),
+                  onFieldSubmitted: (_) => Navigator.pop(ctx, 'apply')),
+              const SizedBox(height: 14),
+              FilledButton(
+                  onPressed: () => Navigator.pop(ctx, 'apply'),
+                  child: const Text('Áp dụng')),
+            ]);
     if (mounted && choice == 'apply') {
       _area = area.trim();
       _minWage = wage.trim();
       _reloadJobs();
-    } else if (mounted && choice == 'reset') {
-      _clearFilters();
     }
+  }
+
+  /// Chọn một nhóm việc trong bảng trượt thay vì bày hết ra màn hình.
+  /// Số 0 là bỏ chọn, vì null nghĩa là đóng bảng mà không chọn gì.
+  Future<void> _pickCategory() async {
+    final picked =
+        await optionSheet<int>(context, title: 'Nhóm việc', options: [
+      SheetOption(0, 'Tất cả', selected: _selectedCategoryId == null),
+      for (final category in _categories)
+        SheetOption(category.id, category.name,
+            selected: category.id == _selectedCategoryId),
+    ]);
+    if (!mounted || picked == null) return;
+    _selectedCategoryId = picked == 0 ? null : picked;
+    _reloadJobs();
+  }
+
+  /// Ca gần nhất, và tổng số ca nếu có nhiều hơn một.
+  String _scheduleSummary(List<JobShift> shifts) {
+    final first = shifts.first;
+    final more = shifts.length > 1 ? ' · ${shifts.length} ca' : '';
+    return '${formatShiftDay(first.workDate)}, ${first.startTime}–${first.endTime}$more';
   }
 
   Widget _schedulePreview(MyShiftItem shift) {
@@ -282,7 +268,7 @@ class _JobsPageState extends State<JobsPage> {
       child: InkWell(
         onTap: widget.openSchedule,
         child: LayoutBuilder(builder: (context, box) {
-          final art = (box.maxWidth * .35).clamp(72.0, 136.0);
+          final art = (box.maxWidth * .3).clamp(64.0, 104.0);
           return Stack(children: [
             Positioned(
                 right: 0,
@@ -291,7 +277,7 @@ class _JobsPageState extends State<JobsPage> {
                 height: art * .95,
                 child: const CustomPaint(painter: Skyline())),
             Padding(
-                padding: EdgeInsets.fromLTRB(16, 16, art + 6, 17),
+                padding: EdgeInsets.fromLTRB(14, 12, art + 6, 12),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -306,12 +292,12 @@ class _JobsPageState extends State<JobsPage> {
                         Icon(Icons.arrow_forward_rounded,
                             size: 16, color: small),
                       ]),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 2),
                       FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text('${shift.startTime} – ${shift.endTime}',
                               style: TextStyle(
-                                  fontSize: 24,
+                                  fontSize: 20,
                                   height: 1.2,
                                   letterSpacing: -.8,
                                   fontWeight: FontWeight.w800,
@@ -319,8 +305,6 @@ class _JobsPageState extends State<JobsPage> {
                       const SizedBox(height: 4),
                       Text(date, style: TextStyle(fontSize: 13, color: small)),
                       Text(shift.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -332,24 +316,102 @@ class _JobsPageState extends State<JobsPage> {
     );
   }
 
+  /// Hàng việc hợp với sinh viên, kèm lý do. Chưa có gì để so thì mời điền hồ sơ.
+  Widget _suggestions(ThemeData theme) {
+    if (_needsProfile && widget.tabs != null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => widget.tabs!.select(4),
+          child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+              child: InfoLine(Icons.auto_awesome_outlined,
+                  'Thêm giờ rảnh trong Hồ sơ để được gợi ý việc')),
+        ),
+      );
+    }
+    if (_suggested.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+          padding: const EdgeInsets.fromLTRB(2, 4, 2, 8),
+          child: Text('Hợp với bạn', style: theme.textTheme.titleMedium)),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final job in _suggested)
+              SizedBox(
+                width: 236,
+                child: Card(
+                  clipBehavior: Clip.antiAlias,
+                  margin: const EdgeInsets.only(right: 8),
+                  child: InkWell(
+                    onTap: () => _openJobDetail(job),
+                    child: Padding(
+                      padding: const EdgeInsets.all(13),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(job.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(fontSize: 14.5)),
+                            const SizedBox(height: 3),
+                            Text('${formatVnd(job.hourlyWage)}/giờ',
+                                style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: theme.colorScheme.primary)),
+                            const SizedBox(height: 6),
+                            for (final reason in job.reasons.take(3))
+                              Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: InfoLine(Icons.check_rounded, reason)),
+                          ]),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 14),
+    ]);
+  }
+
   Widget _filters(int resultCount) {
     final next = widget.nextShift;
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    TextStyle labelStyle(bool active) => TextStyle(
-        color: active ? scheme.onPrimary : scheme.onSurfaceVariant,
-        fontWeight: FontWeight.w600,
-        fontSize: 13);
     final values = [
       if (_area.isNotEmpty) _area,
       if (_minWage.isNotEmpty) 'Từ ${formatVnd(int.parse(_minWage))}/giờ',
     ];
+    final plain = values.isEmpty &&
+        _query.text.trim().isEmpty &&
+        !_scheduleOnly &&
+        !_savedOnly &&
+        _selectedCategoryId == null;
+    final category =
+        _categories.where((c) => c.id == _selectedCategoryId).firstOrNull;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (widget.notices case final notices?)
+        ListenableBuilder(
+            listenable: notices,
+            builder: (_, __) => notices.alerts.isEmpty
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: AlertCard(
+                        alerts: notices.alerts,
+                        onOpen: (alert) => widget.onAlert?.call(alert)))),
       if (next != null)
         _schedulePreview(next)
       else
         const CareerBanner(title: 'Tìm việc\ntheo lịch học', subtitle: ''),
-      const SizedBox(height: 14),
+      const SizedBox(height: 10),
       Row(children: [
         Expanded(
             child: TextField(
@@ -368,45 +430,36 @@ class _JobsPageState extends State<JobsPage> {
                     onPressed: () => setState(_query.clear)),
           ),
         )),
-        const SizedBox(width: 10),
-        IconButton.filled(
+        const SizedBox(width: 4),
+        IconButton(
             tooltip: 'Bộ lọc',
-            style: IconButton.styleFrom(
-                minimumSize: const Size.square(50),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12))),
             icon: Badge(
                 isLabelVisible: values.isNotEmpty,
                 child: const Icon(Icons.tune_rounded)),
             onPressed: _editFilters),
       ]),
       const SizedBox(height: 8),
-      SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            FilterChip(
-                avatar: Icon(Icons.event_available_outlined,
-                    size: 18,
-                    color: _scheduleOnly ? scheme.onPrimary : scheme.primary),
-                label: Text('Lịch rảnh', style: labelStyle(_scheduleOnly)),
-                selected: _scheduleOnly,
-                onSelected: (selected) {
-                  _scheduleOnly = selected;
-                  _reloadJobs();
-                }),
-            for (final category in _categories)
-              Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: ChoiceChip(
-                      label: Text(category.name,
-                          style:
-                              labelStyle(category.id == _selectedCategoryId)),
-                      selected: category.id == _selectedCategoryId,
-                      onSelected: (selected) {
-                        _selectedCategoryId = selected ? category.id : null;
-                        _reloadJobs();
-                      })),
-          ])),
+      Wrap(spacing: 8, runSpacing: 4, children: [
+        ChoiceChip(
+            label: const Text('Lịch rảnh'),
+            selected: _scheduleOnly,
+            onSelected: (_) {
+              _scheduleOnly = !_scheduleOnly;
+              _reloadJobs();
+            }),
+        ChoiceChip(
+            label: const Text('Đã lưu'),
+            selected: _savedOnly,
+            onSelected: (_) {
+              _savedOnly = !_savedOnly;
+              _reloadJobs();
+            }),
+        if (_categories.isNotEmpty)
+          ChoiceChip(
+              label: Text('${category?.name ?? 'Nhóm việc'} ▾'),
+              selected: category != null,
+              onSelected: (_) => _pickCategory()),
+      ]),
       if (values.isNotEmpty)
         Row(children: [
           Expanded(
@@ -414,17 +467,13 @@ class _JobsPageState extends State<JobsPage> {
                   Text(values.join('  ·  '), style: theme.textTheme.bodySmall)),
           TextButton(onPressed: _clearFilters, child: const Text('Đặt lại')),
         ]),
-      const SizedBox(height: 4),
+      const SizedBox(height: 8),
+      if (plain && !_loading && _error == null) _suggestions(theme),
       if (!_loading && _error == null && resultCount > 0)
-        Row(children: [
-          Expanded(
-              child: Text('Kết quả ($resultCount)',
-                  style: theme.textTheme.titleLarge?.copyWith(fontSize: 19))),
-          IconButton(
-              tooltip: 'Tải lại',
-              onPressed: _reloadJobs,
-              icon: const Icon(Icons.refresh_rounded, size: 21)),
-        ]),
+        Padding(
+            padding: const EdgeInsets.only(bottom: 8, left: 2),
+            child: Text('$resultCount việc đang tuyển',
+                style: theme.textTheme.bodySmall)),
     ]);
   }
 
@@ -440,6 +489,7 @@ class _JobsPageState extends State<JobsPage> {
             .toList();
     final filtered = keyword.isNotEmpty ||
         _scheduleOnly ||
+        _savedOnly ||
         _area.isNotEmpty ||
         _minWage.isNotEmpty ||
         _selectedCategoryId != null;
@@ -449,7 +499,7 @@ class _JobsPageState extends State<JobsPage> {
       onRefresh: _reloadJobs,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         itemCount: count + 1,
         itemBuilder: (context, index) {
@@ -478,66 +528,104 @@ class _JobsPageState extends State<JobsPage> {
           final scheme = theme.colorScheme;
           return Card(
             clipBehavior: Clip.antiAlias,
-            margin: const EdgeInsets.only(bottom: 12),
+            margin: const EdgeInsets.only(bottom: 8),
             child: InkWell(
               onTap: () => _openJobDetail(job),
-              onLongPress: () => _showJobActionSheet(job),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 12, 15),
-                child: Column(
+                padding: const EdgeInsets.fromLTRB(14, 12, 6, 13),
+                child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [
-                        JobAvatar(job),
-                        const SizedBox(width: 12),
-                        Expanded(
-                            child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                      JobAvatar(job),
+                      const SizedBox(width: 12),
+                      Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                            Text(job.title, style: theme.textTheme.titleMedium),
+                            const SizedBox(height: 2),
+                            Wrap(
+                                spacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                              Text(job.title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleMedium),
-                              const SizedBox(height: 3),
-                              Row(children: [
-                                Flexible(
-                                    child: Text(job.company,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.bodySmall)),
-                                if (job.verified) ...[
-                                  const SizedBox(width: 4),
-                                  Icon(Icons.verified_rounded,
-                                      color: theme.brightness == Brightness.dark
-                                          ? const Color(0xFF55D6AF)
-                                          : const Color(0xFF16876A),
-                                      size: 16,
-                                      semanticLabel: 'Đã xác minh'),
-                                ],
-                              ]),
-                            ])),
-                        IconButton(
-                            tooltip: 'Thao tác với tin',
-                            icon: const Icon(Icons.more_horiz_rounded),
-                            onPressed: () => _showJobActionSheet(job)),
-                      ]),
-                      const SizedBox(height: 14),
-                      InfoLine(Icons.place_outlined, job.location),
-                      const Divider(height: 26),
-                      Row(children: [
-                        Expanded(
-                            child: Text('${formatVnd(job.hourlyWage)}/giờ',
-                                style: theme.textTheme.titleMedium
-                                    ?.copyWith(color: scheme.primary))),
-                        Icon(Icons.arrow_forward_rounded,
-                            color: scheme.primary, size: 22),
-                      ]),
+                                  Text(job.company,
+                                      style: theme.textTheme.bodySmall),
+                                  if (job.verified)
+                                    Icon(Icons.verified_rounded,
+                                        size: 15,
+                                        semanticLabel: 'Đã xác minh',
+                                        color: scheme.primary),
+                                  if (job.companyRating != null)
+                                    RatingText(job.companyRating!,
+                                        job.companyRatingCount),
+                                ]),
+                            const SizedBox(height: 6),
+                            Text('${formatVnd(job.hourlyWage)}/giờ',
+                                style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: scheme.primary)),
+                            const SizedBox(height: 2),
+                            Text(
+                                [
+                                  job.location,
+                                  if (job.shifts.isNotEmpty)
+                                    _scheduleSummary(job.shifts),
+                                ].join('\n'),
+                                style: theme.textTheme.bodySmall),
+                            _JobTags(job),
+                          ])),
+                      IconButton(
+                          tooltip: job.saved ? 'Bỏ lưu tin' : 'Lưu tin',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _toggleSaved(job),
+                          icon: Icon(
+                              job.saved
+                                  ? Icons.bookmark_rounded
+                                  : Icons.bookmark_outline_rounded,
+                              size: 21,
+                              color: job.saved
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant)),
                     ]),
               ),
             ),
           );
         },
       ),
+    );
+  }
+}
+
+/// Nhãn ngắn trên thẻ tin: hợp lịch, đang bị kiểm tra, đã ứng tuyển, đã lưu.
+class _JobTags extends StatelessWidget {
+  const _JobTags(this.job);
+  final JobItem job;
+
+  @override
+  Widget build(BuildContext context) {
+    final tags = [
+      if (job.flagged)
+        ('Đang kiểm tra', const Color(0xFFFFF3E0), const Color(0xFFB45309)),
+      if (job.shifts.any((s) => s.matches && s.selectable))
+        ('Hợp lịch rảnh', const Color(0xFFECFDF5), const Color(0xFF047857)),
+      if (job.applicationStatus != null)
+        ('Đã ứng tuyển', const Color(0xFFE6EEFF), const Color(0xFF1E49E2)),
+    ];
+    if (tags.isEmpty && job.commentCount == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 7),
+      child: Wrap(
+          spacing: 7,
+          runSpacing: 7,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final (label, background, ink) in tags)
+              AppStatusPill(
+                  label: label, backgroundColor: background, textColor: ink),
+            if (job.commentCount > 0)
+              InfoLine(Icons.forum_outlined, '${job.commentCount} hỏi đáp'),
+          ]),
     );
   }
 }

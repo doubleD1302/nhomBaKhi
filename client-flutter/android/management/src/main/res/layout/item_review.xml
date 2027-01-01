@@ -1,47 +1,97 @@
-<LinearLayout
-    android:foreground="?attr/selectableItemBackground"
-    android:focusable="true"
-    style="@style/Panel"
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!-- Thẻ dùng chung cho mọi danh sách: một nút chính, việc còn lại nằm sau nút "⋯". -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
     android:layout_marginBottom="10dp"
-    android:padding="16dp">
-    <LinearLayout
-        style="@style/DashboardRow"
-        android:gravity="center_vertical">
-        <TextView
-            style="@style/Pill"
-            android:id="@+id/itemStatus" />
-        <TextView
-            style="@style/Caption"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:gravity="end"
-            android:fontFamily="monospace"
-            android:id="@+id/itemReference" />
-        <ImageView
-            android:id="@+id/itemArrow"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:layout_gravity="center_vertical"
-            android:layout_marginStart="8dp"
-            android:src="@drawable/ic_go" />
-    </LinearLayout>
-    <TextView
-        style="@style/Heading"
-        android:id="@+id/itemTitle"
-        android:textSize="17sp"
-        android:layout_marginTop="8dp" />
-    <TextView
-        style="@style/BodyText"
-        android:id="@+id/itemSubtitle"
-        android:layout_marginTop="8dp"
-        android:lineSpacingExtra="3dp" />
+    android:background="?attr/hakiPanel"
+    android:foreground="?attr/selectableItemBackground"
+    android:orientation="vertical"
+    android:paddingStart="14dp"
+    android:paddingEnd="6dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+        <ImageView
+            android:id="@+id/itemCover"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/tile_sage"
+            android:clipToOutline="true"
+            android:contentDescription="Ảnh tin tuyển dụng"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/itemDay"
+                style="@style/Caption"
+                android:layout_marginBottom="2dp"
+                android:textColor="?attr/colorPrimary"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/itemTitle"
+                style="@style/CardTitle"
+                android:ellipsize="end"
+                android:maxLines="2" />
+            <TextView
+                android:id="@+id/itemSubtitle"
+                style="@style/BodyText"
+                android:layout_marginTop="3dp"
+                android:ellipsize="end"
+                android:maxLines="2" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/itemTrailing"
+            style="@style/CardTitle"
+            android:layout_width="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="8dp"
+            android:textColor="?attr/colorPrimary" />
+        <ImageView
+            android:id="@+id/itemMore"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginTop="-7dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Thao tác khác"
+            android:padding="8dp"
+            android:src="@drawable/ic_more" />
+    </LinearLayout>
+    <TextView
+        android:id="@+id/itemSchedule"
+        style="@style/CardLine"
+        android:drawableStart="@drawable/ic_line_calendar" />
+    <TextView
+        android:id="@+id/itemFlag"
+        style="@style/CardLine"
+        android:drawableStart="@drawable/ic_line_flag"
+        android:textColor="@color/amber"
+        android:textStyle="bold" />
+    <LinearLayout
+        android:id="@+id/itemFooter"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="8dp"
         android:gravity="center_vertical"
-        android:id="@+id/itemActions"
-        android:layout_marginTop="8dp" />
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/itemStatus"
+            style="@style/Pill" />
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/itemAction"
+            style="@style/SmallButton" />
+    </LinearLayout>
 </LinearLayout>

@@ -9,6 +9,11 @@
         <item name="colorOnPrimary">@color/on_forest</item>
         <item name="colorSecondary">@color/forest</item>
         <item name="colorPrimaryContainer">@color/sage</item>
+        <item name="colorSecondaryContainer">@color/sage</item>
+        <item name="colorOnSecondaryContainer">@color/forest</item>
+        <item name="colorTertiaryContainer">@color/sage</item>
+        <item name="colorOnTertiaryContainer">@color/forest</item>
+        <item name="colorSurfaceContainerHighest">@color/employer_canvas</item>
         <item name="colorOnPrimaryContainer">@color/forest</item>
         <item name="android:windowBackground">@color/employer_canvas</item>
         <item name="android:navigationBarColor">@color/employer_canvas</item>

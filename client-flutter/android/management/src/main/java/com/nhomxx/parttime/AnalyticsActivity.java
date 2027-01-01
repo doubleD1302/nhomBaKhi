@@ -36,7 +36,6 @@ public class AnalyticsActivity extends ManagementActivity {
         statTotalJobs = findViewById(R.id.statTotalJobs);
         statAvgWage = findViewById(R.id.statAvgWage);
         statRemovedJobs = findViewById(R.id.statRemovedJobs);
-        findViewById(R.id.analyticsBackButton).setOnClickListener(v -> finish());
         loadAnalytics();
     }
 

@@ -22,7 +22,7 @@ class TaskBar extends StatelessWidget {
           top: false,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Divider(height: 1),
-            Row(children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               for (final (i, item) in items.indexed)
                 Expanded(
                     child: Semantics(
@@ -40,18 +40,20 @@ class TaskBar extends StatelessWidget {
                       final color =
                           active ? scheme.primary : scheme.onSurfaceVariant;
                       return Column(mainAxisSize: MainAxisSize.min, children: [
+                        const SizedBox(height: 5),
                         AnimatedContainer(
                             duration: const Duration(milliseconds: 180),
                             curve: Curves.easeOut,
-                            width: active ? 32 : 0,
-                            height: 3,
+                            width: 46,
+                            height: 28,
                             decoration: BoxDecoration(
-                                color: scheme.primary,
-                                borderRadius: BorderRadius.circular(3))),
-                        const SizedBox(height: 9),
-                        Icon(active ? item.$3 : item.$2,
-                            size: 24, color: color),
-                        const SizedBox(height: 4),
+                                color: active
+                                    ? scheme.primaryContainer
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(16)),
+                            child: Icon(active ? item.$3 : item.$2,
+                                size: 21, color: color)),
+                        const SizedBox(height: 2),
                         Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 2),
                             child: FittedBox(
@@ -64,7 +66,7 @@ class TaskBar extends StatelessWidget {
                                         fontWeight: active
                                             ? FontWeight.w800
                                             : FontWeight.w500)))),
-                        const SizedBox(height: 9),
+                        const SizedBox(height: 6),
                       ]);
                     }),
                   ),

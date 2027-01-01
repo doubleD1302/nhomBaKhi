@@ -2,14 +2,18 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { transactionBody } = require('./sql-body');
 
+const root = path.join(__dirname, '../database');
+const TABLES = 20;
+const forLive = (sql) => transactionBody(sql).replace(/\bpublic\./g, 'hakijob_live.');
+
 async function schemaSql() {
-  const root = path.join(__dirname, '../database');
-  const body = transactionBody(await fs.readFile(path.join(root, 'api-v1/schema.sql'), 'utf8'));
+  const schema = await fs.readFile(path.join(root, 'api-v1/schema.sql'), 'utf8');
   const security = await fs.readFile(path.join(root, 'supabase/access.sql'), 'utf8');
   return [
     'CREATE SCHEMA hakijob_live; SET LOCAL search_path TO hakijob_live;',
-    body.replace(/\bpublic\./g, 'hakijob_live.'),
+    forLive(schema),
     security,
+    await fs.readFile(path.join(root, 'supabase/access-1.3.sql'), 'utf8'),
   ].join('\n');
 }
 
@@ -30,13 +34,32 @@ async function install(client, password) {
     END $role$`);
     await client.query('ALTER ROLE hakijob_api SET search_path TO hakijob_live');
     await client.query(sql);
-    const { rows: [row] } = await client.query(`SELECT count(*)::int AS tables,
-      bool_and(rowsecurity) AS protected FROM pg_tables WHERE schemaname = 'hakijob_live'`);
-    if (row.tables !== 15 || !row.protected) throw Error('Incomplete schema');
+    await checkTables(client);
     await client.query('COMMIT');
   } catch (e) {
     await client.query('ROLLBACK');
     throw e;
   }
 }
-module.exports = { install, schemaSql };
+async function checkTables(client) {
+  const { rows: [row] } = await client.query(`SELECT count(*)::int AS tables,
+    bool_and(rowsecurity) AS protected FROM pg_tables WHERE schemaname = 'hakijob_live'`);
+  if (row.tables !== TABLES || !row.protected) throw Error('Incomplete schema');
+}
+
+// Add the 1.3 tables to an existing installation. Existing rows are untouched.
+async function upgrade(client) {
+  const tables = await fs.readFile(path.join(root, 'api-v1/upgrade-1.3.sql'), 'utf8');
+  const access = await fs.readFile(path.join(root, 'supabase/access-1.3.sql'), 'utf8');
+  await client.query('BEGIN');
+  try {
+    await client.query("SET LOCAL lock_timeout TO '5s'; SET LOCAL search_path TO hakijob_live;");
+    await client.query([forLive(tables), access].join('\n'));
+    await checkTables(client);
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  }
+}
+module.exports = { install, upgrade, schemaSql, TABLES };

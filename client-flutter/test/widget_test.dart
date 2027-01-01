@@ -434,7 +434,8 @@ void main() {
         theme: AppTheme.light(),
         home: HomePage(apiClient: client, onLogout: () async {})));
     await tester.pumpAndSettle();
-    expect(requests.length, 3, reason: requests.toString());
+    // Tin, việc gợi ý, nhóm việc, ca của tôi, số chưa đọc và cảnh báo.
+    expect(requests.length, 6, reason: requests.toString());
     expect(
         requests.any((path) => path.endsWith('/students/my-shifts')), isTrue);
     expect(requests.any((path) => path.endsWith('/shifts')), isFalse);
@@ -488,6 +489,72 @@ void main() {
 
     expect(find.text('Mật khẩu phải có ít nhất 8 ký tự'), findsOneWidget);
   });
+
+  for (final (width, scale) in [(320.0, 1.0), (360.0, 1.4), (430.0, 1.0)]) {
+    testWidgets('All job filters fit at $width dp, text scale $scale',
+        (tester) async {
+      await tester.binding.setSurfaceSize(Size(width, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const names = [
+        'Phục vụ',
+        'Bán hàng',
+        'Giao hàng',
+        'Gia sư',
+        'Văn phòng',
+        'Hỗ trợ sự kiện và chăm sóc khách hàng',
+      ];
+      final requests = <Map<String, String>>[];
+      final client = ApiClient(
+        tokenStorage: InMemoryTokenStorage(),
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/jobs/categories')) {
+            return jsonResponse([
+              for (final (i, name) in names.indexed) {'id': i + 1, 'name': name}
+            ]);
+          }
+          requests.add(request.url.queryParameters);
+          return jsonResponse([]);
+        }),
+      );
+      await tester.pumpWidget(MaterialApp(
+        theme: scale > 1 ? AppTheme.dark() : AppTheme.light(),
+        home: MediaQuery(
+          data: MediaQueryData(
+              size: Size(width, 740), textScaler: TextScaler.linear(scale)),
+          child: Scaffold(body: JobsPage(apiClient: client)),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      void fits(String label) {
+        final target = find.text(label);
+        expect(target, findsOneWidget);
+        final box = tester.getRect(target);
+        expect(box.left, greaterThanOrEqualTo(0));
+        expect(box.right, lessThanOrEqualTo(width));
+      }
+
+      // Nhóm việc nằm trong bảng trượt, trên trang chỉ còn ba lựa chọn.
+      for (final label in ['Lịch rảnh', 'Đã lưu', 'Nhóm việc ▾']) {
+        fits(label);
+      }
+      await tester.tap(find.text('Nhóm việc ▾'));
+      await tester.pumpAndSettle();
+      for (final label in ['Tất cả', ...names]) {
+        fits(label);
+      }
+      await tester.ensureVisible(find.text(names.last));
+      await tester.tap(find.text(names.last));
+      await tester.pumpAndSettle();
+      expect(requests.last['category'], '6');
+      fits('${names.last} ▾');
+      await tester.tap(find.text('${names.last} ▾'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tất cả'));
+      await tester.pumpAndSettle();
+      expect(requests.last.containsKey('category'), isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets(
       'JobsPage renders ListView.builder and sends schedule=true filter',
@@ -581,6 +648,12 @@ void main() {
         currentAvailability = next.cast<Map<String, dynamic>>().toList();
         return jsonResponse({'message': 'Đã cập nhật khung giờ rảnh'});
       }
+      if (request.url.path.endsWith('/students/payout')) {
+        return jsonResponse({'method': 'TIEN_MAT'});
+      }
+      if (request.url.path.endsWith('/jobs/categories')) {
+        return jsonResponse([]);
+      }
       return jsonResponse({}, 404);
     });
 
@@ -603,7 +676,7 @@ void main() {
     await tester.tap(deleteButton);
     await tester.pumpAndSettle();
 
-    expect(find.text('Xác nhận xóa khung giờ'), findsOneWidget);
+    expect(find.text('Xóa khung giờ này?'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Xóa'));
     await tester.pumpAndSettle();
 
@@ -876,7 +949,7 @@ void main() {
     expect(tester.getBottomLeft(find.byType(TaskBar)).dy, 640);
     await tester.tap(find.text('Lương'));
     await tester.pumpAndSettle();
-    expect(find.text('Thu nhập đã duyệt'), findsOneWidget);
+    expect(find.textContaining('Thu nhập tháng'), findsOneWidget);
     expect(find.text('Chi tiết việc làm'), findsNothing);
     await tester.pumpAndSettle();
     for (final label in [
@@ -916,7 +989,7 @@ void main() {
         'http://10.0.2.2:3000/api/');
     await tester.tap(find.widgetWithText(FilledButton, 'Lưu'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
     expect(client.effectiveBaseUrl, 'http://10.0.2.2:3000/api');
     expect(tester.takeException(), isNull);
   });

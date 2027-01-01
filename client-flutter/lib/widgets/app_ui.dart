@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../theme/app_theme.dart';
+import 'sheets.dart';
 import 'skyline.dart';
 
 String? validatePhone(String? value) {
@@ -33,27 +34,21 @@ void showAppSnackBar(
     );
 }
 
-/// Hộp thoại cấu hình địa chỉ API dùng chung giữa màn đăng nhập và màn chính.
+/// Bảng cấu hình địa chỉ API dùng chung giữa màn đăng nhập và màn chính.
 Future<bool> showApiConfigDialog(
   BuildContext context,
   ApiClient apiClient,
 ) async {
   var baseUrl = apiClient.effectiveBaseUrl;
   final formKey = GlobalKey<FormState>();
-  final saved = await showDialog<String>(
-    context: context,
-    builder: (dialogContext) {
-      return AlertDialog(
-        scrollable: true,
-        title: const Text('Cấu hình máy chủ API'),
-        content: Form(
-          key: formKey,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextFormField(
+  final saved = await showSheet<String>(context,
+      title: 'Cấu hình máy chủ API',
+      note: 'Để trống để dùng cấu hình mặc định.',
+      children: (ctx, _) => [
+            Form(
+              key: formKey,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              child: TextFormField(
                 initialValue: baseUrl,
                 onChanged: (value) => baseUrl = value,
                 decoration: const InputDecoration(
@@ -63,39 +58,24 @@ Future<bool> showApiConfigDialog(
                 keyboardType: TextInputType.url,
                 validator: (value) {
                   final text = (value ?? '').trim();
-                  if (text.isEmpty) return null;
-                  if (!text.startsWith('http://') &&
-                      !text.startsWith('https://')) {
-                    return 'URL phải bắt đầu bằng http:// hoặc https://';
+                  if (text.isEmpty ||
+                      text.startsWith('http://') ||
+                      text.startsWith('https://')) {
+                    return null;
                   }
-                  return null;
+                  return 'URL phải bắt đầu bằng http:// hoặc https://';
                 },
               ),
-              const SizedBox(height: 10),
-              Text(
-                'Emulator: http://10.0.2.2:3000/api\nĐể trống để dùng cấu hình mặc định.',
-                style: Theme.of(dialogContext).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState?.validate() ?? false) {
-                Navigator.of(dialogContext).pop(baseUrl.trim());
-              }
-            },
-            child: const Text('Lưu'),
-          ),
-        ],
-      );
-    },
-  );
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+                onPressed: () {
+                  if (formKey.currentState?.validate() ?? false) {
+                    Navigator.pop(ctx, baseUrl.trim());
+                  }
+                },
+                child: const Text('Lưu')),
+          ]);
   if (!context.mounted || saved == null) return false;
   await apiClient.setCustomBaseUrl(saved);
   if (!context.mounted) return false;
@@ -159,11 +139,11 @@ class HakiWordmark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      const CustomPaint(size: Size.square(32), painter: _HakiMark()),
+      const CustomPaint(size: Size.square(28), painter: _HakiMark()),
       const SizedBox(width: 9),
       Text('HakiJob',
           style: TextStyle(
-              fontSize: 23,
+              fontSize: 20,
               fontWeight: FontWeight.w900,
               letterSpacing: -1.1,
               color: Theme.of(context).colorScheme.onSurface)),
@@ -229,14 +209,30 @@ class CareerBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: ColoredBox(
-        color: dark ? AppTheme.navy : const Color(0xFFE0EBFF),
+      borderRadius: BorderRadius.circular(16),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: dark
+                ? const [AppTheme.navy, Color(0xFF183A84), Color(0xFF214CC4)]
+                : const [
+                    Color(0xFFE9F1FF),
+                    Color(0xFFD5E5FF),
+                    Color(0xFFC3DAFF)
+                  ],
+          ),
+          border: Border.all(
+            color: dark ? const Color(0xFF2B4A8A) : const Color(0xFFC2D7FF),
+          ),
+          borderRadius: BorderRadius.circular(16),
+        ),
         child: LayoutBuilder(builder: (context, bounds) {
           final compact = bounds.maxWidth < 320 ||
               MediaQuery.textScalerOf(context).scale(14) > 18;
           final art =
-              (bounds.maxWidth * (compact ? .33 : .40)).clamp(68.0, 146.0);
+              (bounds.maxWidth * (compact ? .32 : .39)).clamp(60.0, 112.0);
           return ConstrainedBox(
               constraints: BoxConstraints(
                   minWidth: bounds.maxWidth, minHeight: art * .95),
@@ -248,13 +244,13 @@ class CareerBanner extends StatelessWidget {
                     height: art * .95,
                     child: const CustomPaint(painter: Skyline())),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(18, 20, art + 8, 22),
+                  padding: EdgeInsets.fromLTRB(16, 14, art + 8, 14),
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(title,
                             style: TextStyle(
-                                fontSize: compact ? 22 : 26,
+                                fontSize: compact ? 19 : 22,
                                 height: 1.15,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -.8,
@@ -267,7 +263,7 @@ class CareerBanner extends StatelessWidget {
                                   height: 1.45,
                                   color: dark
                                       ? const Color(0xffd6e4ff)
-                                      : const Color(0xff314C77))),
+                                      : const Color(0xff2B4673))),
                         ]
                       ]),
                 ),
@@ -279,7 +275,7 @@ class CareerBanner extends StatelessWidget {
 }
 
 class JobAvatar extends StatelessWidget {
-  const JobAvatar(this.job, {super.key, this.size = 50});
+  const JobAvatar(this.job, {super.key, this.size = 42});
   final JobItem job;
   final double size;
 
@@ -299,7 +295,7 @@ class JobAvatar extends StatelessWidget {
           company.isEmpty ? '–' : company.characters.first.toUpperCase(),
           style: const TextStyle(
               color: Color(0xFF162C52),
-              fontSize: 22,
+              fontSize: 18,
               fontWeight: FontWeight.w800)),
     );
   }
@@ -320,7 +316,9 @@ class ColoredBoxWithIcon extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
             color: color ?? scheme.primaryContainer,
-            borderRadius: BorderRadius.circular(12)),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+                color: scheme.outlineVariant.withValues(alpha: 0.65))),
         child: IconTheme(
             data: IconThemeData(color: scheme.primary, size: 23),
             child: child));
@@ -335,7 +333,7 @@ class InfoLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, size: 17, color: theme.colorScheme.onSurfaceVariant),
+      Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
       const SizedBox(width: 6),
       Flexible(child: Text(label, style: theme.textTheme.bodySmall)),
     ]);
@@ -359,14 +357,157 @@ class AppStatusPill extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final fg = dark ? Color.lerp(textColor, Colors.white, 0.66)! : textColor;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
       decoration: BoxDecoration(
-        color: dark ? textColor.withValues(alpha: 0.28) : backgroundColor,
-        borderRadius: BorderRadius.circular(7),
+        color: dark ? textColor.withValues(alpha: 0.26) : backgroundColor,
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(label,
-          style:
-              TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700)),
+          style: TextStyle(
+              color: fg, fontSize: 11.5, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+/// "★ 4,6 (12)", dùng cho điểm của công ty.
+class RatingText extends StatelessWidget {
+  const RatingText(this.rating, this.count, {super.key});
+  final double rating;
+  final int count;
+  @override
+  Widget build(BuildContext context) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF5A623)),
+        const SizedBox(width: 2),
+        Text('${rating.toStringAsFixed(1).replaceFirst('.', ',')} ($count)',
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(fontWeight: FontWeight.w700)),
+      ]);
+}
+
+/// Thẻ số liệu đầu trang: một con số chính và vài số phụ bên dưới.
+class SummaryHeader extends StatelessWidget {
+  const SummaryHeader(
+      {super.key,
+      required this.caption,
+      required this.headline,
+      required this.facts,
+      this.onTap});
+  final String caption;
+  final String headline;
+  final List<(String, String)> facts;
+
+  /// Có thì hiện mũi tên cạnh dòng chú thích, chạm để đổi.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const soft = Color(0xFFC9D8FF);
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: const BoxDecoration(
+            gradient: LinearGradient(
+                colors: [AppTheme.navy, Color(0xFF1A3EA8), AppTheme.royal],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight)),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(
+                    child: Text(caption,
+                        style: const TextStyle(
+                            color: soft,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600))),
+                if (onTap != null)
+                  const Icon(Icons.expand_more_rounded, color: soft, size: 19),
+              ]),
+              const SizedBox(height: 2),
+              FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(headline,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
+                          letterSpacing: -.7,
+                          fontWeight: FontWeight.w800))),
+              if (facts.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  for (final (label, value) in facts)
+                    Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text(label,
+                              style:
+                                  const TextStyle(color: soft, fontSize: 12)),
+                          const SizedBox(height: 1),
+                          FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(value,
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w700))),
+                        ])),
+                ]),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Một dòng cài đặt: nhãn, giá trị hiện tại và mũi tên để sửa.
+class SettingRow extends StatelessWidget {
+  const SettingRow(
+      {super.key,
+      required this.icon,
+      required this.label,
+      this.value = '',
+      required this.onTap});
+  final IconData icon;
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+        child: Row(children: [
+          Icon(icon, size: 21, color: scheme.primary),
+          const SizedBox(width: 12),
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text(label,
+                    style: const TextStyle(
+                        fontSize: 14.5, fontWeight: FontWeight.w600)),
+                if (value.isNotEmpty)
+                  Text(value, style: theme.textTheme.bodySmall),
+              ])),
+          Icon(Icons.chevron_right_rounded,
+              size: 20, color: scheme.onSurfaceVariant),
+        ]),
+      ),
     );
   }
 }
@@ -390,12 +531,13 @@ class AppStateView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Center(
         child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 42, color: theme.colorScheme.primary),
-        const SizedBox(height: 18),
+        Icon(icon, size: 36, color: scheme.onSurfaceVariant),
+        const SizedBox(height: 10),
         Text(title,
             textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
         if (subtitle.isNotEmpty) ...[
@@ -405,10 +547,7 @@ class AppStateView extends StatelessWidget {
         ],
         if (actionLabel != null && onAction != null) ...[
           const SizedBox(height: 18),
-          OutlinedButton.icon(
-              onPressed: onAction,
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(actionLabel!)),
+          FilledButton.tonal(onPressed: onAction, child: Text(actionLabel!)),
         ],
       ]),
     ));

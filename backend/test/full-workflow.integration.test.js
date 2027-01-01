@@ -19,6 +19,7 @@ let adminToken;
 let employerToken;
 let studentToken;
 let secondStudentToken;
+let tomorrow;
 let categoryId;
 let jobId;
 let shiftMorningId;
@@ -131,6 +132,7 @@ test.before(async () => {
   const catRes = await request('POST', '/api/admin/categories', { name: 'Pha chế' }, adminToken);
   categoryId = catRes.data.id;
 
+  tomorrow = (await query('SELECT (CURRENT_DATE + 1)::text AS day')).rows[0].day;
   const jobRes = await request('POST', '/api/jobs', {
     acceptTerms: true, categoryId,
     title: 'Nhân viên pha chế Quận 1',
@@ -140,6 +142,7 @@ test.before(async () => {
     longitude: 106.7009,
     hourlyWage: 40000,
     headcount: 3,
+    shifts: [{ workDate: tomorrow, startTime: '08:00', endTime: '12:00', neededWorkers: 2 }],
   }, employerToken);
   jobId = jobRes.data.id;
   await request('PATCH', `/api/admin/jobs/${jobId}/review`, { decision: 'APPROVE' }, adminToken);
@@ -180,7 +183,7 @@ test('WF01 student profile update validates studyYear and persists fields', asyn
   assert.equal(fetched.data.studyYear, 3);
 });
 
-test('WF02 employer creates shifts and validates shift times', async () => {
+test('WF02 job carries its schedule and employer can add more shifts', async () => {
   const invalid = await request('POST', `/api/jobs/${jobId}/shifts`, {
     workDate: '2026-12-01',
     startTime: '12:00',
@@ -189,21 +192,17 @@ test('WF02 employer creates shifts and validates shift times', async () => {
   }, employerToken);
   assert.equal(invalid.status, 400);
 
-  const dateInfo = (await query(
-    "SELECT (CURRENT_DATE + 1)::text AS tomorrow, EXTRACT(ISODOW FROM CURRENT_DATE + 1)::int AS dow",
-  )).rows[0];
-
-  const morning = await request('POST', `/api/jobs/${jobId}/shifts`, {
-    workDate: dateInfo.tomorrow,
-    startTime: '08:00',
-    endTime: '12:00',
-    neededWorkers: 2,
+  // Lịch có sẵn từ lúc đăng tin, sinh viên thấy trước khi ứng tuyển.
+  const detail = await request('GET', `/api/jobs/${jobId}`, undefined, studentToken);
+  assert.equal(detail.data.shifts.length, 1);
+  shiftMorningId = detail.data.shifts[0].id;
+  const again = await request('POST', `/api/jobs/${jobId}/shifts`, {
+    workDate: tomorrow, startTime: '08:00', endTime: '12:00', neededWorkers: 2,
   }, employerToken);
-  assert.equal(morning.status, 201);
-  shiftMorningId = morning.data.id;
+  assert.equal(again.status, 409);
 
   const conflict = await request('POST', `/api/jobs/${jobId}/shifts`, {
-    workDate: dateInfo.tomorrow,
+    workDate: tomorrow,
     startTime: '10:00',
     endTime: '14:00',
     neededWorkers: 2,
@@ -212,7 +211,7 @@ test('WF02 employer creates shifts and validates shift times', async () => {
   shiftConflictId = conflict.data.id;
 
   const singleSlot = await request('POST', `/api/jobs/${jobId}/shifts`, {
-    workDate: dateInfo.tomorrow,
+    workDate: tomorrow,
     startTime: '18:00',
     endTime: '21:00',
     neededWorkers: 1,
@@ -221,7 +220,7 @@ test('WF02 employer creates shifts and validates shift times', async () => {
   shiftSingleSlotId = singleSlot.data.id;
 
   const extraShift = await request('POST', `/api/jobs/${jobId}/shifts`, {
-    workDate: dateInfo.tomorrow,
+    workDate: tomorrow,
     startTime: '13:00',
     endTime: '17:00',
     neededWorkers: 2,
@@ -268,7 +267,13 @@ test('WF03 student availability matches upcoming shift schedule filter', async (
 });
 
 test('WF04 student applies, duplicates return 409, and unapproved student cannot claim shift', async () => {
-  const apply1 = await request('POST', '/api/students/applications', { jobId }, studentToken);
+  const noShift = await request('POST', '/api/students/applications', { jobId }, studentToken);
+  assert.equal(noShift.status, 400);
+  const overlapping = await request('POST', '/api/students/applications',
+    { jobId, shiftIds: [shiftMorningId, shiftConflictId] }, studentToken);
+  assert.equal(overlapping.status, 400);
+
+  const apply1 = await request('POST', '/api/students/applications', { jobId, shiftIds: [shiftMorningId] }, studentToken);
   assert.equal(apply1.status, 201);
   applicationId = apply1.data.id;
 
@@ -278,7 +283,7 @@ test('WF04 student applies, duplicates return 409, and unapproved student cannot
   const unapprovedClaim = await request('POST', `/api/shifts/${shiftMorningId}/claim`, {}, studentToken);
   assert.equal(unapprovedClaim.status, 403);
 
-  const apply2 = await request('POST', '/api/students/applications', { jobId }, secondStudentToken);
+  const apply2 = await request('POST', '/api/students/applications', { jobId, shiftIds: [shiftSecondSlotId] }, secondStudentToken);
   assert.equal(apply2.status, 201);
   secondApplicationId = apply2.data.id;
 });
@@ -299,12 +304,13 @@ test('WF05 employer approves applications and student shift claim enforces confl
   assert.equal(listApps.status, 200);
   assert.equal(listApps.data.length, 2);
 
-  assert.equal((await request('PATCH', `/api/employer/applications/${applicationId}`, { decision: 'DA_DUYET' }, employerToken)).status, 200);
-  assert.equal((await request('PATCH', `/api/employer/applications/${secondApplicationId}`, { decision: 'DA_DUYET' }, employerToken)).status, 200);
-
-  const claimOk = await request('POST', `/api/shifts/${shiftMorningId}/claim`, {}, studentToken);
-  assert.equal(claimOk.status, 201);
-  claimMorningId = claimOk.data.id;
+  // Duyệt đơn là các ca đã chọn được xếp luôn, sinh viên không phải nhận lại.
+  for (const id of [applicationId, secondApplicationId]) {
+    const approved = await request('PATCH', `/api/employer/applications/${id}`, { decision: 'DA_DUYET' }, employerToken);
+    assert.deepEqual(approved, { status: 200, data: { id, status: 'DA_DUYET', assignedShifts: 1, skippedShifts: 0 } });
+  }
+  claimMorningId = (await request('GET', '/api/students/my-shifts', undefined, studentToken)).data[0].id;
+  assert.equal((await request('POST', `/api/shifts/${shiftMorningId}/claim`, {}, studentToken)).status, 409);
 
   const claimConflict = await request('POST', `/api/shifts/${shiftConflictId}/claim`, {}, studentToken);
   assert.equal(claimConflict.status, 409);
@@ -315,9 +321,7 @@ test('WF05 employer approves applications and student shift claim enforces confl
   const claimSingleFull = await request('POST', `/api/shifts/${shiftSingleSlotId}/claim`, {}, secondStudentToken);
   assert.equal(claimSingleFull.status, 409);
 
-  const claimSecondOk = await request('POST', `/api/shifts/${shiftSecondSlotId}/claim`, {}, secondStudentToken);
-  assert.equal(claimSecondOk.status, 201);
-  claimSecondId = claimSecondOk.data.id;
+  claimSecondId = (await request('GET', '/api/students/my-shifts', undefined, secondStudentToken)).data[0].id;
 });
 
 test('WF06 GPS check-in checks 200m Haversine radius, prevents duplicates, and check-out computes hours', async () => {
@@ -474,7 +478,11 @@ test('WF09 seedDatabase satisfies R18 minimum data volumes cleanly and idempoten
         (SELECT COUNT(*)::int FROM ca_lam_viec) AS shifts,
         (SELECT COUNT(*)::int FROM cham_cong) AS time_records,
         (SELECT COUNT(*)::int FROM bao_cao_lua_dao) AS reports,
-        (SELECT COUNT(*)::int FROM bang_luong) AS payrolls
+        (SELECT COUNT(*)::int FROM bang_luong) AS payrolls,
+        (SELECT COUNT(*)::int FROM tin_tuyen_dung j WHERE j.trang_thai_duyet <> 'DA_GO' AND NOT EXISTS (
+          SELECT 1 FROM ca_lam_viec s WHERE s.tin_id = j.id AND s.ngay > CURRENT_DATE)) AS jobs_without_shifts,
+        (SELECT COUNT(*)::int FROM thong_bao) AS notifications,
+        (SELECT COUNT(*)::int FROM binh_luan) AS comments
     `)).rows[0];
 
     assert.ok(counts.employers >= 25, `employers=${counts.employers}`);
@@ -485,6 +493,8 @@ test('WF09 seedDatabase satisfies R18 minimum data volumes cleanly and idempoten
     assert.ok(counts.time_records >= 500, `time_records=${counts.time_records}`);
     assert.ok(counts.reports >= 3, `reports=${counts.reports}`);
     assert.ok(counts.payrolls >= 2, `payrolls=${counts.payrolls}`);
+    assert.equal(counts.jobs_without_shifts, 0);
+    assert.ok(counts.notifications >= 5 && counts.comments >= 5);
   } finally {
     await seedDb.close();
   }
@@ -531,6 +541,7 @@ test('WF13 rejected job application cannot claim shifts and removed job is hidde
     longitude: 106.6844,
     hourlyWage: 35000,
     headcount: 2,
+    shifts: [{ workDate: tomorrow, startTime: '19:00', endTime: '21:00', neededWorkers: 1 }],
   }, employerToken);
   assert.equal(extraJobRes.status, 201);
   const extraJobId = extraJobRes.data.id;
@@ -545,7 +556,7 @@ test('WF13 rejected job application cannot claim shifts and removed job is hidde
   }, employerToken);
   assert.equal(shiftRes.status, 201);
 
-  const appRes = await request('POST', '/api/students/applications', { jobId: extraJobId }, studentToken);
+  const appRes = await request('POST', '/api/students/applications', { jobId: extraJobId, shiftIds: [shiftRes.data.id] }, studentToken);
   assert.equal(appRes.status, 201);
 
   const rejectRes = await request('PATCH', `/api/employer/applications/${appRes.data.id}`, {

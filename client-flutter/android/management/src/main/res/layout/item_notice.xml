@@ -1,0 +1,42 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Panel"
+    android:orientation="horizontal"
+    android:layout_marginBottom="10dp"
+    android:padding="14dp"
+    android:foreground="?android:attr/selectableItemBackground">
+    <ImageView
+        android:id="@+id/noticeIcon"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:padding="10dp"
+        android:background="@drawable/soft_pill"
+        android:importantForAccessibility="no" />
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/noticeTitle"
+            style="@style/Heading"
+            android:textSize="15.5sp"
+            android:letterSpacing="0" />
+        <TextView
+            android:id="@+id/noticeBody"
+            style="@style/BodyText"
+            android:layout_marginTop="3dp" />
+        <TextView
+            android:id="@+id/noticeTime"
+            style="@style/Caption"
+            android:layout_marginTop="5dp" />
+    </LinearLayout>
+    <View
+        android:id="@+id/noticeUnread"
+        android:layout_width="9dp"
+        android:layout_height="9dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/unread_dot"
+        android:contentDescription="Chưa đọc" />
+</LinearLayout>

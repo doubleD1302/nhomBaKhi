@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../state/student_store.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/sheets.dart';
 import '../widgets/task_bar.dart';
 import 'job_detail_page.dart';
 
@@ -95,6 +96,21 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
     await _loadApplications();
   }
 
+  Future<void> _withdraw(ApplicationItem item) async {
+    final ok = await confirmSheet(context,
+        title: 'Rút đơn ứng tuyển?',
+        note: '${item.title}. Bạn có thể nộp lại và chọn ca khác.',
+        action: 'Rút đơn',
+        danger: true);
+    if (!ok) return;
+    try {
+      await widget.apiClient.withdrawApplication(item.id);
+    } on ApiException catch (e) {
+      if (mounted) showAppSnackBar(context, e.message);
+    }
+    if (mounted) await _loadApplications();
+  }
+
   (String, Color, Color) _statusBadge(String status) {
     switch (status) {
       case 'DA_DUYET':
@@ -154,72 +170,68 @@ class _ApplicationsPageState extends State<ApplicationsPage> {
       onRefresh: _loadApplications,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         itemCount: _items.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) {
             return Padding(
-              padding: const EdgeInsets.only(bottom: 18),
-              child: Row(children: [
-                for (final entry in [
-                  ('Đã gửi', _items.length),
-                  ('Đã duyệt', approved),
-                  (
-                    'Chờ duyệt',
-                    _items.where((i) => i.status == 'CHO_DUYET').length
-                  ),
-                ])
-                  Expanded(
-                      child: Column(children: [
-                    Text('${entry.$2}',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                            color: theme.colorScheme.primary, fontSize: 28)),
-                    Text(entry.$1,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall),
-                  ])),
-              ]),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SummaryHeader(
+                  caption: 'Đơn ứng tuyển',
+                  headline: '${_items.length} đơn',
+                  facts: [
+                    ('Đã duyệt', '$approved'),
+                    (
+                      'Chờ duyệt',
+                      '${_items.where((i) => i.status == 'CHO_DUYET').length}'
+                    ),
+                    (
+                      'Từ chối',
+                      '${_items.where((i) => i.status == 'TU_CHOI').length}'
+                    ),
+                  ]),
             );
           }
           final item = _items[index - 1];
           final (label, bg, fg) = _statusBadge(item.status);
           return Card(
             clipBehavior: Clip.antiAlias,
-            margin: const EdgeInsets.only(bottom: 12),
+            margin: const EdgeInsets.only(bottom: 8),
             child: InkWell(
               onTap: () => _openJobDetail(item),
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [
-                        Expanded(
-                            child: Text(item.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleMedium)),
-                        Icon(Icons.chevron_right_rounded,
-                            color: theme.colorScheme.onSurfaceVariant),
-                      ]),
-                      const SizedBox(height: 12),
-                      Wrap(
-                          spacing: 12,
-                          runSpacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
+                      Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Expanded(
+                                child: Text(item.title,
+                                    style: theme.textTheme.titleMedium)),
+                            const SizedBox(width: 8),
                             AppStatusPill(
                                 label: label,
                                 backgroundColor: bg,
                                 textColor: fg),
-                            Tooltip(
-                                message: formatDateTimeLabel(item.appliedAt),
-                                child: Text(
-                                    formatDateTimeLabel(item.appliedAt)
-                                        .split(' ')
-                                        .last,
-                                    style: theme.textTheme.bodySmall)),
                           ]),
+                      const SizedBox(height: 2),
+                      Row(children: [
+                        Expanded(
+                            child: Text(
+                                [
+                                  if (item.company.isNotEmpty) item.company,
+                                  if (item.shiftCount > 0)
+                                    '${item.shiftCount} ca',
+                                  'gửi ${formatDateTimeLabel(item.appliedAt).split(' ').last}',
+                                ].join('  ·  '),
+                                style: theme.textTheme.bodySmall)),
+                        if (item.status == 'CHO_DUYET')
+                          TextButton(
+                              onPressed: () => _withdraw(item),
+                              child: const Text('Rút đơn')),
+                      ]),
                     ]),
               ),
             ),

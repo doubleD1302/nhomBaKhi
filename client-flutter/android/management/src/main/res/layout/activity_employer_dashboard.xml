@@ -1,146 +1,87 @@
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.swiperefreshlayout.widget.SwipeRefreshLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/dashboardSwipe"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+<ScrollView
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
-
+    android:fillViewport="true"
+    android:scrollbars="none">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
-
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="16dp">
         <include layout="@layout/dashboard_toolbar" />
-        <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:id="@+id/overviewProgress"
-            android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginBottom="6dp"
-            android:indeterminate="true" android:indeterminateTint="?attr/colorPrimary" android:visibility="invisible" />
-
-        <TextView
-            style="@style/Caption"
-            android:text="NHÀ TUYỂN DỤNG"
-            android:textStyle="bold"
-            android:textSize="12sp"
-            android:letterSpacing="0.08"
-            android:textColor="@color/forest" />
-        <TextView
-            style="@style/Heading"
-            android:id="@+id/dashboardHeading"
-            android:textSize="21sp"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="16dp" />
-
         <LinearLayout
-            style="@style/Panel"
-            android:padding="0dp">
+            android:id="@+id/employerCompanyCard"
+            style="@style/DashboardRow"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/forest_header"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:padding="14dp">
+            <ImageView
+                android:id="@+id/companyLogo"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/hero_glass_tile"
+                android:clipToOutline="true"
+                android:importantForAccessibility="no"
+                android:padding="4dp"
+                android:scaleType="centerCrop"
+                android:src="@drawable/storefront" />
             <LinearLayout
-                android:id="@+id/employerCompanyCard"
-                style="@style/DashboardRow"
-                android:background="@drawable/forest_header"
-                android:gravity="center_vertical"
-                android:foreground="?attr/selectableItemBackground"
-                android:focusable="true"
-                android:paddingStart="18dp"
-                android:paddingTop="18dp"
-                android:paddingBottom="18dp"
-                android:paddingEnd="6dp">
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1.8"
-                    android:orientation="vertical">
-                    <TextView
-                        style="@style/Heading"
-                        android:id="@+id/employerCompanyName"
-                        android:textSize="21sp"
-                        android:textColor="#FFFFFF" />
-                    <TextView
-                        style="@style/Pill"
-                        android:id="@+id/employerStatusBadge"
-                        android:visibility="gone"
-                        android:layout_marginTop="12dp" />
-                    <TextView
-                        style="@style/BodyText"
-                        android:id="@+id/employerVerifiedText"
-                        android:textColor="#D9FBEA"
-                        android:textSize="13sp"
-                        android:layout_marginTop="8dp" />
-                </LinearLayout>
-                <ImageView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:maxHeight="156dp"
-                    android:adjustViewBounds="true"
-                    android:id="@+id/companyLogo"
-                    android:src="@drawable/storefront"
-                    android:importantForAccessibility="no" />
-            </LinearLayout>
-            <TextView
-                style="@style/Notice"
-                android:id="@+id/employerRejectionText"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp" />
-            <LinearLayout
-                style="@style/DashboardRow"
-                android:padding="6dp">
-                <LinearLayout
-                    android:id="@+id/kpiEmpJobsCard"
-                    style="@style/StatCell">
-                    <TextView
-                        android:id="@+id/statEmpJobs"
-                        style="@style/StatDigit"
-                        android:textColor="@color/forest" />
-                    <TextView
-                        style="@style/Caption"
-                        android:gravity="center"
-                        android:text="Tin đăng" />
-                </LinearLayout>
-                <View
-                    android:layout_width="1dp"
-                    android:layout_height="40dp"
-                    android:layout_gravity="center_vertical"
-                    android:background="@color/card_border" />
-                <LinearLayout
-                    android:id="@+id/kpiEmpShiftsCard"
-                    style="@style/StatCell">
-                    <TextView
-                        android:id="@+id/statEmpShifts"
-                        style="@style/StatDigit"
-                        android:textColor="@color/forest" />
-                    <TextView
-                        style="@style/Caption"
-                        android:gravity="center"
-                        android:text="Ca làm" />
-                </LinearLayout>
-                <View
-                    android:layout_width="1dp"
-                    android:layout_height="40dp"
-                    android:layout_gravity="center_vertical"
-                    android:background="@color/card_border" />
-                <LinearLayout
-                    android:id="@+id/kpiEmpPendingAppsCard"
-                    style="@style/StatCell">
-                    <TextView
-                        android:id="@+id/statEmpPendingApps"
-                        style="@style/StatDigit"
-                        android:textColor="@color/amber" />
-                    <TextView
-                        style="@style/Caption"
-                        android:gravity="center"
-                        android:text="Đơn chờ" />
-                </LinearLayout>
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/employerCompanyName"
+                    style="@style/CardTitle"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16.5sp" />
+                <TextView
+                    android:id="@+id/employerStatus"
+                    style="@style/Caption"
+                    android:layout_marginTop="2dp"
+                    android:textColor="#D9FBEA" />
             </LinearLayout>
         </LinearLayout>
-
-        <TextView style="@style/ConsoleSection" android:text="Tuyển dụng" />
+        <LinearLayout
+            style="@style/Panel"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp">
+            <LinearLayout android:id="@+id/kpiEmpPendingAppsCard" style="@style/StatCell">
+                <TextView android:id="@+id/statEmpPendingApps" style="@style/StatDigit" android:textColor="@color/amber" />
+                <TextView style="@style/Caption" android:gravity="center" android:text="Đơn chờ duyệt" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/kpiEmpJobsCard" style="@style/StatCell">
+                <TextView android:id="@+id/statEmpJobs" style="@style/StatDigit" />
+                <TextView style="@style/Caption" android:gravity="center" android:text="Tin đăng" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/kpiEmpShiftsCard" style="@style/StatCell">
+                <TextView android:id="@+id/statEmpShifts" style="@style/StatDigit" />
+                <TextView style="@style/Caption" android:gravity="center" android:text="Ca sắp tới" />
+            </LinearLayout>
+        </LinearLayout>
+        <TextView style="@style/Section" android:text="Ca hôm nay" />
+        <LinearLayout
+            android:id="@+id/todayShifts"
+            style="@style/Panel"
+            android:padding="0dp" />
+        <TextView style="@style/Section" android:text="Công và lương" />
         <LinearLayout style="@style/Panel" android:padding="0dp">
-            <TextView android:id="@+id/reviewApplicants" style="@style/ConsoleLink"
-                android:drawableStart="@drawable/ic_emp_apps" android:text="Xem đơn chờ duyệt" />
-            <View style="@style/ConsoleLine" />
-            <TextView android:id="@+id/composeJob" style="@style/ConsoleLink"
-                android:drawableStart="@drawable/ic_admin_jobs" android:text="Đăng tin mới" />
-            <View style="@style/ConsoleLine" />
-            <TextView android:id="@+id/newShift" style="@style/ConsoleLink"
-                android:drawableStart="@drawable/ic_emp_shifts" android:text="Tạo ca làm" />
+            <TextView android:id="@+id/wageSheetButton" style="@style/ConsoleLink"
+                android:drawableStart="@drawable/ic_admin_payroll" android:text="Bảng công tháng này" />
         </LinearLayout>
         <TextView
             android:id="@+id/dashboardStats"
@@ -149,3 +90,4 @@
             android:textColor="@color/muted" />
     </LinearLayout>
 </ScrollView>
+</androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

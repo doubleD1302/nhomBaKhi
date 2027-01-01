@@ -129,8 +129,10 @@ test('T010 employer completes profile and unverified employer cannot post jobs',
   const listed = await request('GET', '/api/admin/employers', undefined, admin);
   employerId = listed.data.employers.find(x => x.taxCode === 'TEST0001').id;
 });
+const tomorrow = new Date(Date.now() + 31 * 3600000).toISOString().slice(0, 10);
+const shift = { workDate:tomorrow, startTime:'08:00', endTime:'12:00', neededWorkers:2 };
 function jobPayload() {
-  return { acceptTerms:true,categoryId,title:'Việc phục vụ',description:'Công việc phục vụ bán thời gian',location:'TP HCM',latitude:10.77,longitude:106.69,hourlyWage:30000,headcount:2 };
+  return { acceptTerms:true,shifts:[shift],categoryId,title:'Việc phục vụ',description:'Công việc phục vụ bán thời gian',location:'TP HCM',latitude:10.77,longitude:106.69,hourlyWage:30000,headcount:2 };
 }
 test('Employer profile rejects incomplete HTTPS links and malformed contacts', async () => {
   const profile = {companyName:'HR',taxCode:'TEST0001',address:'HCM',contactName:'HR',licenseUrl:'https://example.test/license'};
@@ -147,7 +149,8 @@ test('T010 rejection requires a reason and persists employer review reason', asy
 });
 test('T010 approved employer creates pending job hidden from public list', async () => {
   assert.equal((await request('PATCH', `/api/admin/employers/${employerId}/review`, { decision:'APPROVE' }, admin)).status, 200);
-  for (const invalid of [{latitude:null},{longitude:''},{latitude:91},{hourlyWage:2147483648},{headcount:0},{longitude:true}]) {
+  for (const invalid of [{latitude:null},{longitude:''},{latitude:91},{hourlyWage:2147483648},{headcount:0},{longitude:true},
+      {shifts:undefined},{shifts:[]},{shifts:[shift,shift]},{shifts:[{...shift,endTime:'07:00'}]},{shifts:[{...shift,workDate:'2020-01-01'}]}]) {
     assert.equal((await request('POST','/api/jobs',{...jobPayload(),...invalid},employer)).status,400);
   }
   const created = await request('POST', '/api/jobs', jobPayload(), employer);
@@ -187,7 +190,7 @@ test('A block excludes company from discovery for one student only',async()=>{
   assert.deepEqual((await request('GET','/api/jobs',undefined,student)).data,[]);
   assert.equal((await request('GET','/api/jobs/'+jobId,undefined,student)).status,404);
   assert.equal((await request('GET','/api/jobs')).data.length,1);
-  assert.equal((await request('POST','/api/students/applications',{jobId},student)).status,404);
+  assert.equal((await request('POST','/api/students/applications',{jobId,shiftIds:[]},student)).status,404);
   const unblocked=await fetch(baseUrl+'/api/students/blocked/'+employerId,{method:'DELETE',headers:{Authorization:'Bearer '+student}});
   assert.equal(unblocked.status,204);
   assert.equal((await request('GET','/api/jobs',undefined,student)).data.length,1);
@@ -238,9 +241,11 @@ test('Deletion requires confirmation, removes employer data and invalidates logi
   assert.equal((await request('GET','/api/auth/me',undefined,otherEmployer)).status,401);
   assert.equal((await query('SELECT id FROM nguoi_dung WHERE email=$1',[email])).rows.length,0);
 });
-test('The 1.2 upgrade runs twice and the environment binding survives',async()=>{
-  const script=await fs.readFile(path.join(__dirname,'../database/api-v1/upgrade-1.2.sql'),'utf8');
-  await db.exec(script);await db.exec(script);
+test('The upgrades run twice and the environment binding survives',async()=>{
+  for (const file of ['upgrade-1.2.sql','upgrade-1.3.sql']) {
+    const script=await fs.readFile(path.join(__dirname,'../database/api-v1',file),'utf8');
+    await db.exec(script);await db.exec(script);
+  }
   await require('../src/environment').checkDatabase({query});
 });
 

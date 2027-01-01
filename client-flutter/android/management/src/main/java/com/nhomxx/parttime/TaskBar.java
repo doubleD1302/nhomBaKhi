@@ -26,6 +26,8 @@ final class TaskBar extends LinearLayout {
         addView(line, new LayoutParams(-1, dp(1)));
         LinearLayout row = new LinearLayout(activity);
         row.setBaselineAligned(false);
+        row.setGravity(Gravity.TOP);
+        row.setPadding(dp(4), 0, dp(4), 0);
         addView(row, new LayoutParams(-1, -2));
         tab(row, "Trang chủ", R.drawable.nav_home, DashboardActivity.class);
         if (activity.session.isEmployer()) {
@@ -36,9 +38,16 @@ final class TaskBar extends LinearLayout {
         } else {
             tab(row, "Công ty", R.drawable.nav_company, EmployersActivity.class);
             tab(row, "Tin đăng", R.drawable.nav_jobs, JobsActivity.class);
-            tab(row, "Ca làm", R.drawable.nav_calendar, AdminShiftsActivity.class);
+            tab(row, "Báo cáo", R.drawable.nav_report, ReportsActivity.class);
             tab(row, "Thống kê", R.drawable.nav_chart, AnalyticsActivity.class);
         }
+    }
+
+    /** Màn hình có mặt trên thanh dưới. */
+    static boolean isTab(ManagementActivity screen) {
+        return screen instanceof EmployerJobsActivity || screen instanceof EmployerApplicationsActivity
+                || screen instanceof EmployerShiftsActivity || screen instanceof EmployersActivity
+                || screen instanceof JobsActivity || screen instanceof ReportsActivity;
     }
 
     private int dp(int value) {
@@ -54,18 +63,23 @@ final class TaskBar extends LinearLayout {
         item.setGravity(Gravity.CENTER_HORIZONTAL);
         item.setSelected(active);
         item.setFocusable(true);
-        item.setContentDescription(title);
+        item.setContentDescription(target == ReportsActivity.class
+                ? owner.getString(R.string.violation_reports) : title);
         TypedValue ripple = new TypedValue();
         owner.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
         item.setBackgroundResource(ripple.resourceId);
-        View indicator = new View(owner);
-        if (active) indicator.setBackgroundColor(accent);
-        item.addView(indicator, new LayoutParams(dp(32), dp(3)));
         ImageView image = new ImageView(owner);
         image.setImageResource(icon);
         image.setImageTintList(ColorStateList.valueOf(color));
-        LayoutParams size = new LayoutParams(dp(24), dp(24));
-        size.topMargin = dp(9);
+        image.setPadding(dp(10), dp(3), dp(10), dp(3));
+        if (active) {
+            android.graphics.drawable.GradientDrawable badge = new android.graphics.drawable.GradientDrawable();
+            badge.setColor(owner.getColor(owner.session.isEmployer() ? R.color.sage : R.color.tint));
+            badge.setCornerRadius(dp(16));
+            image.setBackground(badge);
+        }
+        LayoutParams size = new LayoutParams(dp(48), dp(28));
+        size.topMargin = dp(6);
         item.addView(image, size);
         TextView label = new TextView(owner);
         label.setGravity(Gravity.CENTER);
@@ -74,12 +88,13 @@ final class TaskBar extends LinearLayout {
         label.setIncludeFontPadding(false);
         label.setTypeface(Typeface.create("sans-serif-medium", active ? Typeface.BOLD : Typeface.NORMAL));
         label.setTextColor(color);
-        label.setTextSize(12);
-        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(label, 9, 12, 1, TypedValue.COMPLEX_UNIT_SP);
-        LayoutParams text = new LayoutParams(-1, dp(19));
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                label, 9, 11, 1, TypedValue.COMPLEX_UNIT_SP);
+        LayoutParams text = new LayoutParams(-1, dp(16));
         text.topMargin = dp(3);
         item.addView(label, text);
-        item.setPadding(dp(1), 0, dp(1), dp(8));
+        item.setPadding(dp(2), 0, dp(2), dp(6));
         item.setOnClickListener(v -> {
             if (active || owner.isFinishing() || owner.session != Session.current()) return;
             Runnable navigate = () -> {

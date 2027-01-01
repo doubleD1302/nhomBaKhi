@@ -1,86 +1,91 @@
-<LinearLayout
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/reviewPage"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:paddingStart="16dp"
-    android:paddingEnd="16dp"
-    android:paddingTop="12dp">
+    android:paddingEnd="16dp">
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
+        android:layout_height="52dp"
         android:gravity="center_vertical"
-        android:layout_marginBottom="12dp">
+        android:orientation="horizontal">
         <com.google.android.material.button.MaterialButton
             android:id="@+id/reviewBackButton"
             style="@style/IconButton"
+            android:layout_marginStart="-8dp"
+            android:layout_marginEnd="6dp"
             android:contentDescription="Quay lại"
             app:icon="@drawable/ic_back" />
         <TextView
+            android:id="@+id/reviewTitle"
             style="@style/Heading"
             android:layout_width="0dp"
+            android:layout_marginEnd="8dp"
             android:layout_weight="1"
-            android:layout_marginStart="6dp"
-            android:id="@+id/reviewTitle"
-            android:textSize="19sp" />
+            android:ellipsize="end"
+            android:maxLines="1" />
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/reviewRefreshButton"
-            style="@style/IconButton"
-            android:contentDescription="Làm mới"
-            app:icon="@drawable/ic_refresh" />
+            android:id="@+id/reviewHeaderAction"
+            style="@style/SmallButton"
+            android:visibility="gone" />
     </LinearLayout>
-    <HorizontalScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:scrollbars="none"
-        android:clipToPadding="false">
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:id="@+id/reviewFilterContainer" />
-    </HorizontalScrollView>
+    <TextView
+        android:id="@+id/reviewFilter"
+        style="@style/FilterChip"
+        android:visibility="gone" />
     <LinearLayout
-        android:id="@+id/weekHeader"
+        android:id="@+id/reviewSummary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical" />
-    <com.nhomxx.parttime.LoadingRows
-        android:id="@+id/reviewProgress"
+        android:orientation="vertical"
+        android:visibility="gone" />
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
-    <TextView
-        style="@style/Notice"
-        android:id="@+id/reviewError"
-        android:gravity="center" />
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/reviewRetryButton"
-        style="@style/PrimaryButton"
-        android:text="Thử lại"
-        android:layout_width="wrap_content"
-        android:layout_gravity="center"
-        android:layout_marginTop="10dp"
-        android:visibility="gone" />
-    <TextView
-        style="@style/BodyText"
-        android:text="Chưa có dữ liệu"
-        android:id="@+id/reviewEmptyText"
-        android:gravity="center"
-        android:drawableTop="@drawable/ic_empty_state"
-        android:drawablePadding="16dp"
-        android:layout_marginTop="25dp"
-        android:visibility="gone" />
-    <androidx.recyclerview.widget.RecyclerView
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:id="@+id/reviewList"
-        android:layout_weight="1"
-        android:clipToPadding="false"
-        android:paddingBottom="16dp"
-        android:paddingTop="8dp" />
+        android:layout_weight="1">
+        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+            android:id="@+id/reviewSwipe"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/reviewList"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingTop="2dp"
+                android:paddingBottom="16dp" />
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+        <com.nhomxx.parttime.LoadingRows
+            android:id="@+id/reviewProgress"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingBottom="40dp">
+            <TextView
+                android:id="@+id/reviewEmptyText"
+                style="@style/BodyText"
+                android:drawableTop="@drawable/ic_empty_state"
+                android:drawablePadding="12dp"
+                android:gravity="center"
+                android:text="Chưa có dữ liệu"
+                android:visibility="gone" />
+            <TextView
+                android:id="@+id/reviewError"
+                style="@style/Notice"
+                android:gravity="center" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/reviewRetryButton"
+                style="@style/SmallButton"
+                android:layout_marginTop="10dp"
+                android:text="Thử lại"
+                android:visibility="gone" />
+        </LinearLayout>
+    </FrameLayout>
 </LinearLayout>

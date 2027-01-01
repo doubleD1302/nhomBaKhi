@@ -1,18 +1,19 @@
 const { haversineMeters } = require('./utils');
 
 const minute = 60_000;
+// Bán kính chấm công hợp lệ quanh nơi làm, tính bằng mét.
+const radius = () => Number(process.env.CHECK_IN_RADIUS_METERS || 200);
 function checkTime(row, at, entering, lat, lon) {
   const start = +new Date(row.starts);
   const end = +new Date(row.ends);
   const now = +at;
-  const radius = Number(process.env.CHECK_IN_RADIUS_METERS || 200);
   const distance = haversineMeters(lat, lon, row.vi_do, row.kinh_do);
   const reasons = row.canh_bao ? [row.canh_bao] : [];
   if (!Number.isFinite(start + end + now) || start >= end) throw Error('Invalid shift schedule');
   if (entering && (now < start - 15 * minute || now >= end)) {
     return { error: 'Chỉ được vào ca từ 15 phút trước giờ bắt đầu đến trước giờ kết thúc.' };
   }
-  if (distance > radius) reasons.push((entering ? 'Vào' : 'Ra') + ' ca cách nơi làm ' + Math.round(distance) + ' m');
+  if (distance > radius()) reasons.push((entering ? 'Vào' : 'Ra') + ' ca cách nơi làm ' + Math.round(distance) + ' m');
   let hours;
   if (!entering) {
     const checkedIn = +new Date(row.check_in_luc);
@@ -27,4 +28,4 @@ function checkTime(row, at, entering, lat, lon) {
     distanceMeters: Math.round(distance), hours, warning: reasons.join(' · ') || null };
 }
 
-module.exports = { checkTime, now: () => new Date() };
+module.exports = { checkTime, radius, now: () => new Date() };

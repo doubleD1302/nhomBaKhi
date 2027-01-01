@@ -2,7 +2,6 @@ package com.nhomxx.parttime;
 
 import android.os.Bundle;
 import androidx.activity.OnBackPressedCallback;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.Arrays;
 import android.util.Log;
 import android.view.View;
@@ -56,12 +55,7 @@ public class EmployerProfileActivity extends ManagementActivity {
             navigate.run();
             return;
         }
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Bỏ thay đổi chưa lưu?")
-                .setMessage("Thông tin công ty vừa chỉnh sửa sẽ bị mất nếu bạn rời trang.")
-                .setNegativeButton("Ở lại", null)
-                .setPositiveButton("Rời trang", (dialog, which) -> navigate.run())
-                .show();
+        Sheet.confirm(this, "Bỏ thay đổi chưa lưu?", "Thông tin công ty vừa sửa sẽ mất.", "Rời trang", true, navigate);
     }
 
     @Override
@@ -92,7 +86,6 @@ public class EmployerProfileActivity extends ManagementActivity {
         errorView = findViewById(R.id.saveProfileError);
         saveButton = findViewById(R.id.saveProfileButton);
         savedFields = fields();
-        findViewById(R.id.employerProfileBackButton).setOnClickListener(v -> beforeLeaving(this::finish));
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 beforeLeaving(EmployerProfileActivity.this::finish);
@@ -269,9 +262,5 @@ public class EmployerProfileActivity extends ManagementActivity {
 
     private static String textOf(TextInputEditText et) {
         return et.getText() == null ? "" : et.getText().toString().trim();
-    }
-
-    private static String str(JsonObject obj, String key) {
-        return obj.has(key) && !obj.get(key).isJsonNull() ? obj.get(key).getAsString() : "";
     }
 }

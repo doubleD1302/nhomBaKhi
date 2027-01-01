@@ -52,6 +52,16 @@ async function reset(email, code, password) {
   });
 }
 
+/** Đổi mật khẩu khi đang đăng nhập. Mọi máy khác bị đăng xuất. Trả về số phiên mới, hoặc null khi sai mật khẩu. */
+async function changePassword(id, current, next) {
+  const { rows: [user] } = await truyVan('SELECT mat_khau_hash FROM nguoi_dung WHERE id=$1', [id]);
+  if (!user || !await bcrypt.compare(current, user.mat_khau_hash)) return null;
+  const { rows: [moi] } = await truyVan(
+    'UPDATE nguoi_dung SET mat_khau_hash=$1, phien=phien+1 WHERE id=$2 AND mat_khau_hash=$3 RETURNING phien',
+    [await bcrypt.hash(next, 12), id, user.mat_khau_hash]);
+  return moi ? moi.phien : null;
+}
+
 // Retain anonymous attendance and payroll references so counterparties can reconcile hours.
 async function remove(email, password) {
   const { rows: [account] } = await truyVan(
@@ -70,10 +80,15 @@ async function remove(email, password) {
     await run('DELETE FROM bao_cao_lua_dao WHERE nguoi_bao_id=$1');
     const student = '(SELECT id FROM ho_so_sinh_vien WHERE nguoi_dung_id=$1)';
     const employer = '(SELECT id FROM nha_tuyen_dung WHERE nguoi_dung_id=$1)';
+    // Xóa cả thông báo người này đã gửi, vì nội dung có tên của họ.
+    await run('DELETE FROM thong_bao WHERE nguoi_nhan_id=$1 OR nguoi_gui_id=$1');
+    await run('DELETE FROM binh_luan WHERE nguoi_dung_id=$1');
+    await run('DELETE FROM danh_gia WHERE nguoi_gui_id=$1 OR nguoi_nhan_id=$1');
+    await run('DELETE FROM tin_da_luu WHERE sinh_vien_id=' + student);
     await run('DELETE FROM chan_ntd WHERE sinh_vien_id=' + student + ' OR ntd_id=' + employer);
     await run('DELETE FROM khung_gio_ranh WHERE sinh_vien_id=' + student);
     await run('DELETE FROM ung_tuyen WHERE sinh_vien_id=' + student);
-    await run(`UPDATE cham_cong SET vi_do_in=0, kinh_do_in=0, vi_do_out=NULL, kinh_do_out=NULL
+    await run(`UPDATE cham_cong SET vi_do_in=0, kinh_do_in=0, vi_do_out=NULL, kinh_do_out=NULL, giai_trinh=NULL
       WHERE nhan_ca_id IN (SELECT id FROM nhan_ca WHERE sinh_vien_id=${student})`);
     await run(`WITH cancelled AS (
       UPDATE nhan_ca n SET trang_thai='DA_HUY' WHERE n.sinh_vien_id=${student}
@@ -81,7 +96,9 @@ async function remove(email, password) {
       RETURNING ca_id)
       UPDATE ca_lam_viec SET so_nguoi_da_nhan=GREATEST(so_nguoi_da_nhan-1,0)
         WHERE id IN (SELECT ca_id FROM cancelled)`);
-    await run(`UPDATE ho_so_sinh_vien SET truong='', nganh='', nam_hoc=NULL, ky_nang='', gioi_thieu=''
+    await run(`UPDATE ho_so_sinh_vien SET truong='', nganh='', nam_hoc=NULL, ky_nang='', gioi_thieu='',
+      ngay_sinh=NULL, khu_vuc='', luong_mong_muon=NULL, nhom_viec_ids='{}',
+      cach_nhan_tien=NULL, noi_nhan_tien='', so_tai_khoan='', chu_tai_khoan=''
       WHERE nguoi_dung_id=$1`);
     await run(`UPDATE tin_tuyen_dung SET trang_thai_duyet='DA_GO', ly_do_tu_choi='Doanh nghiệp đã xóa tài khoản',
       tieu_de='Tin đã gỡ', mo_ta='Đã xóa', dia_diem='', vi_do=0, kinh_do=0, ly_do_gan_co=NULL WHERE ntd_id=${employer}`);
@@ -91,4 +108,4 @@ async function remove(email, password) {
   });
 }
 
-module.exports = { issueCode, reset, remove };
+module.exports = { issueCode, reset, remove, changePassword };

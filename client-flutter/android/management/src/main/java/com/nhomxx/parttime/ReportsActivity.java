@@ -1,139 +1,91 @@
 package com.nhomxx.parttime;
 
 import android.os.Bundle;
-import android.util.Log;
 
-import androidx.annotation.NonNull;
-
-import com.google.android.material.button.MaterialButton;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
-
+/** Báo cáo lừa đảo từ sinh viên và bình luận bị gắn cờ. */
 public class ReportsActivity extends ReviewActivity {
-    private static final String TAG = "NHOMXX_Reports";
+    static final String SHOW_COMMENTS = "showComments";
+    private static final String FLAGGED_COMMENTS = "BINH_LUAN";
 
-    private String currentStatus = "CHO_XU_LY";
-    private final Map<String, MaterialButton> filterButtons = new LinkedHashMap<>();
+    private static final String[][] FILTERS = {{"CHO_XU_LY", "Báo cáo chờ xử lý"}, {FLAGGED_COMMENTS, "Bình luận bị gắn cờ"},
+            {"CONFIRMED", "Có vi phạm"}, {"DISMISSED", "Đã bác bỏ"}};
+    private static final String[] CONFIRM_REASONS = {"Tin thu phí hoặc đòi đặt cọc", "Thông tin trong tin sai sự thật",
+            "Công ty không có thật"};
+    private static final String[] DISMISS_REASONS = {"Không đủ bằng chứng", "Đã xác minh, tin hợp lệ", "Báo cáo nhầm tin"};
 
-    @Override
-    protected void onReady(Bundle savedInstanceState) {
-        super.onReady(savedInstanceState);
-        titleView.setText("Xử lý báo cáo lừa đảo");
+    private String filter = "CHO_XU_LY";
 
-        String[][] statuses = {
-                {"CHO_XU_LY", "Chờ xử lý"},
-                {"CONFIRMED", "Xác nhận vi phạm"},
-                {"DISMISSED", "Bác bỏ"}
-        };
-        for (String[] pair : statuses) {
-            String code = pair[0];
-            MaterialButton btn = addFilterChip(pair[1], code.equals(currentStatus), v -> {
-                if (code.equals(currentStatus)) return;
-                currentStatus = code;
-                updateFilterStyles();
-                loadItems();
-            });
-            filterButtons.put(code, btn);
-        }
-
+    @Override protected void onReady(Bundle state) {
+        super.onReady(state);
+        titleView.setText(R.string.violation_reports);
+        if (getIntent().getBooleanExtra(SHOW_COMMENTS, false)) filter = FLAGGED_COMMENTS;
+        setFilter("Lọc báo cáo", FILTERS, filter, picked -> {
+            filter = picked;
+            loadItems();
+        });
         loadItems();
     }
 
-    private void updateFilterStyles() {
-        for (Map.Entry<String, MaterialButton> entry : filterButtons.entrySet()) {
-            styleFilterButton(entry.getValue(), entry.getKey().equals(currentStatus));
-        }
-    }
-
-    @Override
-    protected void loadItems() {
-        showLoading();
-        Call<JsonObject> call = session.api.getAdminReports(currentStatus);
-        trackCall(call);
-        call.enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
-                if (call.isCanceled() || isDestroyed() || isFinishing() || response.code() == 401) return;
-                if (!response.isSuccessful() || response.body() == null) {
-                    showError(ApiClient.extractError(response));
-                    return;
-                }
-                JsonArray arr = response.body().has("reports") && response.body().get("reports").isJsonArray()
-                        ? response.body().getAsJsonArray("reports")
-                        : new JsonArray();
-
-                List<ReviewAdapter.ReviewRow> rows = new ArrayList<>();
-                for (JsonElement elem : arr) {
-                    if (!elem.isJsonObject()) continue;
-                    JsonObject obj = elem.getAsJsonObject();
-                    int id = numInt(obj, "id");
-                    String title = "Tin #" + numInt(obj, "jobId") + " · " + str(obj, "title");
-
-                    StringBuilder sub = new StringBuilder();
-                    sub.append("Người báo cáo: ").append(str(obj, "reporter"));
-                    sub.append("\nNội dung: ").append(str(obj, "description"));
-                    String evidence = str(obj, "evidenceUrl");
-                    if (!evidence.isEmpty()) sub.append("\nBằng chứng: ").append(evidence);
-
-                    List<ReviewAdapter.ActionSpec> actions = new ArrayList<>();
-                    if ("CHO_XU_LY".equals(currentStatus)) {
-                        actions.add(new ReviewAdapter.ActionSpec("Xác nhận vi phạm", true, () ->
-                                showReasonDialog("Kết luận vi phạm", "Nhập kết luận xử lý...",
-                                        "Xác nhận", conclusion -> submitReview(id, "CONFIRMED", conclusion))));
-                        actions.add(new ReviewAdapter.ActionSpec("Bác bỏ", false, () ->
-                                showReasonDialog("Bác bỏ báo cáo", "Nhập kết luận kiểm tra...",
-                                        "Bác bỏ", conclusion -> submitReview(id, "DISMISSED", conclusion))));
-                    }
-
-                    rows.add(new ReviewAdapter.ReviewRow(id, title, sub.toString(), str(obj, "status"), actions));
-                }
-                showRows(rows);
+    @Override protected void loadItems() {
+        boolean comments = FLAGGED_COMMENTS.equals(filter);
+        load(comments ? session.api.getFlaggedComments() : session.api.getAdminReports(filter), data -> {
+            List<ReviewAdapter.Row> rows = new ArrayList<>();
+            for (JsonElement item : data.getAsJsonArray(comments ? "comments" : "reports")) {
+                rows.add(comments ? commentRow(item.getAsJsonObject()) : reportRow(item.getAsJsonObject()));
             }
-
-            @Override
-            public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
-                if (call.isCanceled()) return;
-                Log.w(TAG, "Load reports failed", t);
-                showError("Không thể tải danh sách báo cáo.");
-            }
+            emptyText.setText("Không có gì cần xem");
+            showRows(rows);
         });
     }
 
-    private boolean submitting;
-    private void submitReview(int id, String decision, String conclusion) {
-        if (submitting) return;
-        submitting=true;
+    private ReviewAdapter.Row reportRow(JsonObject report) {
+        int id = numInt(report, "id");
+        ReviewAdapter.Row row = new ReviewAdapter.Row(id, str(report, "title"), str(report, "description"), str(report, "status"));
+        String evidence = str(report, "evidenceUrl");
+        row.details = "\nNgười báo cáo: " + str(report, "reporter") + (evidence.isEmpty() ? "" : "\nBằng chứng: " + evidence);
+        if ("CHO_XU_LY".equals(filter)) {
+            row.primary("Có vi phạm", () -> Sheet.reason(this, "Vi phạm gì?", CONFIRM_REASONS, "Xác nhận vi phạm",
+                    why -> review(id, "CONFIRMED", why)));
+            row.menu(R.drawable.ic_close, "Bác bỏ báo cáo", () -> Sheet.reason(this, "Vì sao bác bỏ?", DISMISS_REASONS,
+                    "Bác bỏ", why -> review(id, "DISMISSED", why)));
+        }
+        return row;
+    }
+
+    private ReviewAdapter.Row commentRow(JsonObject comment) {
+        int id = numInt(comment, "id");
+        ReviewAdapter.Row row = new ReviewAdapter.Row(id, "“" + str(comment, "content") + "”",
+                str(comment, "author") + "  ·  " + AppUi.timeAgo(str(comment, "createdAt")), "");
+        row.details = "Tin: " + str(comment, "title");
+        row.flag = str(comment, "flagReason");
+        row.primary("Ẩn bình luận", () -> Sheet.confirm(this, "Ẩn bình luận này?",
+                "Câu trả lời bên dưới cũng bị ẩn. Người viết sẽ được báo.", "Ẩn bình luận", true, () -> reviewComment(id, "HIDE")));
+        row.menu(R.drawable.ic_check, "Giữ lại và bỏ cờ", () -> reviewComment(id, "KEEP"));
+        return row;
+    }
+
+    private void reviewComment(int id, String decision) {
+        JsonObject body = new JsonObject();
+        body.addProperty("decision", decision);
+        send(session.api.reviewComment(id, body), done -> {
+            showToast("HIDE".equals(decision) ? "Đã ẩn bình luận" : "Đã bỏ cờ");
+            loadItems();
+        });
+    }
+
+    private void review(int id, String decision, String conclusion) {
         JsonObject body = new JsonObject();
         body.addProperty("decision", decision);
         body.addProperty("conclusion", conclusion);
-        session.api.reviewReport(id, body).enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
-                submitting=false;
-                if (call.isCanceled() || isDestroyed() || isFinishing() || response.code() == 401) return;
-                if (!response.isSuccessful()) {
-                    showToast(ApiClient.extractError(response));
-                    return;
-                }
-                showToast("Đã lưu kết luận báo cáo.");
-                loadItems();
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
-                submitting=false;
-                showToast("Không thể kết nối máy chủ.");
-            }
+        send(session.api.reviewReport(id, body), done -> {
+            showToast("Đã lưu kết luận");
+            loadItems();
         });
     }
 }

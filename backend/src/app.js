@@ -8,6 +8,8 @@ const studentRoutes = require('./routes/students');
 const employerRoutes = require('./routes/employers');
 const shiftRoutes = require('./routes/shifts');
 const adminRoutes = require('./routes/admin');
+const notificationRoutes = require('./routes/notifications');
+const commentRoutes = require('./routes/comments');
 const { notFound, errorHandler } = require('./middleware/errors');
 const { recoveryEnabled } = require('./config');
 
@@ -53,9 +55,12 @@ app.use(require('./routes/policy'));
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 30 }), authRoutes);
 app.use('/api/jobs', jobRoutes);
 app.use('/api/students', studentRoutes);
+app.use('/api/employer', require('./routes/timesheets'));
 app.use('/api/employer', employerRoutes);
 app.use('/api/shifts', shiftRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api', commentRoutes);
 app.use(notFound);
 app.use(errorHandler);
 

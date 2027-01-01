@@ -2,6 +2,7 @@ package com.nhomxx.studentjobs
 
 import android.content.Intent
 import android.os.Bundle
+import com.nhomxx.parttime.Compact
 import com.nhomxx.parttime.Session
 import com.nhomxx.parttime.PhotoStore
 import io.flutter.embedding.android.FlutterActivity
@@ -12,6 +13,10 @@ class MainActivity : FlutterActivity() {
     private val photos = PhotoStore(this)
     private val workspaceRequest = 6401
     private var pending: MethodChannel.Result? = null
+
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(Compact.wrap(base))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

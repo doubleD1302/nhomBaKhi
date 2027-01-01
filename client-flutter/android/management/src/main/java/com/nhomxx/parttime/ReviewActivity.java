@@ -1,30 +1,30 @@
 package com.nhomxx.parttime;
 
-import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
-import android.widget.EditText;
-import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
-import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.gson.JsonObject;
 
 import java.util.List;
 import java.util.function.Consumer;
 
+import androidx.annotation.NonNull;
 import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public abstract class ReviewActivity extends ManagementActivity {
     protected TextView titleView;
-    protected LinearLayout filterContainer;
+    /** Nút ở góc phải thanh tiêu đề, mặc định ẩn. Xem setHeaderAction. */
+    protected MaterialButton headerAction;
+    private TextView filterChip;
     protected View progressBar;
     protected TextView errorView;
     protected Button retryButton;
@@ -38,7 +38,8 @@ public abstract class ReviewActivity extends ManagementActivity {
         AppUi.showScreen(this, R.layout.activity_review_list);
 
         titleView = findViewById(R.id.reviewTitle);
-        filterContainer = findViewById(R.id.reviewFilterContainer);
+        headerAction = findViewById(R.id.reviewHeaderAction);
+        filterChip = findViewById(R.id.reviewFilter);
         progressBar = findViewById(R.id.reviewProgress);
         errorView = findViewById(R.id.reviewError);
         retryButton = findViewById(R.id.reviewRetryButton);
@@ -46,15 +47,18 @@ public abstract class ReviewActivity extends ManagementActivity {
         recyclerView = findViewById(R.id.reviewList);
 
         View backButton = findViewById(R.id.reviewBackButton);
-        if (backButton != null) {
-            backButton.setOnClickListener(v -> finish());
-        }
-        View refreshButton = findViewById(R.id.reviewRefreshButton);
-        if (refreshButton != null) {
-            refreshButton.setOnClickListener(v -> loadItems());
-        }
+        backButton.setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
+        // Màn hình nằm trên thanh dưới thì không cần nút quay lại.
+        backButton.setVisibility(TaskBar.isTab(this) ? View.GONE : View.VISIBLE);
+        SwipeRefreshLayout swipe = findViewById(R.id.reviewSwipe);
+        swipe.setColorSchemeColors(com.google.android.material.color.MaterialColors.getColor(
+                swipe, androidx.appcompat.R.attr.colorPrimary));
+        swipe.setOnRefreshListener(() -> {
+            swipe.setRefreshing(false);
+            loadItems();
+        });
 
-        adapter = new ReviewAdapter(itemIcon());
+        adapter = new ReviewAdapter(this);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         recyclerView.setAdapter(adapter);
         recyclerView.setItemAnimator(null);
@@ -79,11 +83,6 @@ public abstract class ReviewActivity extends ManagementActivity {
 
     protected abstract void loadItems();
 
-    // Employer lists provide an icon. Moderation lists show the record number.
-    protected int itemIcon() {
-        return 0;
-    }
-
     protected void showLoading() {
         recyclerView.setVisibility(View.GONE);
         progressBar.setVisibility(View.VISIBLE);
@@ -100,103 +99,67 @@ public abstract class ReviewActivity extends ManagementActivity {
         emptyText.setVisibility(View.GONE);
     }
 
-    protected void showRows(List<ReviewAdapter.ReviewRow> rows) {
+    protected void showRows(List<ReviewAdapter.Row> rows) {
+        adapter.setRows(rows);
+        recyclerView.scrollToPosition(0);
+        showList(rows.isEmpty());
+    }
+
+    /** Hiện danh sách hoặc dòng "chưa có dữ liệu". */
+    protected void showList(boolean empty) {
         progressBar.setVisibility(View.GONE);
         errorView.setVisibility(View.GONE);
         retryButton.setVisibility(View.GONE);
-        adapter.setRows(rows);
-        recyclerView.setVisibility(rows.isEmpty() ? View.GONE : View.VISIBLE);
-        recyclerView.scrollToPosition(0);
-        emptyText.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
+        recyclerView.setVisibility(empty ? View.GONE : View.VISIBLE);
+        emptyText.setVisibility(empty ? View.VISIBLE : View.GONE);
     }
 
-    protected MaterialButton addFilterChip(String label, boolean active, View.OnClickListener onClick) {
-        MaterialButton button = new MaterialButton(this);
-        button.setText(label);
-        button.setAllCaps(false);
-        button.setTextSize(13);
-        button.setMinHeight(Math.round(48 * getResources().getDisplayMetrics().density));
-        button.setElevation(0);
-        float density = getResources().getDisplayMetrics().density;
-        button.setCornerRadius(Math.round(10 * density));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.setMarginEnd(Math.round(8 * density));
-        button.setLayoutParams(params);
-        styleFilterButton(button, active);
-        button.setOnClickListener(onClick);
-        filterContainer.addView(button);
-        return button;
+    /** Tải dữ liệu cho cả màn hình: có khung chờ, lỗi thì hiện nút thử lại. */
+    protected <T> void load(Call<T> call, Consumer<T> onLoaded) {
+        showLoading();
+        trackCall(call);
+        call.enqueue(new Callback<>() {
+            @Override public void onResponse(@NonNull Call<T> call, @NonNull Response<T> response) {
+                if (call.isCanceled() || isDestroyed() || response.code() == 401) return;
+                if (response.isSuccessful() && response.body() != null) onLoaded.accept(response.body());
+                else showError(ApiClient.extractError(response));
+            }
+            @Override public void onFailure(@NonNull Call<T> call, @NonNull Throwable error) {
+                if (!call.isCanceled() && !isDestroyed()) showError("Không thể kết nối máy chủ.");
+            }
+        });
     }
 
-    protected void styleFilterButton(MaterialButton button, boolean active) {
-        button.setSelected(active);
-        int primary = session.isEmployer() ? R.color.forest : R.color.brand;
-        int onPrimary = session.isEmployer() ? R.color.on_forest : R.color.on_brand;
-        button.setBackgroundTintList(ColorStateList.valueOf(getColor(active ? primary : R.color.surface)));
-        button.setTextColor(getColor(active ? onPrimary : R.color.muted));
-        button.setStrokeColor(ColorStateList.valueOf(getColor(active ? primary : R.color.card_border)));
-        button.setStrokeWidth(Math.round(getResources().getDisplayMetrics().density));
+    /**
+     * Bộ lọc gọn: một nút hiện mục đang chọn, bấm vào thì mở danh sách.
+     * options gồm các cặp {mã, tên}.
+     */
+    protected void setFilter(String title, String[][] options, String current, Consumer<String> onPick) {
+        filterChip.setVisibility(View.VISIBLE);
+        for (String[] option : options) if (option[0].equals(current)) filterChip.setText(option[1]);
+        filterChip.setOnClickListener(v -> {
+            Sheet sheet = new Sheet(this, title);
+            for (String[] option : options) {
+                sheet.choice(option[1], option[0].equals(current), () -> {
+                    setFilter(title, options, option[0], onPick);
+                    onPick.accept(option[0]);
+                });
+            }
+            sheet.show();
+        });
+    }
+
+    protected void setHeaderAction(int icon, String label, Runnable run) {
+        headerAction.setVisibility(View.VISIBLE);
+        headerAction.setIconResource(icon);
+        headerAction.setText(label);
+        headerAction.setOnClickListener(v -> run.run());
     }
 
     protected void showConfirmDialog(String title, String message, String confirmLabel, Runnable onConfirm) {
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(title)
-                .setMessage(message)
-                .setNegativeButton("Hủy", null)
-                .setPositiveButton(confirmLabel, (dialog, which) -> onConfirm.run())
-                .show();
+        Sheet.confirm(this, title, message, confirmLabel, false, onConfirm);
     }
 
-    protected void showReasonDialog(String title, String hint, String confirmLabel, Consumer<String> onSubmit) {
-        int pad = Math.round(16 * getResources().getDisplayMetrics().density);
-        LinearLayout box = new LinearLayout(this);
-        box.setPadding(pad, pad / 2, pad, 0);
-        EditText input = AppUi.addField(box, hint);
-
-        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle(title)
-                .setView(box)
-                .setNegativeButton("Hủy", null)
-                .setPositiveButton(confirmLabel, null)
-                .create();
-
-        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String reason = input.getText().toString().trim();
-            if (reason.length()>500) {
-                input.setError("Tối đa 500 ký tự");
-                return;
-            }
-            if (reason.isEmpty()) {
-                input.setError("Vui lòng nhập lý do/kết luận");
-                return;
-            }
-            dialog.dismiss();
-            onSubmit.accept(reason);
-        }));
-        dialog.show();
-    }
-
-    protected void showToast(String message) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
-    }
-
-    protected static String str(JsonObject obj, String key) {
-        return obj.has(key) && !obj.get(key).isJsonNull() ? obj.get(key).getAsString() : "";
-    }
-
-    protected static int numInt(JsonObject obj, String key) {
-        if (obj.has(key) && !obj.get(key).isJsonNull()) {
-            try {
-                return obj.get(key).getAsInt();
-            } catch (Exception ignored) {
-            }
-        }
-        return 0;
-    }
-
-    protected static String formatVnd(long amount) {
-        return String.format("%,d đ", amount).replace(',', '.');
-    }
+    static final String[] FLAG_COMMENT_REASONS = {"Đòi tiền hoặc đặt cọc", "Quấy rối, xúc phạm",
+            "Lộ thông tin cá nhân", "Spam hoặc quảng cáo", "Thông tin sai sự thật"};
 }

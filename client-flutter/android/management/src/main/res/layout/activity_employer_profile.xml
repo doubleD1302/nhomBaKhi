@@ -8,62 +8,59 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="16dp">
+        <TextView
+            style="@style/Heading"
+            android:layout_height="52dp"
             android:gravity="center_vertical"
-            android:layout_marginBottom="12dp">
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/employerProfileBackButton"
-                style="@style/IconButton"
-                android:contentDescription="Quay lại"
-                app:icon="@drawable/ic_back" />
-            <TextView
-                style="@style/Heading"
-                android:text="Hồ sơ doanh nghiệp"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:layout_marginStart="6dp" />
-        </LinearLayout>
+            android:text="Hồ sơ công ty" />
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:id="@+id/editLogo"
+            style="@style/Panel"
+            android:layout_marginBottom="12dp"
+            android:foreground="?attr/selectableItemBackground"
             android:gravity="center_vertical"
-            android:layout_marginBottom="12dp">
+            android:orientation="horizontal">
             <ImageView
                 android:id="@+id/companyLogo"
-                android:layout_width="64dp"
-                android:layout_height="64dp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
                 android:background="@drawable/tile_sage"
-                android:padding="4dp"
                 android:clipToOutline="true"
-                android:contentDescription="Logo doanh nghiệp" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/editLogo"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="wrap_content"
+                android:contentDescription="Logo công ty"
+                android:padding="4dp"
+                android:scaleType="centerCrop" />
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="14dp"
-                android:textAllCaps="false"
-                android:text="Chọn logo" />
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    style="@style/CardTitle"
+                    android:text="Logo công ty" />
+                <TextView
+                    style="@style/Caption"
+                    android:layout_marginTop="2dp"
+                    android:text="Chạm để đổi ảnh" />
+            </LinearLayout>
         </LinearLayout>
         <TextView
             style="@style/BodyText"
             android:text="Đang tải trạng thái xác minh…"
             android:id="@+id/employerStatusBanner"
             android:background="@drawable/soft_pill"
-            android:padding="16dp"
+            android:padding="12dp"
             android:textColor="?attr/colorPrimary"
             android:textStyle="bold" />
         <LinearLayout
             style="@style/Panel"
-            android:layout_marginTop="16dp">
+            android:layout_marginTop="12dp">
             <TextView
-                style="@style/Heading"
-                android:text="Thông tin công ty"
-                android:textSize="18sp" />
+                style="@style/CardTitle"
+                android:text="Thông tin công ty" />
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FormField"
                 android:hint="Tên công ty hoặc cửa hàng">

@@ -11,20 +11,23 @@ async function main() {
   try {
     await db.exec(schema);
     await seedDatabase((sql, params) => db.query(sql,params));
-    const tables = [...schema.matchAll(/CREATE TABLE public\.(\w+) \(/g)].map(match => match[1]);
+    const tables = [...schema.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?public\.(\w+) \(/g)].map(match => match[1]);
     const chunks = [
-      '-- HakiJob 1.2.0 · demo only, after database/api-v1/schema.sql on an empty database',
+      '-- HakiJob 1.3.0 · demo only, after database/api-v1/schema.sql on an empty database',
       'BEGIN;',
       "INSERT INTO moi_truong (ten) VALUES ('demo');",
       "DO $$ BEGIN IF EXISTS (SELECT 1 FROM nguoi_dung) THEN RAISE EXCEPTION 'Use an empty demo database'; END IF; END $$;",
     ];
     for (const table of tables) {
-      const { rows } = await db.query('SELECT row_to_json(t)::text AS data FROM ' + table + ' t ORDER BY id');
+      // Bảng nối (ung_tuyen_ca, tin_da_luu) dùng khóa kép nên không có cột id.
+      const { rows: [column] } = await db.query(
+        "SELECT 1 AS ok FROM information_schema.columns WHERE table_name = $1 AND column_name = 'id'", [table]);
+      const { rows } = await db.query('SELECT row_to_json(t)::text AS data FROM ' + table + ' t ORDER BY ' + (column ? 'id' : '1'));
       if (!rows.length) continue;
       const values = rows.map(row => "'" + row.data.replaceAll("'", "''") + "'");
       chunks.push('INSERT INTO ' + table + ' SELECT * FROM json_populate_recordset(NULL::' + table +
         ", '[" + values.map(v => v.slice(1,-1)).join(',\n') + "]');");
-      chunks.push("SELECT setval(pg_get_serial_sequence('" + table + "','id'), (SELECT MAX(id) FROM " + table + "));");
+      if (column) chunks.push("SELECT setval(pg_get_serial_sequence('" + table + "','id'), (SELECT MAX(id) FROM " + table + "));");
     }
     chunks.push('COMMIT;','');
     const sql = chunks.join('\n');

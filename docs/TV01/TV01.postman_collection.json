@@ -297,7 +297,7 @@
         "url": "{{baseUrl}}/api/jobs",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"categoryId\": \"{{categoryId}}\",\n  \"title\": \"Việc làm thử TV01\",\n  \"description\": \"Mô tả phục vụ kiểm thử, không tuyển dụng thật\",\n  \"location\": \"TP HCM\",\n  \"latitude\": 10.77,\n  \"longitude\": 106.69,\n  \"hourlyWage\": 30000,\n  \"headcount\": 2\n}",
+          "raw": "{\n  \"categoryId\": \"{{categoryId}}\",\n  \"title\": \"Việc làm thử TV01\",\n  \"description\": \"Mô tả phục vụ kiểm thử, không tuyển dụng thật\",\n  \"location\": \"TP HCM\",\n  \"latitude\": 10.77,\n  \"longitude\": 106.69,\n  \"hourlyWage\": 30000,\n  \"headcount\": 2,\n  \"shifts\": [{ \"workDate\": \"{{workDate}}\", \"startTime\": \"08:00\", \"endTime\": \"12:00\", \"neededWorkers\": 2 }]\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -306,6 +306,16 @@
         }
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Ca làm phải ở tương lai: lấy ngày bảy hôm nữa.",
+              "pm.collectionVariables.set('workDate', new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10));"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {

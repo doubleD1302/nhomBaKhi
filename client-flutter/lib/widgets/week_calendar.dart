@@ -104,21 +104,17 @@ class WeekCalendar<T extends ShiftSlot> extends StatelessWidget {
                                   : current
                                       ? colors.primaryContainer
                                       : colors.surface,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                  color: current || active
-                                      ? colors.primary
-                                      : colors.outlineVariant)),
+                              borderRadius: BorderRadius.circular(12)),
                           child: Material(
                               color: Colors.transparent,
                               child: InkWell(
                                   key: ValueKey(key),
-                                  borderRadius: BorderRadius.circular(14),
+                                  borderRadius: BorderRadius.circular(12),
                                   onTap: () =>
                                       onChange(monday, active ? null : key),
                                   child: Padding(
                                       padding: const EdgeInsets.symmetric(
-                                          vertical: 7),
+                                          vertical: 5),
                                       child: Column(children: [
                                         Text(
                                             day.weekday == 7
@@ -132,7 +128,7 @@ class WeekCalendar<T extends ShiftSlot> extends StatelessWidget {
                                                     : colors.onSurfaceVariant)),
                                         Text('${day.day}',
                                             style: TextStyle(
-                                                fontSize: 17,
+                                                fontSize: 15,
                                                 fontWeight: FontWeight.w800,
                                                 color: ink)),
                                         const SizedBox(height: 4),
@@ -159,55 +155,66 @@ class WeekCalendar<T extends ShiftSlot> extends StatelessWidget {
             itemCount: 1 + (visible.isEmpty ? 1 : visible.length),
             itemBuilder: (context, i) {
               if (i == 0) {
-                return Column(children: [
-                  Row(children: [
-                    IconButton(
-                        tooltip: 'Tuần trước',
-                        onPressed: () => onChange(
-                            monday.subtract(const Duration(days: 7)), null),
-                        icon: const Icon(Icons.chevron_left_rounded)),
-                    Expanded(
-                        child: InkWell(
-                            onTap: pick,
-                            borderRadius: BorderRadius.circular(12),
-                            child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                                child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Row(children: [
-                                      Icon(Icons.calendar_month_rounded,
-                                          size: 18, color: colors.primary),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                          '${_short(monday)} – ${_short(days.last)}/${days.last.year}',
-                                          style: theme.textTheme.titleMedium)
-                                    ]))))),
-                    IconButton(
-                        tooltip: 'Tuần sau',
-                        onPressed: () =>
-                            onChange(monday.add(const Duration(days: 7)), null),
-                        icon: const Icon(Icons.chevron_right_rounded))
-                  ]),
-                  Row(children: days.map(dateButton).toList()),
-                  Row(children: [
-                    Expanded(
-                        child: Text(
-                            [
-                              '${visible.length} ca',
-                              if (duration.isNotEmpty) duration
-                            ].join('  ·  '),
-                            style: theme.textTheme.labelLarge)),
-                    if (selected != null)
-                      TextButton(
-                          onPressed: () => onChange(monday, null),
-                          child: const Text('Cả tuần')),
-                    TextButton(
-                        onPressed: () =>
-                            onChange(mondayOf(today), dayKey(today)),
-                        child: const Text('Hôm nay'))
-                  ])
-                ]);
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 10, top: 2),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 0, 6, 0),
+                    child: Column(children: [
+                      Row(children: [
+                        IconButton(
+                            tooltip: 'Tuần trước',
+                            onPressed: () => onChange(
+                                monday.subtract(const Duration(days: 7)), null),
+                            icon: const Icon(Icons.chevron_left_rounded)),
+                        Expanded(
+                            child: InkWell(
+                                onTap: pick,
+                                borderRadius: BorderRadius.circular(12),
+                                child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 10),
+                                    child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Row(children: [
+                                          Icon(Icons.calendar_month_rounded,
+                                              size: 18, color: colors.primary),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                              '${_short(monday)} – ${_short(days.last)}/${days.last.year}',
+                                              style:
+                                                  theme.textTheme.titleMedium)
+                                        ]))))),
+                        IconButton(
+                            tooltip: 'Tuần sau',
+                            onPressed: () => onChange(
+                                monday.add(const Duration(days: 7)), null),
+                            icon: const Icon(Icons.chevron_right_rounded))
+                      ]),
+                      Row(children: days.map(dateButton).toList()),
+                      const SizedBox(height: 2),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Row(children: [
+                          Expanded(
+                              child: Text(
+                                  [
+                                    '${visible.length} ca',
+                                    if (duration.isNotEmpty) duration
+                                  ].join('  ·  '),
+                                  style: theme.textTheme.labelLarge)),
+                          if (selected != null)
+                            TextButton(
+                                onPressed: () => onChange(monday, null),
+                                child: const Text('Cả tuần')),
+                          TextButton(
+                              onPressed: () =>
+                                  onChange(mondayOf(today), dayKey(today)),
+                              child: const Text('Hôm nay'))
+                        ]),
+                      )
+                    ]),
+                  ),
+                );
               }
               if (visible.isEmpty) {
                 return Padding(

@@ -8,94 +8,88 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="16dp">
+        <TextView
+            style="@style/Heading"
+            android:layout_height="52dp"
             android:gravity="center_vertical"
-            android:layout_marginBottom="12dp">
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/analyticsBackButton"
-                style="@style/IconButton"
-                android:contentDescription="Quay lại"
-                app:icon="@drawable/ic_back" />
-            <TextView
-                style="@style/Heading"
-                android:text="Thống kê tuyển dụng"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:layout_marginStart="6dp" />
-        </LinearLayout>
+            android:text="Thống kê" />
         <LinearLayout
             style="@style/Panel"
-            android:background="@drawable/hero_gradient">
+            android:background="@drawable/hero_gradient"
+            android:padding="16dp">
             <TextView
-                style="@style/BodyText"
-                android:text="Lương trung bình theo giờ"
-                android:textColor="#D5EBFF" />
+                style="@style/Caption"
+                android:layout_width="wrap_content"
+                android:text="Lương trung bình mỗi giờ"
+                android:textColor="#E2ECFF" />
             <TextView
                 style="@style/Heading"
                 android:text="–"
                 android:id="@+id/statAvgWage"
                 android:textColor="#FFFFFF"
-                android:textSize="24sp" />
+                android:textSize="26sp"
+                android:layout_marginTop="4dp" />
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="12dp"
                 android:baselineAligned="false">
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:layout_weight="1">
+                    android:layout_weight="1"
+                    android:layout_marginEnd="5dp"
+                    android:background="@drawable/hero_glass_tile"
+                    android:padding="10dp">
                     <TextView
                         style="@style/Caption"
                         android:text="Tổng số tin"
-                        android:textColor="#D5EBFF" />
+                        android:textColor="#DCE7FF" />
                     <TextView
                         style="@style/Heading"
                         android:text="–"
                         android:id="@+id/statTotalJobs"
                         android:textColor="#FFFFFF"
-                        android:textSize="24sp" />
+                        android:textSize="18sp"
+                        android:layout_marginTop="2dp" />
                 </LinearLayout>
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:layout_weight="1">
+                    android:layout_weight="1"
+                    android:layout_marginStart="5dp"
+                    android:background="@drawable/hero_glass_tile"
+                    android:padding="10dp">
                     <TextView
                         style="@style/Caption"
-                        android:text="Gỡ hoặc từ chối"
-                        android:textColor="#D5EBFF" />
+                        android:text="Gỡ / từ chối"
+                        android:textColor="#DCE7FF" />
                     <TextView
                         style="@style/Heading"
                         android:text="–"
                         android:id="@+id/statRemovedJobs"
-                        android:textColor="#FFFFFF"
-                        android:textSize="24sp" />
+                        android:textColor="@color/gold"
+                        android:textSize="18sp"
+                        android:layout_marginTop="2dp" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
         <TextView
             style="@style/Section"
-            android:text="Số tin theo nhóm việc" />
+            android:text="Phân bổ theo nhóm việc" />
         <LinearLayout
             style="@style/Panel"
-            android:padding="12dp">
-            <HorizontalScrollView
+            android:padding="16dp">
+            <com.nhomxx.parttime.CategoryChartView
+                android:id="@+id/jobsChart"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fillViewport="true">
-                <com.nhomxx.parttime.CategoryChartView
-                    android:id="@+id/jobsChart"
-                    android:layout_width="wrap_content"
-                    android:layout_height="204dp" />
-            </HorizontalScrollView>
+                android:layout_height="wrap_content" />
         </LinearLayout>
         <TextView
             style="@style/Section"
